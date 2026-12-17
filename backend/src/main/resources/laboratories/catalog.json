@@ -1,0 +1,384 @@
+{
+  "version": "2026.12.16",
+  "groups": [
+    {
+      "id": "start",
+      "title": "Başlangıç",
+      "modules": [
+        {
+          "id": "learning-paths",
+          "title": "Learning Paths",
+          "icon": "route",
+          "phase": 10,
+          "status": "PLANNED",
+          "description": "Hedefe göre sıralı öğrenme yolları",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "title": "Java",
+      "modules": [
+        {
+          "id": "java-core",
+          "title": "Java Core",
+          "icon": "coffee",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "Primitive/reference, pass-by-value, String pool, Integer cache, BigDecimal, Date-Time",
+          "laboratoryIds": []
+        },
+        {
+          "id": "collections",
+          "title": "Collections",
+          "icon": "layers",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "HashMap bucket/resize, ArrayList kapasite, fail-fast iterator, Big-O",
+          "laboratoryIds": []
+        },
+        {
+          "id": "modern-java",
+          "title": "Modern Java",
+          "icon": "sparkles",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "Stream, record, sealed, pattern matching, virtual threads, Java 8→25",
+          "laboratoryIds": []
+        },
+        {
+          "id": "jvm-memory",
+          "title": "JVM & Memory",
+          "icon": "cpu",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "Heap/stack, GC, class loading, izole JVM ile OOM ve memory leak",
+          "laboratoryIds": []
+        },
+        {
+          "id": "concurrency",
+          "title": "Concurrency",
+          "icon": "git-branch",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "Thread timeline, race condition, deadlock, virtual threads",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "spring",
+      "title": "Spring",
+      "modules": [
+        {
+          "id": "spring-core",
+          "title": "Spring Core",
+          "icon": "box",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "IoC, bean lifecycle, dependency graph, auto-configuration",
+          "laboratoryIds": []
+        },
+        {
+          "id": "spring-mvc",
+          "title": "Spring MVC",
+          "icon": "network",
+          "phase": 1,
+          "status": "PARTIAL",
+          "description": "Request lifecycle: Filter → Security → DispatcherServlet → Controller (CRUD lab trace'inde canlı)",
+          "laboratoryIds": [
+            "product-crud"
+          ]
+        },
+        {
+          "id": "spring-aop",
+          "title": "Spring AOP",
+          "icon": "shield-half",
+          "phase": 3,
+          "status": "PLANNED",
+          "description": "Proxy, advice sırası, self-invocation",
+          "laboratoryIds": []
+        },
+        {
+          "id": "crud",
+          "title": "CRUD",
+          "icon": "database",
+          "phase": 1,
+          "status": "AVAILABLE",
+          "description": "Product CRUD Lab: gerçek SQL, transaction, Hibernate event'leri, canlı trace",
+          "laboratoryIds": [
+            "product-crud"
+          ]
+        },
+        {
+          "id": "dto-mapping",
+          "title": "DTO & Mapping",
+          "icon": "shuffle",
+          "phase": 3,
+          "status": "PARTIAL",
+          "description": "MapStruct mapper katmanı CRUD trace'inde görünür; ayrıntılı lab planlandı",
+          "laboratoryIds": [
+            "product-crud"
+          ]
+        },
+        {
+          "id": "swagger",
+          "title": "Swagger",
+          "icon": "file-code",
+          "phase": 1,
+          "status": "PARTIAL",
+          "description": "OpenAPI + JWT authorize hazır; ayrı lab ekranı planlandı",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Data & Transactions",
+      "modules": [
+        {
+          "id": "jpa-hibernate",
+          "title": "JPA & Hibernate",
+          "icon": "table",
+          "phase": 4,
+          "status": "PLANNED",
+          "description": "Entity lifecycle, N+1, fetch stratejileri",
+          "laboratoryIds": []
+        },
+        {
+          "id": "specifications",
+          "title": "Specifications",
+          "icon": "filter",
+          "phase": 4,
+          "status": "PLANNED",
+          "description": "Dynamic Query Builder, predicate tree, allowlist",
+          "laboratoryIds": []
+        },
+        {
+          "id": "transactions",
+          "title": "Transactions",
+          "icon": "arrow-left-right",
+          "phase": 4,
+          "status": "PLANNED",
+          "description": "Propagation, isolation, rollback rules",
+          "laboratoryIds": []
+        },
+        {
+          "id": "locking",
+          "title": "Locking",
+          "icon": "lock",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "@Version ile stale version çakışması CRUD lab'ında; tam simulator planlandı",
+          "laboratoryIds": [
+            "product-crud"
+          ]
+        },
+        {
+          "id": "sql",
+          "title": "SQL",
+          "icon": "terminal",
+          "phase": 4,
+          "status": "PLANNED",
+          "description": "Execution plan viewer, index, MVCC, deadlock",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "title": "Security",
+      "modules": [
+        {
+          "id": "security",
+          "title": "Security",
+          "icon": "key-round",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "JWT login, permission tabanlı 401/403 CRUD lab'ında; Security Master Lab planlandı",
+          "laboratoryIds": [
+            "product-crud"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "background",
+      "title": "Background & Caching",
+      "modules": [
+        {
+          "id": "scheduling",
+          "title": "Scheduling",
+          "icon": "clock",
+          "phase": 6,
+          "status": "PLANNED",
+          "description": "Scheduler Control Center",
+          "laboratoryIds": []
+        },
+        {
+          "id": "async",
+          "title": "Async & Events",
+          "icon": "zap",
+          "phase": 6,
+          "status": "PLANNED",
+          "description": "@Async, TaskDecorator, TransactionalEventListener",
+          "laboratoryIds": []
+        },
+        {
+          "id": "spring-batch",
+          "title": "Spring Batch",
+          "icon": "package",
+          "phase": 6,
+          "status": "PLANNED",
+          "description": "Chunk, skip/retry, restart",
+          "laboratoryIds": []
+        },
+        {
+          "id": "redis",
+          "title": "Redis",
+          "icon": "flame",
+          "phase": 6,
+          "status": "PLANNED",
+          "description": "Redis Inspector, stampede, distributed lock",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "distributed",
+      "title": "Distributed",
+      "modules": [
+        {
+          "id": "kafka",
+          "title": "Kafka",
+          "icon": "radio",
+          "phase": 7,
+          "status": "PLANNED",
+          "description": "Cluster playground, partition, consumer group, DLT",
+          "laboratoryIds": []
+        },
+        {
+          "id": "distributed-systems",
+          "title": "Distributed Systems",
+          "icon": "globe",
+          "phase": 7,
+          "status": "PLANNED",
+          "description": "Saga, outbox, resilience",
+          "laboratoryIds": []
+        },
+        {
+          "id": "webflux",
+          "title": "WebFlux",
+          "icon": "waves",
+          "phase": 7,
+          "status": "PLANNED",
+          "description": "Reactive pipeline, backpressure",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "engineering",
+      "title": "Engineering",
+      "modules": [
+        {
+          "id": "design-patterns",
+          "title": "Design Patterns",
+          "icon": "puzzle",
+          "phase": 8,
+          "status": "PLANNED",
+          "description": "GoF + enterprise patterns, gerçek senaryolarla",
+          "laboratoryIds": []
+        },
+        {
+          "id": "multi-tenancy",
+          "title": "Multi-Tenancy",
+          "icon": "building",
+          "phase": 8,
+          "status": "PLANNED",
+          "description": "Tenant isolation, RLS",
+          "laboratoryIds": []
+        },
+        {
+          "id": "testing",
+          "title": "Testing",
+          "icon": "flask-conical",
+          "phase": 8,
+          "status": "PLANNED",
+          "description": "Test Execution Center",
+          "laboratoryIds": []
+        },
+        {
+          "id": "observability",
+          "title": "Observability",
+          "icon": "activity",
+          "phase": 8,
+          "status": "PLANNED",
+          "description": "Live System Health Dashboard",
+          "laboratoryIds": []
+        },
+        {
+          "id": "devops",
+          "title": "DevOps",
+          "icon": "container",
+          "phase": 8,
+          "status": "PLANNED",
+          "description": "Docker, Kubernetes, CI/CD",
+          "laboratoryIds": []
+        },
+        {
+          "id": "production-incidents",
+          "title": "Production Incidents",
+          "icon": "siren",
+          "phase": 9,
+          "status": "PLANNED",
+          "description": "45 incident senaryosu",
+          "laboratoryIds": []
+        },
+        {
+          "id": "architecture-decisions",
+          "title": "Architecture Decisions",
+          "icon": "compass",
+          "phase": 8,
+          "status": "PLANNED",
+          "description": "Etkileşimli ADR'ler",
+          "laboratoryIds": []
+        }
+      ]
+    },
+    {
+      "id": "learning",
+      "title": "Öğrenme",
+      "modules": [
+        {
+          "id": "interview-center",
+          "title": "Interview Center",
+          "icon": "messages-square",
+          "phase": 10,
+          "status": "PLANNED",
+          "description": "300+ soru, mock interview",
+          "laboratoryIds": []
+        },
+        {
+          "id": "code-playground",
+          "title": "Code Playground",
+          "icon": "code",
+          "phase": 10,
+          "status": "PLANNED",
+          "description": "Monaco + izole sandbox",
+          "laboratoryIds": []
+        },
+        {
+          "id": "personal-progress",
+          "title": "Personal Progress",
+          "icon": "trending-up",
+          "phase": 10,
+          "status": "PLANNED",
+          "description": "İlerleme, spaced repetition",
+          "laboratoryIds": []
+        }
+      ]
+    }
+  ]
+}

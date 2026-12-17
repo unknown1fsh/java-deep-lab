@@ -1,0 +1,150 @@
+# Laboratory Catalog
+
+Durum anahtarı: ✅ çalışır ve test edildi · 🟡 kısmi · ⬜ planlandı.
+Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catalog.json` (navigasyon + durum) ve `labs/*.json` (detay).
+
+## Modüller (navigasyon)
+
+| Modül | Faz | Durum |
+|---|---|---|
+| CRUD (Product CRUD Lab) | 1 | ✅ |
+| Spring MVC (request lifecycle — CRUD lab içinde) | 1–3 | 🟡 |
+| Security (JWT login, RBAC, 401/403 — CRUD lab içinde) | 1 / 5 | 🟡 |
+| Swagger | 1 | 🟡 (yapılandırma hazır, ayrı lab ekranı yok) |
+| Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
+| Spring Core, Spring AOP, DTO & Mapping | 3 | ⬜ |
+| JPA & Hibernate, Specifications, Transactions, Locking, SQL | 4 | ⬜ |
+| Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
+| Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
+| Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
+| Production Incidents | 9 | ⬜ |
+| Learning Paths, Interview Center, Code Playground, Personal Progress | 10 | ⬜ |
+
+## Lab metadata şeması
+
+`id, title, category, difficulty, description, prerequisites, learningObjectives, theoryContent, scenarios[], parameters[],
+expectedBehavior, expectedErrors, visualizations, sourceReferences, interviewQuestions[], challenges[], estimatedDuration, completionCriteria`
+
+Senaryo: `id, title, kind (HAPPY|BREAK|FIX|COMPARE), teachingStep (LEARN…REMEMBER), request template, actor (demo user),
+expected (HTTP status, events that must appear), explanation`.
+
+## 100 zorunlu uçtan uca senaryo
+
+| # | Senaryo | Modül | Faz | Durum |
+|---|---|---|---|---|
+| 1 | Kullanıcı kaydı ve password hashing | Security | 5 | ⬜ |
+| 2 | Başarılı login ve JWT oluşturulması | Security | 1 | ✅ (CRUD lab "login" adımı) |
+| 3 | Refresh token rotation | Security | 5 | ⬜ |
+| 4 | Role-based authorization | Security | 1 | 🟡 (rol → permission, gerçek 403) |
+| 5 | Permission-based authorization | Security | 1 | ✅ (`delete-as-manager` 403) |
+| 6 | Resource ownership kontrolü | Security | 5 | ⬜ |
+| 7 | Product CRUD | CRUD | 1 | ✅ |
+| 8 | Partial product update | CRUD | 1 | ✅ (PATCH, dirty fields) |
+| 9 | MapStruct entity-DTO dönüşümü | DTO & Mapping | 1/3 | 🟡 (trace'te mapper katmanı; üretilen kod görüntüleme Phase 3) |
+| 10 | Custom Bean Validation | Validation | 3 | ⬜ (standart constraint'ler ✅) |
+| 11 | Dynamic Specification filtering | Specifications | 4 | ⬜ |
+| 12 | Multi-column sorting | CRUD | 1 | ✅ (allowlist'li sort) |
+| 13 | Pagination ve count query | CRUD | 1 | ✅ (SQL console'da count query) |
+| 14 | Offset vs keyset pagination | CRUD | 4 | ⬜ |
+| 15 | Parent-child entity kaydetme | JPA | 4 | ⬜ |
+| 16 | Cascade delete | JPA | 4 | ⬜ |
+| 17 | Orphan removal | JPA | 4 | ⬜ |
+| 18 | Entity lifecycle | JPA | 4 | ⬜ |
+| 19 | Dirty checking | JPA | 1/4 | 🟡 (PATCH'te `save()` çağrılmadan UPDATE gözlenir) |
+| 20 | Flush vs commit | JPA | 4 | ⬜ |
+| 21 | First-level cache | JPA | 4 | ⬜ |
+| 22 | N+1 query | JPA | 4 | ⬜ |
+| 23 | Fetch join optimizasyonu | JPA | 4 | ⬜ |
+| 24 | DTO projection | JPA | 4 | ⬜ |
+| 25 | Banka transferi commit | Transactions | 4 | ⬜ |
+| 26 | Banka transferi rollback | Transactions | 4 | ⬜ |
+| 27 | Checked exception rollback | Transactions | 4 | ⬜ |
+| 28 | REQUIRED propagation | Transactions | 4 | ⬜ |
+| 29 | REQUIRES_NEW propagation | Transactions | 4 | ⬜ |
+| 30 | NESTED transaction | Transactions | 4 | ⬜ |
+| 31 | Transaction self-invocation | Transactions/AOP | 4 | ⬜ |
+| 32 | Non-repeatable read | Transactions | 4 | ⬜ |
+| 33 | Lost update | Locking | 4 | ⬜ |
+| 34 | Write skew | Transactions | 4 | ⬜ |
+| 35 | Serializable transaction retry | Transactions | 4 | ⬜ |
+| 36 | Optimistic locking | Locking | 4 | 🟡 (`@Version` + stale version 409 senaryosu) |
+| 37 | Pessimistic locking | Locking | 4 | ⬜ |
+| 38 | Lock timeout | Locking | 4 | ⬜ |
+| 39 | Database deadlock | SQL/Locking | 4 | ⬜ |
+| 40 | Atomic inventory update | Locking | 4 | ⬜ |
+| 41 | Idempotent payment | Distributed | 7 | ⬜ |
+| 42 | Duplicate request prevention | Distributed | 7 | ⬜ |
+| 43 | Concurrent reservation | Locking | 4 | ⬜ |
+| 44 | JVM race condition | Concurrency | 3 | ⬜ |
+| 45 | Java deadlock | Concurrency | 3 | ⬜ |
+| 46 | Thread pool saturation | Concurrency | 3 | ⬜ |
+| 47 | Virtual thread comparison | Concurrency | 3 | ⬜ |
+| 48 | Async notification | Async | 6 | ⬜ |
+| 49 | Spring domain event | Async | 6 | ⬜ |
+| 50 | Transactional event listener | Async | 6 | ⬜ |
+| 51 | Scheduled report | Scheduling | 6 | ⬜ |
+| 52 | Scheduler overlap | Scheduling | 6 | ⬜ |
+| 53 | Distributed scheduler locking | Scheduling | 6 | ⬜ |
+| 54 | Spring Batch CSV import | Batch | 6 | ⬜ |
+| 55 | Batch failure ve restart | Batch | 6 | ⬜ |
+| 56 | Redis cache hit | Redis | 6 | ⬜ |
+| 57 | Redis cache miss | Redis | 6 | ⬜ |
+| 58 | Cache invalidation | Redis | 6 | ⬜ |
+| 59 | Cache stampede | Redis | 6 | ⬜ |
+| 60 | Distributed locking | Redis | 6 | ⬜ |
+| 61 | Kafka producer-consumer | Kafka | 7 | ⬜ |
+| 62 | Kafka partition distribution | Kafka | 7 | ⬜ |
+| 63 | Consumer group rebalancing | Kafka | 7 | ⬜ |
+| 64 | Consumer lag | Kafka | 7 | ⬜ |
+| 65 | Duplicate message processing | Kafka | 7 | ⬜ |
+| 66 | Retry topic | Kafka | 7 | ⬜ |
+| 67 | Dead Letter Topic | Kafka | 7 | ⬜ |
+| 68 | Transactional Outbox | Distributed | 7 | ⬜ |
+| 69 | Idempotent consumer | Distributed | 7 | ⬜ |
+| 70 | Saga success flow | Distributed | 7 | ⬜ |
+| 71 | Saga compensation flow | Distributed | 7 | ⬜ |
+| 72 | External API timeout | Distributed | 7 | ⬜ |
+| 73 | Circuit breaker | Distributed | 7 | ⬜ |
+| 74 | Retry + exponential backoff | Distributed | 7 | ⬜ |
+| 75 | Rate limiting | Security/Distributed | 5/7 | ⬜ |
+| 76 | Multi-tenant isolation | Multi-Tenancy | 8 | ⬜ |
+| 77 | Audit history | Auditing | 8 | ⬜ (audit kolonları ✅) |
+| 78 | Database index optimization | SQL | 4 | ⬜ |
+| 79 | Connection pool exhaustion | Incidents | 9 | ⬜ |
+| 80 | Reactive backpressure | WebFlux | 7 | ⬜ |
+| 81 | Blocking call in WebFlux | WebFlux | 7 | ⬜ |
+| 82 | Memory leak investigation | JVM | 3/9 | ⬜ |
+| 83 | JVM GC visualization | JVM | 3 | ⬜ |
+| 84 | Unit test execution | Testing | 8 | ⬜ |
+| 85 | Integration test execution | Testing | 8 | ⬜ |
+| 86 | Security integration test | Testing | 8 | ⬜ |
+| 87 | Testcontainers database test | Testing | 8 | ⬜ (projede test olarak ✅, lab ekranı yok) |
+| 88 | ArchUnit architecture validation | Testing | 8 | ⬜ (projede test olarak ✅, lab ekranı yok) |
+| 89 | API contract test | Testing | 8 | ⬜ |
+| 90 | Distributed tracing | Observability | 8 | ⬜ |
+| 91 | Graceful shutdown | DevOps | 8 | ⬜ |
+| 92 | Failed migration recovery | DevOps | 8 | ⬜ |
+| 93 | Structured logging | Observability | 8 | ⬜ |
+| 94 | SQL injection prevention | Security (unsafe-lab) | 5 | ⬜ |
+| 95 | IDOR prevention | Security (unsafe-lab) | 5 | ⬜ |
+| 96 | Secure file upload | Security | 5 | ⬜ |
+| 97 | BigDecimal financial calculation | Java Core | 3 | ⬜ |
+| 98 | Timezone-safe scheduling | Scheduling | 6 | ⬜ |
+| 99 | Strategy Pattern payment routing | Design Patterns | 8 | ⬜ |
+| 100 | End-to-end order lifecycle | Distributed | 7 | ⬜ |
+
+## Sprint 1'de çalışan Product CRUD Lab senaryoları
+
+| Senaryo id | Tür | Aktör | Beklenen |
+|---|---|---|---|
+| `list-products` | HAPPY | customer | 200, `SELECT ... LIMIT` + `SELECT count(*)`, read-only TX |
+| `get-product` | HAPPY | customer | 200 + ETag, read-only TX |
+| `create-product` | HAPPY | manager | 201, INSERT, TX commit, Hibernate PostInsert |
+| `create-product-invalid` | BREAK | manager | 400 ProblemDetail, controller/TX yok |
+| `create-product-duplicate-sku` | BREAK | manager | 409, INSERT denendi → constraint violation → TX rollback |
+| `put-product` | HAPPY | manager | 200, tüm kolonları içeren UPDATE |
+| `patch-product` | HAPPY / Learn | manager | 200, `save()` çağrılmadan dirty checking ile UPDATE, değişen alanlar |
+| `put-product-stale-version` | BREAK | manager | 409 `PRODUCT_VERSION_CONFLICT`, UPDATE yok, rollback |
+| `delete-product-forbidden` | BREAK | manager | 403, controller'a hiç ulaşılmaz |
+| `delete-product` | HAPPY | admin | 204, DELETE, commit |
+| `unauthenticated-request` | BREAK | (token yok) | 401, sadece servlet + security katmanları |

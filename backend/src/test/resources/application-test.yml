@@ -1,0 +1,5 @@
+# Test profile: datasource comes from Testcontainers (@ServiceConnection).
+logging:
+  level:
+    root: WARN
+    com.javadeeplab: INFO

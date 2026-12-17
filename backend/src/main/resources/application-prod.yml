@@ -1,0 +1,13 @@
+# Production-like profile: no demo users, no trace stream, no Swagger. LAB_JWT_SECRET is mandatory.
+lab:
+  trace:
+    enabled: false
+  security:
+    demo:
+      enabled: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

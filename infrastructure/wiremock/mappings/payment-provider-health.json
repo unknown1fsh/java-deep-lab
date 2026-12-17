@@ -1,0 +1,4 @@
+{
+  "request": { "method": "GET", "url": "/payment-provider/health" },
+  "response": { "status": 200, "jsonBody": { "status": "UP", "provider": "synthetic-payment-provider" } }
+}

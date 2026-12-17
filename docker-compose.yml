@@ -1,0 +1,196 @@
+# JAVA DEEP LAB — local infrastructure.
+# Every service belongs to at least one profile; nothing starts without --profile.
+#   lite          → PostgreSQL only (enough for all Phase 1 labs)
+#   standard      → + Redis, Mailpit
+#   full          → standard + Kafka + WireMock
+#   observability → Prometheus, Grafana, OTel Collector, Jaeger
+#   distributed   → Kafka + WireMock (+ optional demo services in later phases)
+#   performance   → PostgreSQL with larger shared buffers for load experiments
+#   app           → backend container (alternative to running it with mvnw)
+# All ports bind to 127.0.0.1 only: nothing is exposed outside this machine.
+
+name: java-deep-lab
+
+x-limits-small: &limits-small
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 512M
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    profiles: [lite, standard, full, observability, distributed, app]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-javadeeplab}
+      POSTGRES_USER: ${DB_USER:-javadeeplab}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-javadeeplab}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5434}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-javadeeplab} -d ${DB_NAME:-javadeeplab}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+  postgres-performance:
+    image: postgres:18-alpine
+    profiles: [performance]
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=32MB", "-c", "max_connections=200",
+              "-c", "track_io_timing=on"]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-javadeeplab}
+      POSTGRES_USER: ${DB_USER:-javadeeplab}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-javadeeplab}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5434}:5432"
+    volumes:
+      - postgres-performance-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-javadeeplab} -d ${DB_NAME:-javadeeplab}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 2G
+
+  redis:
+    image: redis:8.6-alpine
+    profiles: [standard, full]
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    <<: *limits-small
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    profiles: [standard, full]
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    <<: *limits-small
+
+  kafka:
+    image: apache/kafka:4.3.2
+    profiles: [full, distributed]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT:-9094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-9094}:9094"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+  wiremock:
+    image: wiremock/wiremock:3.13.3-alpine
+    profiles: [full, distributed]
+    command: ["--global-response-templating", "--disable-banner"]
+    ports:
+      - "127.0.0.1:${WIREMOCK_PORT:-8089}:8080"
+    volumes:
+      - ./infrastructure/wiremock:/home/wiremock
+    <<: *limits-small
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    profiles: [observability]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infrastructure/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    <<: *limits-small
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
+    <<: *limits-small
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [observability]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    <<: *limits-small
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-locally}
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    <<: *limits-small
+
+  backend:
+    profiles: [app]
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend.Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-javadeeplab}
+      DB_USER: ${DB_USER:-javadeeplab}
+      DB_PASSWORD: ${DB_PASSWORD:-javadeeplab}
+      SPRING_PROFILES_ACTIVE: education
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+volumes:
+  postgres-data:
+  postgres-performance-data:

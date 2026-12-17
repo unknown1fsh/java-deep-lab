@@ -1,0 +1,9 @@
+# Default profile: local learning environment. Demo users and the live trace stream are enabled.
+lab:
+  trace:
+    enabled: true
+  security:
+    demo:
+      enabled: true
+      # Synthetic, local-only education credential (documented in README). Override with LAB_DEMO_PASSWORD.
+      password: ${LAB_DEMO_PASSWORD:DeepLab!2026}

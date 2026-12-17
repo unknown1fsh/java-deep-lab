@@ -1,0 +1,19 @@
+# Build output
+backend/target/
+frontend/dist/
+frontend/node_modules/
+frontend/playwright-report/
+frontend/test-results/
+
+# IDE: shared run configurations live in backend/.run and frontend/.vscode (committed)
+.idea/
+*.iml
+/.vscode/
+
+# Local secrets
+.env
+*.local
+
+# OS
+.DS_Store
+Thumbs.db

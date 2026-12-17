@@ -1,0 +1,202 @@
+package com.javadeeplab.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.jayway.jsonpath.JsonPath;
+import com.javadeeplab.trace.model.EventType;
+import com.javadeeplab.trace.model.ObservationType;
+import com.javadeeplab.trace.model.TraceEvent;
+import com.javadeeplab.trace.model.TraceSummary;
+import com.javadeeplab.trace.service.TraceStore;
+
+/**
+ * Runs the Product CRUD Lab against a real PostgreSQL (Testcontainers) and checks both the HTTP contract and the
+ * trace the Learning Trace Engine produced for it.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles({"education", "test"})
+@Testcontainers
+class ProductCrudLabIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private TraceStore traceStore;
+
+    @Test
+    void listingProductsProducesAnObservedTraceDownToSql() throws Exception {
+        String session = newSession();
+
+        mvc.perform(get("/api/v1/products").header(HttpHeaders.AUTHORIZATION, bearer("customer"))
+                        .header("X-Lab-Session", session))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Trace-Id"))
+                .andExpect(jsonPath("$.content.length()").value(greaterThanOrEqualTo(12)));
+
+        List<TraceEvent> events = singleTrace(session);
+        assertThat(events).extracting(TraceEvent::eventType)
+                .contains(EventType.HTTP_REQUEST, EventType.SECURITY, EventType.METHOD_ENTER, EventType.TX_BEGIN,
+                        EventType.SQL, EventType.TX_COMMIT, EventType.SERIALIZATION, EventType.HTTP_RESPONSE);
+        assertThat(events).filteredOn(e -> e.eventType() == EventType.SQL)
+                .allSatisfy(e -> assertThat(e.observationType()).isEqualTo(ObservationType.OBSERVED))
+                // 12 rows < page size 20: Spring Data knows the total without a COUNT query, so only one SELECT.
+                .hasSize(1);
+        assertThat(events).extracting(TraceEvent::sequence).isSorted();
+    }
+
+    @Test
+    void secondPageTriggersTheCountQuery() throws Exception {
+        String session = newSession();
+
+        mvc.perform(get("/api/v1/products?size=5&page=1").header(HttpHeaders.AUTHORIZATION, bearer("customer"))
+                        .header("X-Lab-Session", session))
+                .andExpect(status().isOk());
+
+        assertThat(singleTrace(session)).filteredOn(e -> e.eventType() == EventType.SQL)
+                .extracting(TraceEvent::sqlStatement)
+                .anySatisfy(sql -> assertThat(sql).startsWith("select count("));
+    }
+
+    @Test
+    void managerCannotDeleteAndServiceMethodNeverRuns() throws Exception {
+        String session = newSession();
+
+        mvc.perform(delete("/api/v1/products/1").header(HttpHeaders.AUTHORIZATION, bearer("manager"))
+                        .header("X-Lab-Session", session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
+
+        List<TraceEvent> events = singleTrace(session);
+        assertThat(events).noneMatch(e -> e.eventType() == EventType.METHOD_ENTER);
+        assertThat(events).noneMatch(e -> e.eventType() == EventType.SQL);
+        mvc.perform(get("/api/v1/products/1").header(HttpHeaders.AUTHORIZATION, bearer("customer")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void anonymousRequestIsRejectedWithProblemDetail() throws Exception {
+        mvc.perform(get("/api/v1/products"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE))
+                .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+    }
+
+    @Test
+    void invalidBodyIsRejectedBeforeAnyTransaction() throws Exception {
+        String session = newSession();
+
+        mvc.perform(post("/api/v1/products").header(HttpHeaders.AUTHORIZATION, bearer("admin"))
+                        .header("X-Lab-Session", session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"bad sku","name":"","price":-1,"currency":"tl","stockQuantity":-1,"categoryId":1}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors.length()").value(5));
+
+        List<TraceEvent> events = singleTrace(session);
+        assertThat(events).anyMatch(e -> e.eventType() == EventType.VALIDATION && e.title().contains("failed"));
+        assertThat(events).noneMatch(e -> e.eventType() == EventType.TX_BEGIN);
+    }
+
+    @Test
+    void createThenPatchIncrementsVersionAndRejectsStaleUpdates() throws Exception {
+        String token = bearer("admin");
+        String sku = "JDL-IT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        MvcResult created = mvc.perform(post("/api/v1/products").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"%s","name":"Integration Book","price":10.50,"currency":"TRY",
+                                 "stockQuantity":3,"categoryId":1}
+                                """.formatted(sku)))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists(HttpHeaders.LOCATION))
+                .andExpect(jsonPath("$.version").value(0))
+                .andReturn();
+        Integer id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(patch("/api/v1/products/" + id).header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"price\":12.00,\"version\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.price").value(12.00));
+
+        mvc.perform(patch("/api/v1/products/" + id).header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"price\":13.00,\"version\":0}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PRODUCT_VERSION_CONFLICT"));
+
+        mvc.perform(post("/api/v1/products").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"%s","name":"Duplicate","price":1,"currency":"TRY","stockQuantity":1,"categoryId":1}
+                                """.formatted(sku)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PRODUCT_SKU_ALREADY_EXISTS"));
+    }
+
+    @Test
+    void loginTraceNeverContainsThePasswordOrToken() throws Exception {
+        String session = newSession();
+        String password = "DeepLab!2026";
+
+        MvcResult result = mvc.perform(post("/api/v1/auth/login").header("X-Lab-Session", session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"customer\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+
+        String traceText = singleTrace(session).toString();
+        assertThat(traceText).doesNotContain(password).doesNotContain(token);
+    }
+
+    private String bearer(String username) throws Exception {
+        MvcResult result = mvc.perform(post("/api/v1/auth/demo-login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return "Bearer " + JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+    }
+
+    private List<TraceEvent> singleTrace(String session) {
+        List<TraceSummary> summaries = traceStore.summaries(session, 10);
+        assertThat(summaries).hasSize(1);
+        return traceStore.events(summaries.getFirst().traceId()).orElseThrow();
+    }
+
+    private static String newSession() {
+        return "it-" + UUID.randomUUID();
+    }
+}
