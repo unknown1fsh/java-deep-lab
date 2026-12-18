@@ -36,6 +36,14 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      # setup-java caches ~/.m2/repository only; keep the Maven distribution that mvnw
+      # downloads too, so a flaky repo.maven.apache.org cannot fail the build before tests start.
+      - name: Cache Maven wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
       # unit + ArchUnit + Testcontainers integration (Docker is preinstalled on ubuntu runners)
       - name: Build and test
         run: ./mvnw -B -ntp verify
