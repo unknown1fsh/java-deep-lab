@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Java Deep Lab — Don't just write Java. Understand what happens underneath.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0f17"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#fb923c"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1f2937" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#4b5563"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="340" rx="16" fill="url(#bg)"/>
+  <rect width="1200" height="340" rx="16" fill="url(#grid)" opacity="0.6"/>
+
+  <g font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+    <!-- flask icon -->
+    <g transform="translate(64 58)" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M18 0h28M24 0v22L4 60a6 6 0 0 0 5 9h46a6 6 0 0 0 5-9L40 22V0"/>
+      <path d="M12 46h40"/>
+    </g>
+    <text x="148" y="104" font-size="56" font-weight="700" fill="#f9fafb">Java Deep Lab</text>
+    <text x="150" y="140" font-size="22" fill="#9ca3af">Don't just write Java. <tspan fill="url(#accent)" font-weight="600">Understand what happens underneath.</tspan></text>
+  </g>
+
+  <!-- request lifecycle pipeline -->
+  <g font-family="Consolas, 'JetBrains Mono', Menlo, monospace" font-size="15" text-anchor="middle">
+    <g stroke="#4b5563" stroke-width="2" marker-end="url(#arrow)">
+      <line x1="182" y1="232" x2="204" y2="232"/>
+      <line x1="332" y1="232" x2="354" y2="232"/>
+      <line x1="482" y1="232" x2="504" y2="232"/>
+      <line x1="632" y1="232" x2="654" y2="232"/>
+      <line x1="782" y1="232" x2="804" y2="232"/>
+      <line x1="932" y1="232" x2="954" y2="232"/>
+    </g>
+    <g stroke-width="2">
+      <rect x="64"  y="210" width="118" height="44" rx="8" fill="#111827" stroke="#9ca3af"/>
+      <rect x="208" y="210" width="124" height="44" rx="8" fill="#111827" stroke="#f97316"/>
+      <rect x="358" y="210" width="124" height="44" rx="8" fill="#111827" stroke="#60a5fa"/>
+      <rect x="508" y="210" width="124" height="44" rx="8" fill="#111827" stroke="#a78bfa"/>
+      <rect x="658" y="210" width="124" height="44" rx="8" fill="#111827" stroke="#f59e0b"/>
+      <rect x="808" y="210" width="124" height="44" rx="8" fill="#111827" stroke="#34d399"/>
+      <rect x="958" y="210" width="178" height="44" rx="8" fill="#111827" stroke="#22d3ee"/>
+    </g>
+    <g fill="#e5e7eb">
+      <text x="123" y="237">Servlet</text>
+      <text x="270" y="237">Security</text>
+      <text x="420" y="237">Controller</text>
+      <text x="570" y="237">Service</text>
+      <text x="720" y="237">@Transact.</text>
+      <text x="870" y="237">Hibernate</text>
+      <text x="1047" y="237">PostgreSQL</text>
+    </g>
+  </g>
+
+  <g font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="16" fill="#6b7280">
+    <text x="64" y="300">Her adım gerçek bir gözlem: filter → security → proxy → transaction → SQL → commit / rollback — canlı, sırasıyla, thread'iyle.</text>
+  </g>
+</svg>
