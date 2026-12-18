@@ -4,12 +4,12 @@ spring:
   profiles:
     default: education
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:javadeeplab}
-    username: ${DB_USER:javadeeplab}
-    password: ${DB_PASSWORD:javadeeplab}
+    url: jdbc:postgresql://${JDL_DB_HOST:localhost}:${JDL_DB_PORT:5432}/${JDL_DB_NAME:javadeeplab}
+    username: ${JDL_DB_USER:javadeeplab}
+    password: ${JDL_DB_PASSWORD:javadeeplab}
     hikari:
       pool-name: jdl-hikari
-      maximum-pool-size: ${DB_POOL_SIZE:10}
+      maximum-pool-size: ${JDL_DB_POOL_SIZE:10}
       connection-timeout: 5000
   jpa:
     # OSIV off: lazy loading outside the transaction must fail loudly instead of issuing hidden SQL in the view.

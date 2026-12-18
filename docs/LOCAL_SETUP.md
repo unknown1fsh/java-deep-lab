@@ -29,10 +29,10 @@ CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
 
 Tablolar backend açılışında Flyway ile kurulur. Her çalışmadan önce PostgreSQL servisinin açık olduğundan emin ol
 (`postgresql-x64-18` servisi ya da `pg_ctl -D "C:\Program Files\PostgreSQL\18\data" start`). Farklı host/port/parola
-için `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` ortam değişkenleri kullanılır.
+için `JDL_DB_HOST`, `JDL_DB_PORT`, `JDL_DB_NAME`, `JDL_DB_USER`, `JDL_DB_PASSWORD` ortam değişkenleri kullanılır.
 
-> Sistemde başka projeler için global bir `DB_PASSWORD` tanımlıysa varsayılanı ezer. **Backend (education)** run
-> configuration'ı bu yüzden `DB_PASSWORD=javadeeplab`'ı açıkça verir; komut satırında da aynı değeri ver.
+> Değişkenler bilerek `JDL_` önekli: başka projeler için tanımlanmış global `DB_PASSWORD` gibi değişkenler bu
+> projeyi etkilemez. Varsayılanlar yerel kurulumla birebir uyumlu olduğundan hiçbirini ayarlaman gerekmez.
 
 ## 1. Backend — IntelliJ IDEA
 

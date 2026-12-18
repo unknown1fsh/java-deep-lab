@@ -23,15 +23,15 @@ services:
     image: postgres:18-alpine
     profiles: [lite, standard, full, observability, distributed, app]
     environment:
-      POSTGRES_DB: ${DB_NAME:-javadeeplab}
-      POSTGRES_USER: ${DB_USER:-javadeeplab}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-javadeeplab}
+      POSTGRES_DB: ${JDL_DB_NAME:-javadeeplab}
+      POSTGRES_USER: ${JDL_DB_USER:-javadeeplab}
+      POSTGRES_PASSWORD: ${JDL_DB_PASSWORD:-javadeeplab}
     ports:
-      - "127.0.0.1:${DB_PORT:-5434}:5432"
+      - "127.0.0.1:${JDL_DB_PORT:-5434}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-javadeeplab} -d ${DB_NAME:-javadeeplab}"]
+      test: ["CMD-SHELL", "pg_isready -U ${JDL_DB_USER:-javadeeplab} -d ${JDL_DB_NAME:-javadeeplab}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -47,15 +47,15 @@ services:
     command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=32MB", "-c", "max_connections=200",
               "-c", "track_io_timing=on"]
     environment:
-      POSTGRES_DB: ${DB_NAME:-javadeeplab}
-      POSTGRES_USER: ${DB_USER:-javadeeplab}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-javadeeplab}
+      POSTGRES_DB: ${JDL_DB_NAME:-javadeeplab}
+      POSTGRES_USER: ${JDL_DB_USER:-javadeeplab}
+      POSTGRES_PASSWORD: ${JDL_DB_PASSWORD:-javadeeplab}
     ports:
-      - "127.0.0.1:${DB_PORT:-5434}:5432"
+      - "127.0.0.1:${JDL_DB_PORT:-5434}:5432"
     volumes:
       - postgres-performance-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-javadeeplab} -d ${DB_NAME:-javadeeplab}"]
+      test: ["CMD-SHELL", "pg_isready -U ${JDL_DB_USER:-javadeeplab} -d ${JDL_DB_NAME:-javadeeplab}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -173,11 +173,11 @@ services:
       - path: .env
         required: false
     environment:
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-javadeeplab}
-      DB_USER: ${DB_USER:-javadeeplab}
-      DB_PASSWORD: ${DB_PASSWORD:-javadeeplab}
+      JDL_DB_HOST: postgres
+      JDL_DB_PORT: 5432
+      JDL_DB_NAME: ${JDL_DB_NAME:-javadeeplab}
+      JDL_DB_USER: ${JDL_DB_USER:-javadeeplab}
+      JDL_DB_PASSWORD: ${JDL_DB_PASSWORD:-javadeeplab}
       SPRING_PROFILES_ACTIVE: education
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
     ports:

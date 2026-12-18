@@ -36,6 +36,9 @@ Normal PowerShell'de:
 & "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" stop
 ```
 
+> ⚠️ pg_ctl ile başlatılan sunucu, başlatıldığı terminal oturumuna bağlı kalır. O terminali (veya IDE terminalini)
+> kapatırsan PostgreSQL bir süre sonra `0xC0000142` hatasıyla çöker. Uzun süre açık kalacaksa Yol 1'i (servis) kullan.
+>
 > İki yolu karıştırma: pg_ctl ile başlattığın sunucuyu pg_ctl ile, servisle başlattığını servisle durdur.
 > Biri çalışırken diğeriyle başlatmaya çalışırsan "port zaten kullanımda" hatası alırsın.
 
@@ -58,7 +61,7 @@ Tabloları Flyway kendisi kurar.
 | Hata | Neden / çözüm |
 |---|---|
 | `Connection to localhost:5432 refused` | PostgreSQL kapalı → yukarıdaki adımlarla başlat |
-| `password authentication failed for user "javadeeplab"` | Windows'ta global bir `DB_PASSWORD` ortam değişkeni var ve varsayılanı eziyor. **Backend (education)** run configuration'ı `DB_PASSWORD=javadeeplab` verir; başka bir run configuration ya da terminal kullanıyorsan aynısını ekle |
+| `password authentication failed for user "javadeeplab"` | `javadeeplab` rolü yok ya da parolası farklı → aşağıdaki SQL'i çalıştır. Proje yalnızca `JDL_DB_*` değişkenlerini okur; global `DB_PASSWORD` gibi değişkenler etkilemez |
 | `Start-Service` "açılamıyor" hatası | PowerShell yönetici olarak açılmamış → yönetici olarak aç ya da Yol 2'yi kullan |
 | `Port 8080 already in use` | 8080'i başka bir uygulama tutuyor → onu kapat ya da run configuration'a `SERVER_PORT=8090` ekle |
 

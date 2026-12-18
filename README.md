@@ -165,7 +165,7 @@ PostgreSQL servisini başlat ([backend/LOCAL_POSTGRES.md](backend/LOCAL_POSTGRES
 
 ```bash
 cd backend
-DB_PASSWORD=javadeeplab ./mvnw spring-boot:run      # Windows: .\mvnw.cmd spring-boot:run
+./mvnw spring-boot:run      # Windows: .\mvnw.cmd spring-boot:run
 ```
 
 **3. Frontend** — VS Code → `frontend/` → Run and Debug → **Frontend: npm run dev**. Ya da:
