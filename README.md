@@ -12,6 +12,7 @@
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
   <img alt="Tailwind" src="https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-gerekmez-2496ED?logo=docker&logoColor=white">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
 </p>
 
 <p align="center">
@@ -273,6 +274,17 @@ cd frontend && npm run e2e       # Playwright: gerçek backend + PostgreSQL ile 
 4. **Local-first, düşük kaynak.** Temel lab'lar yalnızca PostgreSQL ile çalışır.
 5. **Türkçe öğretim, İngilizce kod.**
 6. **Güvenli deney.** Bilerek bozulan senaryolar sentetik veriyle, izole çalışır.
+
+## 🤝 Katkı
+
+Katkılar açık! Başlamadan önce [CONTRIBUTING.md](CONTRIBUTING.md) dosyasını oku: kurulum, Conventional Commits,
+test beklentisi ve **JSON ile yeni laboratuvar ekleme** rehberi orada. Yeni issue açarken hata, özellik veya yeni lab
+şablonunu seç. Topluluk [davranış kurallarına](CODE_OF_CONDUCT.md) uyar; güvenlik açıkları için
+[SECURITY.md](SECURITY.md).
+
+## 📄 Lisans
+
+[MIT](LICENSE) © 2026 unknown1fsh ve Java Deep Lab katkıcıları.
 
 ---
 

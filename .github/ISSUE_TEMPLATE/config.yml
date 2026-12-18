@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Güvenlik açığı bildir
+    url: https://github.com/unknown1fsh/java-deep-lab/security/advisories/new
+    about: Güvenlik açıklarını herkese açık issue yerine özel kanaldan bildir.
+  - name: Yol haritası
+    url: https://github.com/unknown1fsh/java-deep-lab/issues/32
+    about: Planlanan işler ve sıralama.

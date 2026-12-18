@@ -1,0 +1,82 @@
+name: Yeni laboratuvar önerisi
+description: Yeni bir öğrenme laboratuvarı (lab) veya senaryo öner
+title: "lab: "
+labels: ["type: feature", "area: curriculum"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Alanlar docs/BACKLOG.md içindeki issue şablonunu izler. Lab'lar JSON tanımıyla eklenir; rehber için CONTRIBUTING.md → "Yeni laboratuvar ekleme".
+  - type: input
+    id: title
+    attributes:
+      label: Lab adı
+      placeholder: "ör. N+1 Query Lab"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Özet (Summary)
+    validations:
+      required: true
+  - type: textarea
+    id: learning-objective
+    attributes:
+      label: Öğrenme hedefi (Learning objective)
+      description: Lab'ı bitiren kişi neyi açıklayabilir ve gösterebilir hale gelir?
+    validations:
+      required: true
+  - type: textarea
+    id: scenarios
+    attributes:
+      label: Senaryolar
+      description: Her senaryo için tür (HAPPY / BREAK / FIX / COMPARE), istek ve beklenen HTTP durumu.
+      placeholder: |
+        - HAPPY: fetch join ile tek sorgu → 200
+        - BREAK: lazy ilişki döngüde → N+1, aynı SQL kalıbı ≥3 kez
+        - FIX: @EntityGraph ile tek sorgu
+    validations:
+      required: true
+  - type: textarea
+    id: technical-requirements
+    attributes:
+      label: Teknik gereksinimler (Technical requirements)
+  - type: textarea
+    id: implementation-scope
+    attributes:
+      label: Uygulama kapsamı (Implementation scope)
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Kapsam dışı (Out of scope)
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Bağımlılıklar (Dependencies)
+  - type: textarea
+    id: ui-visualization
+    attributes:
+      label: UI ve görselleştirme gereksinimleri
+      description: Execution graph, timeline, SQL sekmesi veya yeni bir panelde ne görünmeli?
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Kabul kriterleri (Acceptance criteria)
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test senaryoları (Test scenarios)
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Tahmini efor (Estimated effort)
+      options:
+        - S (1 gün)
+        - M (2-3 gün)
+        - L (1 hafta)
+        - XL (1 haftadan fazla)
