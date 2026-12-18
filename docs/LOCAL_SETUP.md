@@ -5,7 +5,7 @@
 geliştirmede CORS ve SSE sorunu yaşanmaz.
 
 ```
-Tarayıcı ──▶ Vite :5173 (VS Code) ──/api──▶ Spring Boot :8080 (IntelliJ) ──▶ PostgreSQL 18 :5434 (Docker)
+Tarayıcı ──▶ Vite :5173 (VS Code) ──/api──▶ Spring Boot :8080 (IntelliJ) ──▶ PostgreSQL 18 :5432 (yerel kurulum)
 ```
 
 ## Gereksinimler
@@ -13,10 +13,26 @@ Tarayıcı ──▶ Vite :5173 (VS Code) ──/api──▶ Spring Boot :8080 
 | Araç | Sürüm | Not |
 |---|---|---|
 | JDK | **25+** önerilir (JDK 26 ile doğrulandı); JDK 21 de çalışır | JDK < 25 ile Maven profili `jdk-below-25` otomatik devreye girer ve `release 21` derler (ADR-003) |
-| Docker Desktop | Compose v2 | Sadece PostgreSQL için gerekli (`lite` profili) |
+| PostgreSQL | 18 (yerel kurulum) | `localhost:5432`; Docker gerekmez. Sadece Testcontainers testleri Docker ister |
 | Node.js | 24 LTS (npm 11) | Frontend |
 | IntelliJ IDEA | 2025.3+ | Lombok ve Maven desteği yerleşik |
 | VS Code | güncel | Önerilen eklentiler `frontend/.vscode/extensions.json` içinde |
+
+## 0. Veritabanı — yerel PostgreSQL
+
+Bir kez, `postgres` süper kullanıcısıyla:
+
+```sql
+CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
+CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
+```
+
+Tablolar backend açılışında Flyway ile kurulur. Her çalışmadan önce PostgreSQL servisinin açık olduğundan emin ol
+(`postgresql-x64-18` servisi ya da `pg_ctl -D "C:\Program Files\PostgreSQL\18\data" start`). Farklı host/port/parola
+için `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` ortam değişkenleri kullanılır.
+
+> Sistemde başka projeler için global bir `DB_PASSWORD` tanımlıysa varsayılanı ezer. **Backend (education)** run
+> configuration'ı bu yüzden `DB_PASSWORD=javadeeplab`'ı açıkça verir; komut satırında da aynı değeri ver.
 
 ## 1. Backend — IntelliJ IDEA
 
@@ -30,15 +46,14 @@ Tarayıcı ──▶ Vite :5173 (VS Code) ──/api──▶ Spring Boot :8080 
 
 | Run configuration | Ne yapar |
 |---|---|
-| **Backend (education)** | Önce `Postgres (docker compose lite)`'ı çalıştırır, sonra `JavaDeepLabApplication`'ı `education` profiliyle başlatır. Debug (🐞) ile de çalışır. |
-| **Postgres (docker compose lite)** | Repo kökünde `docker compose --profile lite up -d --wait` — PostgreSQL healthy olana kadar bekler |
+| **Backend (education)** | `JavaDeepLabApplication`'ı `education` profiliyle yerel PostgreSQL'e (`localhost:5432`) bağlanarak başlatır. Debug (🐞) ile de çalışır. |
 | **Backend tests** | `com.javadeeplab` paketindeki tüm testler (unit + ArchUnit + Testcontainers entegrasyon). Docker açık olmalı. |
 
 5. **Backend (education)** → Run. Log'da `Started JavaDeepLabApplication` görünce hazırdır.
    - Swagger UI: http://localhost:8080/swagger-ui.html
    - Health: http://localhost:8080/actuator/health
 
-> Not: Docker Desktop kapalıysa "Postgres" adımı hata verir ve backend başlatılmaz. Docker'ı açıp tekrar çalıştır.
+> Not: PostgreSQL kapalıysa backend "Connection to localhost:5432 refused" hatasıyla durur. Servisi başlatıp tekrar çalıştır.
 
 Komut satırı alternatifi: `cd backend` → `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`).
 
@@ -89,6 +104,7 @@ Parola varsayılan `DeepLab!2026`; `LAB_DEMO_PASSWORD` ortam değişkeniyle değ
 |---|---|
 | Frontend (Vite) | http://127.0.0.1:5173 |
 | Backend | http://localhost:8080 |
-| PostgreSQL | 127.0.0.1:5434 (db/kullanıcı/parola: `javadeeplab`, sadece yerel geliştirme) |
+| PostgreSQL | localhost:5432 (db/kullanıcı/parola: `javadeeplab`, sadece yerel geliştirme) |
 
-Tüm Docker portları yalnızca `127.0.0.1`'e bağlanır.
+`docker-compose.yml` ileriki fazlardaki isteğe bağlı servisler (Redis, Kafka, gözlemlenebilirlik) için duruyor; günlük
+çalıştırma için gerekmez.

@@ -1,0 +1,70 @@
+# Yerel PostgreSQL — başlatma notu
+
+Backend, Docker'sız olarak bu bilgisayardaki **PostgreSQL 18**'e bağlanır. Servis **elle başlatılır**
+(başlangıç türü: *Manual / DEMAND_START*); bilgisayar açılınca kendiliğinden çalışmaz.
+**Backend'i çalıştırmadan önce PostgreSQL'i başlat**, yoksa uygulama
+`Connection to localhost:5432 refused` hatasıyla durur.
+
+| | |
+|---|---|
+| Servis adı | `postgresql-x64-18` |
+| Kurulum | `C:\Program Files\PostgreSQL\18` |
+| Adres | `localhost:5432` |
+| Proje veritabanı | db `javadeeplab`, kullanıcı `javadeeplab`, parola `javadeeplab` (sadece yerel) |
+
+## Başlatma
+
+### Yol 1 — Windows servisi (önerilen)
+
+**Yönetici olarak** açılmış PowerShell'de:
+
+```powershell
+Start-Service postgresql-x64-18     # başlat
+Get-Service  postgresql-x64-18     # durum: Running olmalı
+Stop-Service postgresql-x64-18     # durdur
+```
+
+Arayüzden: `Win + R` → `services.msc` → **postgresql-x64-18** → sağ tık → **Başlat**.
+
+### Yol 2 — pg_ctl (yönetici yetkisi gerekmez)
+
+Normal PowerShell'de:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" start
+& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" status
+& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" stop
+```
+
+> İki yolu karıştırma: pg_ctl ile başlattığın sunucuyu pg_ctl ile, servisle başlattığını servisle durdur.
+> Biri çalışırken diğeriyle başlatmaya çalışırsan "port zaten kullanımda" hatası alırsın.
+
+## Çalıştığını kontrol et
+
+```powershell
+Test-NetConnection localhost -Port 5432      # TcpTestSucceeded : True
+```
+
+## Sonra backend
+
+IntelliJ → run configuration **Backend (education)** → Run. Log'da `Started JavaDeepLabApplication` görünce hazırdır.
+Tabloları Flyway kendisi kurar.
+
+- Health: http://localhost:8080/actuator/health
+- Swagger: http://localhost:8080/swagger-ui.html
+
+## Sık karşılaşılanlar
+
+| Hata | Neden / çözüm |
+|---|---|
+| `Connection to localhost:5432 refused` | PostgreSQL kapalı → yukarıdaki adımlarla başlat |
+| `password authentication failed for user "javadeeplab"` | Windows'ta global bir `DB_PASSWORD` ortam değişkeni var ve varsayılanı eziyor. **Backend (education)** run configuration'ı `DB_PASSWORD=javadeeplab` verir; başka bir run configuration ya da terminal kullanıyorsan aynısını ekle |
+| `Start-Service` "açılamıyor" hatası | PowerShell yönetici olarak açılmamış → yönetici olarak aç ya da Yol 2'yi kullan |
+| `Port 8080 already in use` | 8080'i başka bir uygulama tutuyor → onu kapat ya da run configuration'a `SERVER_PORT=8090` ekle |
+
+Veritabanını sıfırdan kurmak gerekirse (`postgres` süper kullanıcısıyla, bir kez):
+
+```sql
+CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
+CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
+```

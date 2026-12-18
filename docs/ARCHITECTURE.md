@@ -140,7 +140,7 @@ flowchart TB
     fe[Vite dev server :5173]
     be[Spring Boot :8080<br/>mvnw spring-boot:run]
     subgraph Docker["Docker Compose (profiles)"]
-      pg[(postgres :5434)]
+      pg[(postgres :5432)]
       rd[(redis :6379) — standard+]
       mp[mailpit :8025 — standard+]
       kf[[kafka :9094 — full, distributed]]

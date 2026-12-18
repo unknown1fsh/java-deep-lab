@@ -5,9 +5,9 @@
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <envs>
       <env name="SPRING_PROFILES_ACTIVE" value="education" />
+      <env name="DB_PASSWORD" value="javadeeplab" />
     </envs>
     <method v="2">
-      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Postgres (docker compose lite)" run_configuration_type="ShConfigurationType" />
       <option name="Make" enabled="true" />
     </method>
   </configuration>
