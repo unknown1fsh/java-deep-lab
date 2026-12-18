@@ -154,14 +154,18 @@ Ayrıntılar: [docs/LEARNING_TRACE_ENGINE.md](docs/LEARNING_TRACE_ENGINE.md).
 
 **Gereksinimler:** JDK 25+ (JDK 21 de çalışır) · Node.js 24 · PostgreSQL 18 (yerel kurulum)
 
-**1. Veritabanı** — bir kez, `postgres` süper kullanıcısıyla:
+**1. Veritabanı** — PostgreSQL servisini başlat ([backend/LOCAL_POSTGRES.md](backend/LOCAL_POSTGRES.md)), sonra bir kez:
 
-```sql
-CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
-CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
+```powershell
+.\scripts\setup-db.ps1     # Git Bash / Linux / macOS: scripts/setup-db.sh
 ```
 
-PostgreSQL servisini başlat ([backend/LOCAL_POSTGRES.md](backend/LOCAL_POSTGRES.md)). Tabloları Flyway kendisi kurar.
+`postgres` parolasını ekrana basmadan sorar; `javadeeplab` rolünü ve veritabanını yoksa oluşturur, varsa dokunmaz.
+Tabloları Flyway kendisi kurar. Bir şey çalışmazsa **ortam doktoru** nedenini ve çözümünü söyler:
+
+```powershell
+.\scripts\doctor.ps1       # scripts/doctor.sh — JDK, Node, PostgreSQL, giriş, 8080/5173, ortam değişkenleri
+```
 
 **2. Backend** — IntelliJ IDEA → `backend/` → run configuration **Backend (education)** → Run. Ya da:
 
@@ -213,6 +217,8 @@ java-deep-lab/
 │       └── shared/              Ortak altyapı (ProblemDetail, audit, …)
 ├── frontend/                    React + Vite arayüzü
 │   └── src/features/            home · module · lab (graph, timeline, SQL, inspector, …)
+├── contract/trace/              Backend ↔ frontend trace sözleşmesi (fixture + enum)
+├── scripts/                     setup-db ve doctor (PowerShell + bash), fixture üretimi
 ├── docs/                        Ürün, mimari, ADR, güvenlik, test stratejisi
 └── docker-compose.yml           İleriki fazlar için isteğe bağlı servisler (Redis, Kafka, observability)
 ```

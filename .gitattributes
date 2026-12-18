@@ -1,0 +1,7 @@
+# Shell scripts must keep LF even on Windows checkouts (core.autocrlf=true), or bash fails on \r.
+*.sh   text eol=lf
+mvnw   text eol=lf
+
+# Windows PowerShell 5.1 reads BOM-less files as ANSI: the .ps1 files are UTF-8 with BOM.
+*.ps1  text eol=crlf
+*.cmd  text eol=crlf

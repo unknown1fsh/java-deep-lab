@@ -128,6 +128,15 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      # scripts/ on Linux: setup-db twice must give the same result, then the doctor must be green
+      - name: Setup and doctor scripts
+        env:
+          PGPASSWORD: javadeeplab
+        run: |
+          bash scripts/setup-db.sh --superuser javadeeplab
+          bash scripts/setup-db.sh --superuser javadeeplab
+          bash scripts/doctor.sh
+
       - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium

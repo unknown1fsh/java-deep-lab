@@ -20,12 +20,37 @@ Tarayıcı ──▶ Vite :5173 (VS Code) ──/api──▶ Spring Boot :8080 
 
 ## 0. Veritabanı — yerel PostgreSQL
 
-Bir kez, `postgres` süper kullanıcısıyla:
+Bir kez, PostgreSQL açıkken:
+
+```powershell
+.\scripts\setup-db.ps1                 # Windows PowerShell
+scripts/setup-db.sh                    # Git Bash, Linux, macOS
+```
+
+Betik `postgres` süper kullanıcı parolasını ekrana basmadan sorar (otomasyon için `PGPASSWORD` tanımlıysa onu
+kullanır). `JDL_DB_*` değişkenlerindeki rol ve veritabanı yoksa oluşturur, varsa dokunmaz; kaç kez çalıştırılırsa
+çalıştırılsın sonuç aynıdır. Rol daha önce başka bir parolayla oluşturulduysa `-ResetPassword`
+(bash: `--reset-password`) parolayı `JDL_DB_PASSWORD` ile eşitler. Hiçbir parola ekrana, loga veya dosyaya yazılmaz.
+
+Elle kurmak istersen eşdeğer SQL:
 
 ```sql
 CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
 CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
 ```
+
+### Ortam doktoru
+
+Bir şey çalışmıyorsa önce doktoru çalıştır:
+
+```powershell
+.\scripts\doctor.ps1                   # Windows PowerShell
+scripts/doctor.sh                      # Git Bash, Linux, macOS
+```
+
+Her kontrol ✔ / ✖ / ! ve bir çözüm önerisiyle gelir: JDK ve Node sürümü, psql, PostgreSQL'e erişim (kapalıysa
+başlatma komutu), `javadeeplab` girişi ve Flyway durumu, 8080 ve 5173 portlarını kimin tuttuğu, backend ayarlarını
+ezen `SPRING_DATASOURCE_*` değişkenleri. Çıkış kodu bulunan sorun sayısıdır (0 = hazır).
 
 Tablolar backend açılışında Flyway ile kurulur. Her çalışmadan önce PostgreSQL servisinin açık olduğundan emin ol
 (`postgresql-x64-18` servisi ya da `pg_ctl -D "C:\Program Files\PostgreSQL\18\data" start`). Farklı host/port/parola

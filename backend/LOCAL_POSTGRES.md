@@ -65,7 +65,10 @@ Tabloları Flyway kendisi kurar.
 | `Start-Service` "açılamıyor" hatası | PowerShell yönetici olarak açılmamış → yönetici olarak aç ya da Yol 2'yi kullan |
 | `Port 8080 already in use` | 8080'i başka bir uygulama tutuyor → onu kapat ya da run configuration'a `SERVER_PORT=8090` ekle |
 
-Veritabanını sıfırdan kurmak gerekirse (`postgres` süper kullanıcısıyla, bir kez):
+Teşhis için önce `.\scripts\doctor.ps1` çalıştır: PostgreSQL kapalıysa, giriş başarısızsa ya da port doluysa
+nedenini ve çözümünü söyler.
+
+Veritabanını sıfırdan kurmak gerekirse `.\scripts\setup-db.ps1` (idempotent) ya da `postgres` süper kullanıcısıyla, bir kez:
 
 ```sql
 CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
