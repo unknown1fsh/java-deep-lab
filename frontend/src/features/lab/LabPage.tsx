@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useOutletContext, useParams, useSearchParams } from 'react-router'
 import { Group, Panel as ResizablePanel, Separator } from 'react-resizable-panels'
 import { BookOpen, Database, FileCode, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
 import { useLaboratory } from '@/hooks/queries'
@@ -51,33 +52,43 @@ export function LabPage() {
   const scenarioId = searchParams.get('scenario') ?? lab.scenarios[0]?.id ?? ''
   const scenario = lab.scenarios.find((s) => s.id === scenarioId) ?? lab.scenarios[0] ?? null
   const allEvents = trace?.events ?? []
+  // A failed panel retries by itself when the user picks another trace or event.
+  const resetKeys = [trace?.traceId, current?.id] as const
+  const context = { labId, scenarioId: scenario?.id, traceId: trace?.traceId, eventId: current?.id }
+  const guard = (name: string, node: ReactNode) => (
+    <ErrorBoundary name={name} resetKeys={resetKeys} context={context}>
+      {node}
+    </ErrorBoundary>
+  )
 
   return (
     <Group orientation="horizontal" className="h-full">
       <ResizablePanel defaultSize="24%" minSize="240px" maxSize="40%">
-        <ScenarioPanel
-          lab={lab}
-          sessionId={sessionId}
-          scenarioId={scenario?.id ?? ''}
-          onScenarioChange={(id) => setSearchParams({ scenario: id }, { replace: true })}
-        />
+        {guard('Senaryolar', (
+          <ScenarioPanel
+            lab={lab}
+            sessionId={sessionId}
+            scenarioId={scenario?.id ?? ''}
+            onScenarioChange={(id) => setSearchParams({ scenario: id }, { replace: true })}
+          />
+        ))}
       </ResizablePanel>
       <Handle />
       <ResizablePanel defaultSize="46%" minSize="320px">
         <div className="flex h-full min-h-0 flex-col">
-          <TraceStrip traces={traces} selectedId={trace?.traceId ?? null} />
+          {guard('Trace şeridi', <TraceStrip traces={traces} selectedId={trace?.traceId ?? null} />)}
           <Group orientation="vertical" className="min-h-0 flex-1">
             <ResizablePanel defaultSize="52%" minSize="120px">
               <div className="h-full bg-bg">
-                <ExecutionGraph events={allEvents} current={current} />
+                {guard('Execution graph', <ExecutionGraph events={allEvents} current={current} />)}
               </div>
             </ResizablePanel>
             <Handle vertical />
             <ResizablePanel defaultSize="48%" minSize="120px">
               <div className="flex h-full min-h-0 flex-col bg-surface">
-                <PlayerControls total={visible.length} index={index} traceId={trace?.traceId ?? null} />
+                {guard('Player', <PlayerControls total={visible.length} index={index} traceId={trace?.traceId ?? null} />)}
                 <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-                  <Timeline events={visible} index={index} />
+                  {guard('Timeline', <Timeline events={visible} index={index} />)}
                 </div>
               </div>
             </ResizablePanel>
@@ -91,20 +102,20 @@ export function LabPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: 'inspector', label: <><MousePointerClick /> Inspector</>, content: <EventInspector event={current} traceEvents={allEvents} /> },
-              { id: 'sql', label: <><Database /> SQL</>, content: <SqlConsole events={allEvents} visibleEvents={visible} /> },
+              { id: 'inspector', label: <><MousePointerClick /> Inspector</>, content: guard('Inspector', <EventInspector event={current} traceEvents={allEvents} />) },
+              { id: 'sql', label: <><Database /> SQL</>, content: guard('SQL', <SqlConsole events={allEvents} visibleEvents={visible} />) },
               {
                 id: 'source',
                 label: <><FileCode /> Kaynak</>,
-                content: (
+                content: guard('Kaynak', (
                   <Suspense fallback={<EmptyState title="Editör yükleniyor…" />}>
                     <SourcePanel event={current} />
                   </Suspense>
-                ),
+                )),
               },
-              { id: 'mentor', label: <><GraduationCap /> Mentor</>, content: <MentorPanel scenario={scenario} event={current} /> },
-              { id: 'theory', label: <><BookOpen /> Teori</>, content: <TheoryPanel lab={lab} /> },
-              { id: 'interview', label: <><Lightbulb /> Mülakat</>, content: <InterviewPanel lab={lab} /> },
+              { id: 'mentor', label: <><GraduationCap /> Mentor</>, content: guard('Mentor', <MentorPanel scenario={scenario} event={current} />) },
+              { id: 'theory', label: <><BookOpen /> Teori</>, content: guard('Teori', <TheoryPanel lab={lab} />) },
+              { id: 'interview', label: <><Lightbulb /> Mülakat</>, content: guard('Mülakat', <InterviewPanel lab={lab} />) },
             ]}
           />
         </div>
