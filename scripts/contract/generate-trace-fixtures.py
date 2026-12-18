@@ -10,8 +10,8 @@ Usage (backend running on the education profile, default http://localhost:8080):
 
     python scripts/contract/generate-trace-fixtures.py [--base-url URL]
 
-Standard library only. Note: the PATCH scenario changes product 3's price in your local
-database (use the lab's "Reset" afterwards if you care).
+Standard library only. The lab data is reset first (as admin) so that the PATCH really changes
+the price and the fixture contains the UPDATE statement and the PostUpdate entity event.
 """
 import argparse
 import json
@@ -75,6 +75,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-url", default="http://localhost:8080")
     base = parser.parse_args().base_url.rstrip("/")
+
+    status, _, _ = call(base, "POST", f"/api/v1/laboratories/{LAB}/reset", token=token_for(base, "admin"))
+    if status != 200:
+        raise SystemExit(f"lab reset failed: HTTP {status}")
 
     manager = token_for(base, "manager")
     _, _, product = call(base, "GET", "/api/v1/products/3", token=manager)

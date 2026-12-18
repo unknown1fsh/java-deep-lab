@@ -35,6 +35,9 @@ const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData
   return (
     <div
       key={data.active ? `active-${data.count}` : 'idle'}
+      data-testid={`layer-${data.layer}`}
+      data-visited={data.visited}
+      data-failed={data.failed}
       className={cn(
         'w-40 rounded-lg border-2 bg-surface px-3 py-2 text-left shadow-sm transition-opacity',
         data.visited ? 'opacity-100' : 'opacity-35',

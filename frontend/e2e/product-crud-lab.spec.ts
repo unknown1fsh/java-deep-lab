@@ -1,0 +1,100 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+const BACKEND = 'http://localhost:8080'
+const PANEL_FAILED = /paneli görüntülenemedi/
+
+/** Every test starts from the lab's synthetic seed data, so a PATCH always changes the price. */
+async function resetLab(request: APIRequestContext) {
+  const login = await request.post(`${BACKEND}/api/v1/auth/demo-login`, { data: { username: 'admin' } })
+  expect(login.ok()).toBeTruthy()
+  const { accessToken } = (await login.json()) as { accessToken: string }
+  const reset = await request.post(`${BACKEND}/api/v1/laboratories/product-crud/reset`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  expect(reset.ok()).toBeTruthy()
+}
+
+/** Opens Product CRUD Lab the way a user does, runs one scenario and waits until its last trace is complete. */
+async function runScenario(page: Page, scenarioTitle: string, finalResponse: string) {
+  await page.goto('/')
+  await page.getByRole('link', { name: /İlk laboratuvar: Product CRUD Lab/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Product CRUD Lab' })).toBeVisible()
+
+  await page.getByRole('list', { name: 'Senaryo listesi' }).getByRole('button', { name: scenarioTitle }).click()
+  await page.getByRole('button', { name: /Senaryoyu çalıştır/ }).click()
+
+  const results = page.getByRole('list', { name: 'Sonuçlar' })
+  await expect(results.getByLabel('Beklenen sonuç değil')).toHaveCount(0)
+  await expect(page.getByRole('list', { name: "Trace event'leri" })).toContainText(finalResponse)
+  return results
+}
+
+function trackPageErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  return errors
+}
+
+test.beforeEach(async ({ request }) => {
+  await resetLab(request)
+})
+
+test('PATCH: dirty checking produces an UPDATE and a PostUpdate entity event', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  await runScenario(page, 'PATCH: kısmi güncelleme + dirty checking', '200 PATCH /api/v1/products/3')
+
+  const timeline = page.getByRole('list', { name: "Trace event'leri" })
+  await expect(timeline).toContainText('UPDATE product')
+  await expect(timeline).toContainText(/PostUpdate Product#3 dirty=\[price/)
+
+  await expect(page.getByTestId('layer-HIBERNATE')).toHaveAttribute('data-visited', 'true')
+  await expect(page.getByTestId('layer-DATABASE')).toHaveAttribute('data-visited', 'true')
+
+  // Regression (SQL tab crashed on queryParameters): the SQL panel must render the statements.
+  await page.getByRole('tab', { name: 'SQL' }).click()
+  const sql = page.getByRole('tabpanel')
+  await expect(sql).toContainText('UPDATE product')
+  await expect(sql).toContainText('parametreler:')
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('duplicate SKU: the INSERT fails, the transaction rolls back and the API answers 409', async ({ page }) => {
+  const results = await runScenario(page, 'Duplicate SKU → constraint violation + rollback', '409 POST /api/v1/products')
+  await expect(results).toContainText('409')
+
+  await expect(page.getByRole('list', { name: "Trace event'leri" })).toContainText('ROLLBACK TX-1')
+  await expect(page.getByTestId('layer-TRANSACTION')).toHaveAttribute('data-failed', 'true')
+
+  await page.getByRole('tab', { name: 'SQL' }).click()
+  const failedInsert = page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: 'INSERT product' })
+  await expect(failedInsert).toContainText('HATA')
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+})
+
+test('forbidden delete: 403 before the controller, no SQL at all', async ({ page }) => {
+  const results = await runScenario(page, 'Yetkisiz silme → 403', '403 DELETE /api/v1/products/12')
+  await expect(results).toContainText('403')
+
+  await expect(page.getByRole('list', { name: "Trace event'leri" })).toContainText('Authorization denied')
+  await expect(page.getByTestId('layer-SECURITY')).toHaveAttribute('data-failed', 'true')
+  await expect(page.getByTestId('layer-CONTROLLER')).toHaveAttribute('data-visited', 'false')
+  await expect(page.getByTestId('layer-DATABASE')).toHaveAttribute('data-visited', 'false')
+
+  await page.getByRole('tab', { name: 'SQL' }).click()
+  await expect(page.getByRole('tabpanel')).toContainText("Bu trace'te SQL yok")
+})
+
+test('every right-hand tab opens without a panel error', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  await runScenario(page, 'PATCH: kısmi güncelleme + dirty checking', '200 PATCH /api/v1/products/3')
+
+  for (const name of ['Inspector', 'SQL', 'Kaynak', 'Mentor', 'Teori', 'Mülakat']) {
+    const tab = page.getByRole('tab', { name })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tabpanel')).not.toBeEmpty()
+    await expect(page.getByText(PANEL_FAILED), `${name} sekmesi hata yedeğine düştü`).toHaveCount(0)
+  }
+  expect(errors).toEqual([])
+})

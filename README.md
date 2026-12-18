@@ -249,6 +249,7 @@ Tam plan: [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) · Senaryo kataloğ
 cd backend && ./mvnw test        # unit + ArchUnit + Testcontainers entegrasyon (Docker gerekir)
 cd frontend && npm test          # Vitest
 cd frontend && npm run typecheck # TypeScript
+cd frontend && npm run e2e       # Playwright: gerçek backend + PostgreSQL ile uçtan uca akış
 ```
 
 > Uygulamayı çalıştırmak için Docker gerekmez; yalnızca Testcontainers kullanan backend entegrasyon testleri Docker ister.
