@@ -1,0 +1,47 @@
+{
+  "eventType": [
+    "HTTP_REQUEST",
+    "SECURITY",
+    "HANDLER",
+    "BODY_READ",
+    "VALIDATION",
+    "METHOD_ENTER",
+    "METHOD_EXIT",
+    "TX_BEGIN",
+    "TX_COMMIT",
+    "TX_ROLLBACK",
+    "SQL",
+    "JDBC",
+    "ENTITY_EVENT",
+    "SERIALIZATION",
+    "EXCEPTION",
+    "HTTP_RESPONSE",
+    "NOTE"
+  ],
+  "layer": [
+    "SERVLET",
+    "SECURITY",
+    "DISPATCHER",
+    "CONTROLLER",
+    "VALIDATION",
+    "MAPPER",
+    "SERVICE",
+    "TRANSACTION",
+    "REPOSITORY",
+    "HIBERNATE",
+    "JDBC",
+    "DATABASE",
+    "SERIALIZATION"
+  ],
+  "status": [
+    "STARTED",
+    "SUCCESS",
+    "FAILED",
+    "INFO"
+  ],
+  "observationType": [
+    "OBSERVED",
+    "INFERRED",
+    "SIMULATED"
+  ]
+}

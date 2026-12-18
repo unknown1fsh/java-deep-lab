@@ -4,13 +4,19 @@ export const LAYERS = [
 ] as const
 export type Layer = (typeof LAYERS)[number]
 
-export type EventType =
-  | 'HTTP_REQUEST' | 'SECURITY' | 'HANDLER' | 'BODY_READ' | 'VALIDATION' | 'METHOD_ENTER' | 'METHOD_EXIT'
-  | 'TX_BEGIN' | 'TX_COMMIT' | 'TX_ROLLBACK' | 'SQL' | 'JDBC' | 'ENTITY_EVENT' | 'SERIALIZATION'
-  | 'EXCEPTION' | 'HTTP_RESPONSE' | 'NOTE'
+// Enum values must match contract/trace/enums.json (checked by trace.contract.test.ts).
+export const EVENT_TYPES = [
+  'HTTP_REQUEST', 'SECURITY', 'HANDLER', 'BODY_READ', 'VALIDATION', 'METHOD_ENTER', 'METHOD_EXIT',
+  'TX_BEGIN', 'TX_COMMIT', 'TX_ROLLBACK', 'SQL', 'JDBC', 'ENTITY_EVENT', 'SERIALIZATION',
+  'EXCEPTION', 'HTTP_RESPONSE', 'NOTE',
+] as const
+export type EventType = (typeof EVENT_TYPES)[number]
 
-export type TraceStatus = 'STARTED' | 'SUCCESS' | 'FAILED' | 'INFO'
-export type ObservationType = 'OBSERVED' | 'INFERRED' | 'SIMULATED'
+export const TRACE_STATUSES = ['STARTED', 'SUCCESS', 'FAILED', 'INFO'] as const
+export type TraceStatus = (typeof TRACE_STATUSES)[number]
+
+export const OBSERVATION_TYPES = ['OBSERVED', 'INFERRED', 'SIMULATED'] as const
+export type ObservationType = (typeof OBSERVATION_TYPES)[number]
 
 /** Mirrors com.javadeeplab.trace.model.TraceEvent. */
 export interface TraceEvent {
