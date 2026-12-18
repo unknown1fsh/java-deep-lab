@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Java" src="https://img.shields.io/badge/Java-25%20%7C%2021-ED8B00?logo=openjdk&logoColor=white">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?logo=springboot&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white">
