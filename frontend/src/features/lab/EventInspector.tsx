@@ -81,7 +81,7 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
 
       {event.sqlStatement && <Code title="SQL" text={event.sqlStatement} />}
       {event.queryParameters && event.queryParameters.length > 0 && (
-        <Row label="Parametreler">[{event.queryParameters.join(', ')}]</Row>
+        <Row label="Parametreler">{event.queryParameters}</Row>
       )}
 
       {changes && Object.keys(changes).length > 0 && (

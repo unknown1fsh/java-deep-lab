@@ -73,7 +73,7 @@ export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; vi
               <pre className="overflow-x-auto px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-accent-2">{formatSql(event.sqlStatement ?? '')}</pre>
               {event.queryParameters && event.queryParameters.length > 0 && (
                 <p className="border-t border-border px-2 py-1 font-mono text-[11px] text-muted">
-                  parametreler: [{event.queryParameters.join(', ')}]
+                  parametreler: {event.queryParameters}
                 </p>
               )}
               {failed && event.outputSummary && <p className="border-t border-border px-2 py-1 text-[11px] text-err">{event.outputSummary}</p>}

@@ -37,7 +37,7 @@ export interface TraceEvent {
   transactionId: string | null
   transactionStatus: string | null
   sqlStatement: string | null
-  queryParameters: string[] | null
+  queryParameters: string | null  // backend formats it, e.g. "[775.25, 3]"
   explanation: string | null
   educationalNote: string | null
   sourceReference: string | null
