@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Creates the Java Deep Lab database role and database in a local PostgreSQL (idempotent).
 #
-# Creates the role and the database if they are missing, leaves them untouched if they exist.
+# Creates the role and the databases if they are missing, leaves them untouched if they exist.
+# Also creates <JDL_DB_NAME>_test for Dockerless backend tests (./mvnw test -Plocal-db, issue #5;
+# JDL_TEST_DB_NAME overrides, but it must differ from JDL_DB_NAME).
 # Names and the application password come from JDL_DB_HOST / JDL_DB_PORT / JDL_DB_NAME / JDL_DB_USER /
 # JDL_DB_PASSWORD with the backend's defaults. The superuser password is asked without echo, or taken from
 # PGPASSWORD when set (automation). No password is printed, logged, written to a file or put on a command line.
@@ -22,6 +24,12 @@ while [ $# -gt 0 ]; do
 done
 
 head_ "Java Deep Lab · veritabanı kurulumu ($DB_HOST_:$DB_PORT_)"
+
+if [ "$TEST_DB_NAME_" = "$DB_NAME_" ]; then
+  fail "Test veritabanı adı ('$TEST_DB_NAME_') uygulama veritabanıyla aynı olamaz."
+  hint 'JDL_TEST_DB_NAME farklı bir ad vermelidir (varsayılan: <JDL_DB_NAME>_test).'
+  exit 1
+fi
 
 if ! PSQL="$(find_psql)"; then
   fail 'psql bulunamadı.'
@@ -90,9 +98,20 @@ else
 fi
 SUPER_PASSWORD=
 
+# Issue #5: separate database for Dockerless backend tests (./mvnw test -Plocal-db).
+TEST_DB_LIT="$(sql_literal "$TEST_DB_NAME_")"; TEST_DB_ID="$(sql_ident "$TEST_DB_NAME_")"
+TEST_DB_COUNT="$(admin "SELECT count(*) FROM pg_database WHERE datname = $TEST_DB_LIT")"
+if [ "$TEST_DB_COUNT" != 1 ]; then
+  admin "CREATE DATABASE $TEST_DB_ID OWNER $ROLE_ID ENCODING 'UTF8' TEMPLATE template0" >/dev/null
+  ok "Test veritabanı '$TEST_DB_NAME_' oluşturuldu (sahibi '$DB_USER_')."
+else
+  ok "Test veritabanı '$TEST_DB_NAME_' zaten var, dokunulmadı."
+fi
+
 if out="$(run_psql "$DB_USER_" "$DB_PASSWORD_" "$DB_NAME_" 'SELECT current_user')"; then
   ok "'$DB_USER_' ile '$DB_NAME_' veritabanına giriş çalışıyor."
-  printf '\n%sHazır. Tabloları backend açılışında Flyway kurar. Kontrol için: scripts/doctor.sh%s\n' "$C_HEAD" "$C_END"
+  printf '\n%sHazır. Tabloları backend açılışında Flyway kurar. Docker olmadan test için: ./mvnw test -Plocal-db%s\n' "$C_HEAD" "$C_END"
+  printf '%sKontrol için: scripts/doctor.sh%s\n' "$C_HEAD" "$C_END"
   exit 0
 fi
 fail "'$DB_USER_' ile giriş başarısız: $out"

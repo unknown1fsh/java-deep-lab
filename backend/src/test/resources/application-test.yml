@@ -1,4 +1,5 @@
-# Test profile: datasource comes from Testcontainers (@ServiceConnection).
+# Test profile: the datasource comes from Testcontainers (default) or, with ./mvnw test -Plocal-db,
+# from the local <JDL_DB_NAME>_test database — see LocalTestDatabase in the test sources (issue #5).
 logging:
   level:
     root: WARN
