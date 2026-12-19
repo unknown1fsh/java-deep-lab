@@ -139,18 +139,14 @@ flowchart TB
   subgraph Host["Developer machine (Windows / Linux)"]
     fe[Vite dev server :5173]
     be[Spring Boot :8080<br/>mvnw spring-boot:run]
-    subgraph Docker["Docker Compose (profiles)"]
-      pg[(postgres :5432)]
-      rd[(redis :6379) — standard+]
-      mp[mailpit :8025 — standard+]
-      kf[[kafka :9094 — full, distributed]]
-      obs[otel-collector, prometheus, grafana, jaeger — observability]
-    end
+    pg[(PostgreSQL 18 :5432<br/>yerel kurulum / servis)]
   end
   fe --> be --> pg
 ```
 
-Profiller: `lite`, `standard`, `full`, `observability`, `distributed`, `performance`. Ayrıntı: [LOCAL_SETUP.md](LOCAL_SETUP.md).
+Günlük geliştirme **Docker'sız**: PostgreSQL yerel olarak kurulur (`scripts/setup-db`, ayrıntı:
+[LOCAL_SETUP.md](LOCAL_SETUP.md)). `docker-compose.yml` ileriki fazların isteğe bağlı servisleri (Redis, Kafka,
+gözlemlenebilirlik yığını) için hazır bekler; hiçbir profil varsayılan olarak başlamaz.
 
 ## 8. Spring profilleri
 
@@ -159,4 +155,4 @@ Profiller: `lite`, `standard`, `full`, `observability`, `distributed`, `performa
 | `education` (varsayılan) | Trace engine açık, demo kullanıcı seed'i, Swagger açık, lab reset endpoint'i açık |
 | `prod` | Trace stream kapalı, Swagger kapalı, demo seed yok, reset yok |
 | `unsafe-lab` | (Phase 5+) Kasıtlı güvensiz endpoint'ler; sadece localhost, açık kullanıcı aksiyonuyla |
-| `test` | Testcontainers ile entegrasyon testleri |
+| `test` | Entegrasyon testleri: Testcontainers (varsayılan) veya `-Plocal-db` ile yerel `javadeeplab_test` |

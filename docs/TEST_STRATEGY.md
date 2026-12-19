@@ -14,10 +14,11 @@
 
 ## Kurallar
 
-- Testler çalıştırılmadan "geçti" denmez; sonuçlar [PROGRESS.md](PROGRESS.md)'ye komut çıktısı özetiyle yazılır.
+- Testler çalıştırılmadan "geçti" denmez; sonuçlar ilgili issue/PR'ye komut çıktısı özetiyle yazılır.
 - Integration testleri `@Transactional` rollback'e **güvenmez** (production davranışını maskeler); her test kendi verisini oluşturur ve lab reset API'si / `@Sql` ile temizler.
 - Concurrency testleri (Phase 4) `CyclicBarrier`/`CountDownLatch` ile deterministik; `Thread.sleep` ile zamanlama yasak, gerekirse Awaitility.
-- Docker yoksa Testcontainers testleri `@Testcontainers(disabledWithoutDocker = true)` ile atlanır ve bu **atlandı** olarak raporlanır.
+- Entegrasyon testleri varsayılan olarak Testcontainers ile çalışır (Docker gerekir); Docker yoksa `./mvnw test -Plocal-db`
+  aynı testleri yerel `javadeeplab_test` veritabanında çalıştırır (issue #5).
 
 ## Komutlar
 

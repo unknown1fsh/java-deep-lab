@@ -1,0 +1,24 @@
+# Lychee configuration for the "Docs links" CI job (issue #6).
+# Keeps every markdown link working: relative file targets and remote URLs.
+
+no_progress = true
+timeout = 20
+max_retries = 3
+max_redirects = 10
+
+# Build output and generated reports are not documentation sources.
+exclude_path = [
+    "node_modules",
+    "frontend/node_modules",
+    "frontend/dist",
+    "frontend/playwright-report",
+    "frontend/test-results",
+    "backend/target",
+]
+
+# Local addresses are not reachable from CI (and must not be).
+exclude = [
+    '^https?://localhost',
+    '^https?://127\.0\.0\.1',
+    '^file://',
+]
