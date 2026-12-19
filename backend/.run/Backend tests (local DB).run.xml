@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Backend tests (local DB)" type="JUnit" factoryName="JUnit">
+    <module name="java-deep-lab-backend" />
+    <option name="PACKAGE_NAME" value="com.javadeeplab" />
+    <option name="MAIN_CLASS_NAME" value="" />
+    <option name="METHOD_NAME" value="" />
+    <option name="TEST_OBJECT" value="package" />
+    <!-- Issue #5: Docker'sız entegrasyon testleri — LocalTestDatabase test.db=local modunu okur. -->
+    <option name="VM_PARAMETERS" value="-Dtest.db=local" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="TEST_SEARCH_SCOPE">
+      <value defaultName="singleModule" />
+    </option>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

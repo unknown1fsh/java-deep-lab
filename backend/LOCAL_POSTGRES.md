@@ -11,6 +11,7 @@ Backend, Docker'sız olarak bu bilgisayardaki **PostgreSQL 18**'e bağlanır. Se
 | Kurulum | `C:\Program Files\PostgreSQL\18` |
 | Adres | `localhost:5432` |
 | Proje veritabanı | db `javadeeplab`, kullanıcı `javadeeplab`, parola `javadeeplab` (sadece yerel) |
+| Test veritabanı | db `javadeeplab_test` (Docker'sız backend testleri için; `setup-db` oluşturur) |
 
 ## Başlatma
 
@@ -56,6 +57,23 @@ Tabloları Flyway kendisi kurar.
 - Health: http://localhost:8080/actuator/health
 - Swagger: http://localhost:8080/swagger-ui.html
 
+## Docker olmadan backend testleri
+
+`./mvnw test` varsayılan olarak entegrasyon testlerini Testcontainers ile çalıştırır (Docker ister).
+Docker yoksa aynı testler yerel PostgreSQL'deki **`javadeeplab_test`** veritabanında çalışır:
+
+```powershell
+.\scripts\setup-db.ps1          # bir kez: rol + javadeeplab + javadeeplab_test oluşturur
+cd backend
+./mvnw test -Plocal-db          # Docker gerekmez
+```
+
+- IntelliJ'de hazır run configuration: **Backend tests (local DB)**.
+- Test veritabanı her test çalışmasında baştan kurulur (Flyway clean + migrate) — içindeki her şey silinir.
+- Koruma: profil yalnızca `*_test` sonefli ve uygulama veritabanından farklı bir ad kabul eder; `javadeeplab`
+  geliştirme veritabanını hedefleyemez.
+- CI, Docker'lı Testcontainers yolunu kullanmaya devam eder.
+
 ## Sık karşılaşılanlar
 
 | Hata | Neden / çözüm |
@@ -73,4 +91,5 @@ Veritabanını sıfırdan kurmak gerekirse `.\scripts\setup-db.ps1` (idempotent)
 ```sql
 CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
 CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
+CREATE DATABASE javadeeplab_test OWNER javadeeplab ENCODING 'UTF8';  -- Docker'sız testler için
 ```

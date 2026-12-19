@@ -7,6 +7,9 @@ DB_PORT_="${JDL_DB_PORT:-5432}"
 DB_NAME_="${JDL_DB_NAME:-javadeeplab}"
 DB_USER_="${JDL_DB_USER:-javadeeplab}"
 DB_PASSWORD_="${JDL_DB_PASSWORD:-javadeeplab}"
+# Database for Dockerless backend tests (./mvnw test -Plocal-db, issue #5). Must differ from DB_NAME_;
+# the backend's LocalTestDatabase guard enforces the same rule.
+TEST_DB_NAME_="${JDL_TEST_DB_NAME:-${DB_NAME_}_test}"
 
 if [ -t 1 ]; then
   C_OK=$'\e[32m'; C_FAIL=$'\e[31m'; C_WARN=$'\e[33m'; C_DIM=$'\e[90m'; C_HEAD=$'\e[36m'; C_END=$'\e[0m'
