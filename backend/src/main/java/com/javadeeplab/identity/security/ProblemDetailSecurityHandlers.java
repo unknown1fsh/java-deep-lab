@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import com.javadeeplab.shared.exception.ErrorCode;
 import com.javadeeplab.shared.exception.ProblemDetailFactory;
+import com.javadeeplab.shared.i18n.RequestLocaleResolver;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,9 +31,11 @@ public class ProblemDetailSecurityHandlers implements AuthenticationEntryPoint, 
     private final BearerTokenAuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
     private final BearerTokenAccessDeniedHandler bearerDeniedHandler = new BearerTokenAccessDeniedHandler();
     private final ObjectMapper objectMapper;
+    private final ProblemDetailFactory problems;
 
-    public ProblemDetailSecurityHandlers(ObjectMapper objectMapper) {
+    public ProblemDetailSecurityHandlers(ObjectMapper objectMapper, ProblemDetailFactory problems) {
         this.objectMapper = objectMapper;
+        this.problems = problems;
     }
 
     @Override
@@ -43,7 +46,14 @@ public class ProblemDetailSecurityHandlers implements AuthenticationEntryPoint, 
         String detail = request.getHeader("Authorization") == null
                 ? "Authentication is required: send 'Authorization: Bearer <token>'"
                 : "The bearer token is invalid or expired";
-        write(response, ProblemDetailFactory.create(ErrorCode.AUTH_REQUIRED, detail, request.getRequestURI()));
+        write(
+                response,
+                problems.create(
+                        ErrorCode.AUTH_REQUIRED,
+                        ErrorCode.AUTH_REQUIRED.status(),
+                        detail,
+                        request.getRequestURI(),
+                        RequestLocaleResolver.resolve(request)));
     }
 
     @Override
@@ -53,10 +63,12 @@ public class ProblemDetailSecurityHandlers implements AuthenticationEntryPoint, 
         bearerDeniedHandler.handle(request, response, accessDeniedException);
         write(
                 response,
-                ProblemDetailFactory.create(
+                problems.create(
                         ErrorCode.ACCESS_DENIED,
+                        ErrorCode.ACCESS_DENIED.status(),
                         "You do not have permission to access this resource",
-                        request.getRequestURI()));
+                        request.getRequestURI(),
+                        RequestLocaleResolver.resolve(request)));
     }
 
     private void write(HttpServletResponse response, ProblemDetail problem) throws IOException {

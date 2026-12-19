@@ -1,7 +1,6 @@
 package com.javadeeplab.laboratory.service.impl;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -9,10 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
 import com.javadeeplab.laboratory.model.LaboratoryCatalog;
@@ -22,7 +25,9 @@ import com.javadeeplab.laboratory.spi.LaboratoryResetHandler;
 import com.javadeeplab.shared.exception.BusinessException;
 import com.javadeeplab.shared.exception.ErrorCode;
 import com.javadeeplab.shared.exception.ResourceNotFoundException;
+import com.javadeeplab.shared.i18n.RequestLocaleResolver;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -35,46 +40,84 @@ public class LaboratoryServiceImpl implements LaboratoryService {
     private static final String LABS = "classpath:laboratories/labs/*.json";
 
     private final LaboratoryCatalog catalog;
+    private final LaboratoryCatalog turkishCatalog;
+    private final Map<String, LaboratoryDefinition> turkishLaboratories;
     private final Map<String, LaboratoryDefinition> laboratories;
     private final Map<String, LaboratoryResetHandler> resetHandlers;
 
+    @Autowired
     public LaboratoryServiceImpl(ObjectMapper objectMapper, List<LaboratoryResetHandler> resetHandlers)
             throws IOException {
-        PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-        try (InputStream in = resolver.getResource(CATALOG).getInputStream()) {
-            this.catalog = objectMapper.readValue(in, LaboratoryCatalog.class);
-        }
+        this(objectMapper, resetHandlers, new PathMatchingResourcePatternResolver());
+    }
+
+    LaboratoryServiceImpl(
+            ObjectMapper objectMapper, List<LaboratoryResetHandler> resetHandlers, ResourcePatternResolver resolver)
+            throws IOException {
+        JsonNode catalogContent = LaboratoryTranslations.read(objectMapper, resolver.getResource(CATALOG));
+        this.catalog = objectMapper.treeToValue(catalogContent, LaboratoryCatalog.class);
+        this.turkishCatalog = objectMapper.treeToValue(
+                translate(
+                        objectMapper, resolver, catalogContent, "catalog.tr.json", LaboratoryTranslations.CATALOG_TEXT),
+                LaboratoryCatalog.class);
         Map<String, LaboratoryDefinition> loaded = new LinkedHashMap<>();
+        Map<String, LaboratoryDefinition> translated = new LinkedHashMap<>();
         for (Resource resource : resolver.getResources(LABS)) {
-            try (InputStream in = resource.getInputStream()) {
-                LaboratoryDefinition lab = objectMapper.readValue(in, LaboratoryDefinition.class);
-                validate(lab, resource.getFilename());
-                if (loaded.putIfAbsent(lab.id(), lab) != null) {
-                    throw new IllegalStateException("Duplicate laboratory id: " + lab.id());
-                }
+            JsonNode content = LaboratoryTranslations.read(objectMapper, resource);
+            LaboratoryDefinition lab = objectMapper.treeToValue(content, LaboratoryDefinition.class);
+            String filename = resource.getFilename();
+            validate(lab, filename);
+            if (loaded.putIfAbsent(lab.id(), lab) != null) {
+                throw new IllegalStateException("Duplicate laboratory id: " + lab.id());
             }
+            String layer = "labs/i18n/" + filename.replace(".json", ".tr.json");
+            translated.put(
+                    lab.id(),
+                    objectMapper.treeToValue(
+                            translate(objectMapper, resolver, content, layer, LaboratoryTranslations.LAB_TEXT),
+                            LaboratoryDefinition.class));
         }
         this.laboratories = Map.copyOf(loaded);
+        this.turkishLaboratories = Map.copyOf(translated);
         this.resetHandlers = resetHandlers.stream()
                 .collect(Collectors.toUnmodifiableMap(LaboratoryResetHandler::laboratoryId, Function.identity()));
         validateCatalogReferences();
     }
 
+    private static JsonNode translate(
+            ObjectMapper mapper, ResourcePatternResolver resolver, JsonNode content, String filename, Pattern fields)
+            throws IOException {
+        Resource layer = resolver.getResource("classpath:laboratories/" + filename);
+        return layer.exists()
+                ? LaboratoryTranslations.overlay(content, LaboratoryTranslations.read(mapper, layer), fields, filename)
+                : content;
+    }
+
+    private static boolean isTurkish() {
+        return RequestLocaleResolver.TURKISH
+                .getLanguage()
+                .equals(LocaleContextHolder.getLocale().getLanguage());
+    }
+
+    private Map<String, LaboratoryDefinition> localizedLabs() {
+        return isTurkish() ? turkishLaboratories : laboratories;
+    }
+
     @Override
     public LaboratoryCatalog catalog() {
-        return catalog;
+        return isTurkish() ? turkishCatalog : catalog;
     }
 
     @Override
     public List<LaboratoryDefinition> laboratories() {
-        return laboratories.values().stream()
+        return localizedLabs().values().stream()
                 .sorted(Comparator.comparing(LaboratoryDefinition::id))
                 .toList();
     }
 
     @Override
     public LaboratoryDefinition laboratory(String id) {
-        LaboratoryDefinition lab = laboratories.get(id);
+        LaboratoryDefinition lab = localizedLabs().get(id);
         if (lab == null) {
             throw new ResourceNotFoundException("Laboratory", id);
         }

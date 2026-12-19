@@ -79,6 +79,20 @@ class ProductCrudLabIntegrationTest {
     private TraceStore traceStore;
 
     @Test
+    void problemDetailsUseTheRequestedLanguage() throws Exception {
+        mvc.perform(get("/api/v1/products").header(HttpHeaders.ACCEPT_LANGUAGE, "tr"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Kimlik doğrulama gerekli"))
+                .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+        mvc.perform(get("/api/v1/products").header(HttpHeaders.ACCEPT_LANGUAGE, "de"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Authentication required"));
+        mvc.perform(get("/api/v1/laboratories/missing").param("lang", "tr").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Kaynak bulunamadı"));
+    }
+
+    @Test
     void listingProductsProducesAnObservedTraceDownToSql() throws Exception {
         String session = newSession();
 

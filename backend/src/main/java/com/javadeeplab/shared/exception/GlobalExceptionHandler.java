@@ -45,9 +45,11 @@ public class GlobalExceptionHandler {
     private static final String SKU_CONSTRAINT = "uk_product_sku";
 
     private final TraceRecorder recorder;
+    private final ProblemDetailFactory problems;
 
-    public GlobalExceptionHandler(TraceRecorder recorder) {
+    public GlobalExceptionHandler(TraceRecorder recorder, ProblemDetailFactory problems) {
         this.recorder = recorder;
+        this.problems = problems;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -73,7 +75,7 @@ public class GlobalExceptionHandler {
                         + "transaction açılmadı, veritabanına gidilmedi.")
                 .educationalNote("Bean Validation 'fail fast' bir giriş kapısıdır: ucuz kontroller pahalı kaynaklara "
                         + "(DB, dış servis) dokunmadan önce yapılır."));
-        ProblemDetail problem = ProblemDetailFactory.create(
+        ProblemDetail problem = problems.create(
                 ErrorCode.VALIDATION_FAILED, "Request body contains invalid fields", request.getRequestURI());
         problem.setProperty("fieldErrors", fieldErrors);
         return respond(problem, ex);
@@ -83,22 +85,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleMethodValidation(
             HandlerMethodValidationException ex, HttpServletRequest request) {
         return respond(
-                ProblemDetailFactory.create(
-                        ErrorCode.VALIDATION_FAILED, "Request parameters are invalid", request.getRequestURI()),
+                problems.create(ErrorCode.VALIDATION_FAILED, "Request parameters are invalid", request.getRequestURI()),
                 ex);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ProblemDetail> handleMalformed(Exception ex, HttpServletRequest request) {
         return respond(
-                ProblemDetailFactory.create(
-                        ErrorCode.MALFORMED_REQUEST, "Request could not be read", request.getRequestURI()),
-                ex);
+                problems.create(ErrorCode.MALFORMED_REQUEST, "Request could not be read", request.getRequestURI()), ex);
     }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex, HttpServletRequest request) {
-        return respond(ProblemDetailFactory.create(ex.getErrorCode(), ex.getMessage(), request.getRequestURI()), ex);
+        return respond(problems.create(ex.getErrorCode(), ex.getMessage(), request.getRequestURI()), ex);
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -107,13 +106,13 @@ public class GlobalExceptionHandler {
         ErrorCode code = ex instanceof AccountStatusException
                 ? ErrorCode.AUTH_ACCOUNT_UNAVAILABLE
                 : ErrorCode.AUTH_INVALID_CREDENTIALS;
-        return respond(ProblemDetailFactory.create(code, code.title(), request.getRequestURI()), ex);
+        return respond(problems.create(code, code.title(), request.getRequestURI()), ex);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
         return respond(
-                ProblemDetailFactory.create(
+                problems.create(
                         ErrorCode.ACCESS_DENIED,
                         "You do not have permission to perform this operation",
                         request.getRequestURI()),
@@ -124,7 +123,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleOptimisticLock(
             OptimisticLockingFailureException ex, HttpServletRequest request) {
         return respond(
-                ProblemDetailFactory.create(
+                problems.create(
                         ErrorCode.PRODUCT_VERSION_CONFLICT,
                         "The resource was modified concurrently. Reload and retry.",
                         request.getRequestURI()),
@@ -136,11 +135,11 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException ex, HttpServletRequest request) {
         String constraint = constraintName(ex);
         ProblemDetail problem = SKU_CONSTRAINT.equalsIgnoreCase(constraint)
-                ? ProblemDetailFactory.create(
+                ? problems.create(
                         ErrorCode.PRODUCT_SKU_ALREADY_EXISTS,
                         "A product with this SKU already exists",
                         request.getRequestURI())
-                : ProblemDetailFactory.create(
+                : problems.create(
                         ErrorCode.DATA_INTEGRITY_VIOLATION,
                         "The request violates a data integrity rule",
                         request.getRequestURI());
@@ -153,7 +152,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ProblemDetail> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
         return respond(
-                ProblemDetailFactory.create(
+                problems.create(
                         ErrorCode.RESOURCE_NOT_FOUND,
                         "No endpoint " + request.getMethod() + " " + request.getRequestURI(),
                         request.getRequestURI()),
@@ -164,7 +163,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
         return respond(
-                ProblemDetailFactory.create(
+                problems.create(
                         ErrorCode.INTERNAL_ERROR,
                         "An unexpected error occurred. Use the traceId to find details in the logs.",
                         request.getRequestURI()),

@@ -110,6 +110,16 @@ dosyalarını okur ve frontend senaryo panelini, adımları ve parametreleri bu 
 6. **Testler:** her senaryo için bir entegrasyon testi ve kritik akışlar için bir Playwright testi.
 7. **Doküman:** [docs/LABORATORY_CATALOG.md](docs/LABORATORY_CATALOG.md) içine senaryoları ekle.
 
+## Backend çevirileri
+
+İstek dili önce `?lang=` parametresinden, sonra `Accept-Language` başlığından seçilir. Varsayılan dil İngilizcedir.
+Katalog katmanı `laboratories/catalog.<dil>.json`, lab katmanı `laboratories/labs/i18n/<lab-id>.<dil>.json` altında durur.
+Katman, örneğin `{"/title": "Ürünler"}` biçiminde JSON Pointer anahtarlarını çevrilmiş metinlerle eşler.
+Katman varsa tüm çevrilebilir alanları içermelidir. Adım yolları, istek gövdeleri ve beklenen durum kodları temel dosyadan gelir.
+
+Yeni dil için katman dosyalarını ve `messages_<dil>.properties` dosyasını ekleyip dil çözümleyicisini ve lab yükleyicisini
+güncelle. İngilizce içerik yazımı ve üretim çeviri katmanları #35 kapsamındadır.
+
 ## Kod kuralları
 
 - Mevcut desenleri izle: [docs/DEVELOPMENT_GUIDELINES.md](docs/DEVELOPMENT_GUIDELINES.md),
