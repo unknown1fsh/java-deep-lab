@@ -41,4 +41,6 @@ Lead/Architect mülakatlarına hazırlanmak ve production problemlerini güvenli
 
 ## Başarı ölçütleri (nihai)
 
-Kapsamın tamamı [PRD.md](PRD.md) ve [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md) içindedir. Gerçek durum her zaman [PROGRESS.md](PROGRESS.md) dosyasındadır.
+Kapsamın tamamı [PRD.md](PRD.md) ve [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md) içindedir. Gerçek durum her zaman GitHub
+[milestone'larında](https://github.com/unknown1fsh/java-deep-lab/milestones) ve
+[#32 · Yol haritası issue'sunda](https://github.com/unknown1fsh/java-deep-lab/issues/32) tutulur.

@@ -1,12 +1,13 @@
 # Product Roadmap
 
 Her faz **Definition of Done** ([TEST_STRATEGY.md](TEST_STRATEGY.md) + bölüm 57 kalite kapıları) sağlanmadan kapanmaz.
-Gerçek durum: [PROGRESS.md](PROGRESS.md).
+Gerçek durum: GitHub [milestone'ları](https://github.com/unknown1fsh/java-deep-lab/milestones) ve
+[#32 · Yol haritası ve çalışma sırası](https://github.com/unknown1fsh/java-deep-lab/issues/32) issue'su.
 
 | Faz | Başlık | Çıktı (özet) | Acceptance (özet) |
 |---|---|---|---|
 | 0 | Planning & Architecture | Bu `docs/` klasörü, sürüm doğrulaması, backlog | Dokümanlar implementasyonla tutarlı |
-| 1 | Foundation + ilk dikey dilim | Backend/Frontend iskeleti, PostgreSQL+Flyway, Compose, ProblemDetail, Validation, Swagger, BaseEntity+audit, UI shell, JWT temel, **Product CRUD Lab uçtan uca** | PRD §3'teki 10 kriter |
+| 1 | Foundation + ilk dikey dilim | Backend/Frontend iskeleti, PostgreSQL+Flyway (yerel kurulum, Compose'suz), ProblemDetail, Validation, Swagger, BaseEntity+audit, UI shell, JWT temel, **Product CRUD Lab uçtan uca** | PRD §3'teki 10 kriter |
 | 2 | Live Execution Engine | Player (step/speed/scrubber/compare), trace export/import, compare executions, WebSocket kontrol kanalı, OTel köprüsü | Aynı senaryonun iki çalıştırması yan yana karşılaştırılabilir |
 | 3 | Java & Spring Fundamentals | Java Core, Collections (HashMap bucket anim.), Modern Java, JVM (izole JVM), Concurrency (thread timeline), IoC graph, AOP proxy, MVC, DTO/MapStruct, Validation | Her lab ≥1 BREAK + ≥1 FIX senaryosu, testli |
 | 4 | Database & Hardcore Transactions | JPA internals, Specification builder, SQL plan viewer, propagation/isolation, optimistic/pessimistic, deadlock | Concurrency deneyleri barrier/latch ile deterministik |
@@ -25,7 +26,7 @@ Gerçek durum: [PROGRESS.md](PROGRESS.md).
 3. Identity (JWT) temel
 4. Product CRUD Lab (11 senaryo)
 5. Frontend shell + Lab Workspace (graph, timeline/player, SQL, data, source, mentor)
-6. Compose (6 profil) + Windows/Linux script'leri
+6. Yerel PostgreSQL kurulum betikleri (`setup-db` + `doctor`, Windows/Linux)
 7. Testler: unit, Testcontainers integration, ArchUnit, frontend unit
 
 ## Sprint 2 (öneri)

@@ -1,7 +1,8 @@
 # Backlog
 
-GitHub remote yok (proje lokal, `gh` kurulu ama repo/issue oluşturulmadı) → backlog burada tutulur.
-GitHub repo açıldığında her Epic bir `type: epic` issue, her madde bir issue olacak. **GitHub'da hiçbir issue oluşturulmadı.**
+> **Kaynak artık GitHub.** Backlog'un tek ve güncel kaynağı GitHub issue'ları, milestone'ları ve
+> [#32 · Yol haritası ve çalışma sırası](https://github.com/unknown1fsh/java-deep-lab/issues/32) issue'sudur;
+> bu dosya oraya taşınan kataloğun tarihsel kaydı olarak durur. Yeni madde için issue aç, bu dosyaya ekleme yapma.
 
 Labels: `area: java|jvm|spring|backend|frontend|database|transaction|locking|security|kafka|redis|visualization|trace-engine|devops|testing|curriculum`,
 `type: feature|bug|research|refactor|documentation|epic`, `priority: P0..P3`.
@@ -11,7 +12,7 @@ UI requirements · Visualization requirements · Acceptance criteria · Test sce
 
 ---
 
-## EPIC-1 Foundation & first vertical slice — `type: epic` `priority: P0` — ✅ (bkz. PROGRESS)
+## EPIC-1 Foundation & first vertical slice — `type: epic` `priority: P0` — ✅ (bkz. GitHub milestone'ları)
 
 ## EPIC-2 Live Execution Engine — `area: trace-engine` `priority: P0`
 

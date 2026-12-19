@@ -57,6 +57,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  links:
+    name: Docs links (lychee)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Issue #6: every markdown link must resolve — relative file targets and remote URLs.
+      - name: Check markdown links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config .github/lychee.toml -- '**/*.md'
+          fail: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
