@@ -45,18 +45,6 @@ export function changeLanguage(language: Language): void {
 /** The shared i18next instance (tests switch languages with it). */
 export { i18n }
 
-void i18n.use(initReactI18next).init({
-  resources: {
-    en: { common: commonEn, home: homeEn, lab: labEn, module: moduleEn },
-    tr: { common: commonTr, home: homeTr, lab: labTr, module: moduleTr },
-  },
-  lng: initialLanguage(),
-  fallbackLng: DEFAULT_LANGUAGE,
-  defaultNS: 'common',
-  interpolation: { escapeValue: false }, // React already escapes interpolated values
-  returnNull: false,
-})
-
 // Persist the choice and keep <html lang> in sync (screen readers pronounce the right language).
 i18n.on('languageChanged', (language) => {
   if (!isLanguage(language)) return
@@ -69,4 +57,16 @@ i18n.on('languageChanged', (language) => {
     url.searchParams.delete(URL_PARAM)
     window.history.replaceState(null, '', url)
   }
+})
+
+void i18n.use(initReactI18next).init({
+  resources: {
+    en: { common: commonEn, home: homeEn, lab: labEn, module: moduleEn },
+    tr: { common: commonTr, home: homeTr, lab: labTr, module: moduleTr },
+  },
+  lng: initialLanguage(),
+  fallbackLng: DEFAULT_LANGUAGE,
+  defaultNS: 'common',
+  interpolation: { escapeValue: false }, // React already escapes interpolated values
+  returnNull: false,
 })

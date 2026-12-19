@@ -121,7 +121,7 @@ test('language: English by default, one click to Turkish, choice survives a relo
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
 
   // And back to English.
-  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'en' }).click()
+  await page.getByRole('group', { name: 'Dil' }).getByRole('button', { name: 'en' }).click()
   await expect(page.getByText(/Watch where a request really goes/)).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
