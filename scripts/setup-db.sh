@@ -96,9 +96,8 @@ else
     hint "Gerekirse: ALTER DATABASE $DB_ID OWNER TO $ROLE_ID;"
   fi
 fi
-SUPER_PASSWORD=
-
 # Issue #5: separate database for Dockerless backend tests (./mvnw test -Plocal-db).
+# Runs before SUPER_PASSWORD is cleared: admin() still needs it.
 TEST_DB_LIT="$(sql_literal "$TEST_DB_NAME_")"; TEST_DB_ID="$(sql_ident "$TEST_DB_NAME_")"
 TEST_DB_COUNT="$(admin "SELECT count(*) FROM pg_database WHERE datname = $TEST_DB_LIT")"
 if [ "$TEST_DB_COUNT" != 1 ]; then
@@ -107,6 +106,8 @@ if [ "$TEST_DB_COUNT" != 1 ]; then
 else
   ok "Test veritabanı '$TEST_DB_NAME_' zaten var, dokunulmadı."
 fi
+
+SUPER_PASSWORD=
 
 if out="$(run_psql "$DB_USER_" "$DB_PASSWORD_" "$DB_NAME_" 'SELECT current_user')"; then
   ok "'$DB_USER_' ile '$DB_NAME_' veritabanına giriş çalışıyor."
