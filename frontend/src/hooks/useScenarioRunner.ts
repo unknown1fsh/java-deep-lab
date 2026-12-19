@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { i18n } from '@/i18n'
 import { request } from '@/lib/api'
 import { PlaceholderError, randomToken, resolvePath, resolveValue, type PlaceholderContext } from '@/lib/placeholders'
 import { useAuthStore } from '@/stores/authStore'
@@ -34,7 +35,7 @@ async function tokenFor(actor: Actor): Promise<string | null> {
   if (cached) return cached
   // Deliberately WITHOUT X-Lab-Session: obtaining a token is plumbing, not part of the scenario's trace.
   const response = await request('/api/v1/auth/demo-login', { method: 'POST', body: { username: actor } })
-  if (!response.ok) throw new Error(`Demo token alınamadı (${actor}): HTTP ${response.status}`)
+  if (!response.ok) throw new Error(i18n.t('lab:runner.demoTokenFailed', { actor, status: response.status }))
   const token = response.body as TokenResponse
   auth.setToken(actor, token.accessToken, token.expiresInSeconds)
   return token.accessToken

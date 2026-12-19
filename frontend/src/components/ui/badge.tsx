@@ -38,11 +38,13 @@ export function Badge({
 
 /** Never colour-only: symbol + text (docs/FRONTEND_DESIGN_SYSTEM.md "Observation type görsel dili"). */
 export function ObservationBadge({ type, compact = false }: { type: ObservationType; compact?: boolean }) {
+  const { t } = useTranslation('lab')
   const meta = OBSERVATION_META[type]
+  const label = t(`observations.${type}.label`)
   return (
-    <Badge color={meta.colorVar} title={`${type}: ${meta.label}`}>
+    <Badge color={meta.colorVar} title={`${type}: ${label}`}>
       <span aria-hidden>{meta.short}</span>
-      {compact ? <span className="sr-only">{meta.label}</span> : meta.label}
+      {compact ? <span className="sr-only">{label}</span> : label}
     </Badge>
   )
 }

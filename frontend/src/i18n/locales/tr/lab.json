@@ -1,1 +1,237 @@
-{}
+{
+  "lab": {
+    "loading": "Laboratuvar yükleniyor…",
+    "loadFailed": "Laboratuvar yüklenemedi",
+    "backendCheck": "Backend çalışıyor mu? (http://localhost:8080)",
+    "editorLoading": "Editör yükleniyor…",
+    "tabs": {
+      "inspector": "Inspector",
+      "sql": "SQL",
+      "source": "Kaynak",
+      "mentor": "Mentor",
+      "theory": "Teori",
+      "interview": "Mülakat"
+    },
+    "panels": {
+      "scenarios": "Senaryolar",
+      "traceStrip": "Trace şeridi",
+      "graph": "Execution graph",
+      "player": "Player",
+      "timeline": "Timeline",
+      "inspector": "Inspector",
+      "sql": "SQL",
+      "source": "Kaynak",
+      "mentor": "Mentor",
+      "theory": "Teori",
+      "interview": "Mülakat"
+    }
+  },
+  "layers": {
+    "SERVLET": {
+      "label": "Servlet / Tomcat",
+      "description": "Tomcat worker thread, Servlet Filter zinciri"
+    },
+    "SECURITY": {
+      "label": "Spring Security",
+      "description": "SecurityFilterChain, authentication, authorization"
+    },
+    "DISPATCHER": {
+      "label": "DispatcherServlet",
+      "description": "HandlerMapping, HandlerAdapter, message converter"
+    },
+    "CONTROLLER": {
+      "label": "Controller",
+      "description": "@RestController method"
+    },
+    "VALIDATION": {
+      "label": "Bean Validation",
+      "description": "@Valid / Jakarta Validation"
+    },
+    "MAPPER": {
+      "label": "Mapper",
+      "description": "MapStruct DTO ↔ entity"
+    },
+    "SERVICE": {
+      "label": "Service (proxy)",
+      "description": "Spring proxy arkasındaki @Service"
+    },
+    "TRANSACTION": {
+      "label": "Transaction",
+      "description": "PlatformTransactionManager: begin / commit / rollback"
+    },
+    "REPOSITORY": {
+      "label": "Repository",
+      "description": "Spring Data JPA repository proxy"
+    },
+    "HIBERNATE": {
+      "label": "Hibernate",
+      "description": "Persistence context, flush, entity event"
+    },
+    "JDBC": {
+      "label": "JDBC",
+      "description": "HikariCP bağlantısı + PostgreSQL driver"
+    },
+    "DATABASE": {
+      "label": "PostgreSQL",
+      "description": "Veritabanı"
+    },
+    "SERIALIZATION": {
+      "label": "Serialization",
+      "description": "Jackson: nesne → JSON"
+    }
+  },
+  "observations": {
+    "OBSERVED": {
+      "label": "Gözlemlendi"
+    },
+    "INFERRED": {
+      "label": "Çıkarım"
+    },
+    "SIMULATED": {
+      "label": "Simülasyon"
+    }
+  },
+  "placeholders": {
+    "unknownParam": "Bilinmeyen parametre: {{name}}",
+    "stepNotRun": "step{{index}} henüz çalışmadı",
+    "fieldMissing": "step{{index}} yanıtında '{{field}}' alanı yok",
+    "unsupported": "Desteklenmeyen placeholder: {{expression}}"
+  },
+  "runner": {
+    "demoTokenFailed": "Demo token alınamadı ({{actor}}): HTTP {{status}}"
+  },
+  "mentor": {
+    "noScenarioTitle": "Senaryo seçilmedi",
+    "noScenarioBody": "Soldan bir senaryo seç.",
+    "selectedEvent": "Seçili event: {{title}}",
+    "sections": {
+      "whatHappened": "Ne oldu?",
+      "why": "Neden?",
+      "underTheHood": "Arka planda",
+      "alternative": "Alternatif",
+      "productionRisk": "Production riski",
+      "interviewAngle": "Mülakatta"
+    }
+  },
+  "traces": {
+    "title": "Trace'ler",
+    "empty": "Henüz istek yok — bir senaryo çalıştır.",
+    "clear": "Ekrandaki trace'leri temizle",
+    "itemTitle": "{{method}} {{path}} · {{events}} event · {{sql}} SQL · traceId {{traceId}}"
+  },
+  "theory": {
+    "learningObjectives": "Öğrenme hedefleri",
+    "interviewQuestions": "Mülakat soruları",
+    "challenges": "Challenge'lar",
+    "hint": "İpucu",
+    "solution": "Çözüm"
+  },
+  "timeline": {
+    "ariaLabel": "Trace event'leri",
+    "emptyTitle": "Timeline boş",
+    "emptyBody": "Seçili trace'te (filtrelerden sonra) event yok."
+  },
+  "source": {
+    "noSourceTitle": "Kaynak kod yok",
+    "frameworkClass": "{{className}} bir framework/JDK sınıfı. Sadece bu projenin sınıflarının kaynağı gösterilir.",
+    "pickClass": "Bir sınıfa ait event seç (ör. ProductServiceImpl.patch()).",
+    "loading": "Kaynak yükleniyor…",
+    "loadFailed": "Kaynak yüklenemedi"
+  },
+  "sql": {
+    "emptyTitle": "Bu trace'te SQL yok",
+    "emptyBody": "Örneğin validation hatası ya da 403 durumunda istek veritabanına hiç ulaşmaz — bu da bir öğrenme sonucudur.",
+    "queryCount": "{{count}} sorgu",
+    "totalTime": "toplam {{time}}",
+    "nPlusOne": "Aynı sorgu kalıbı ≥3 kez tekrarlandı: olası N+1",
+    "error": "HATA",
+    "rows": "{{count}} satır",
+    "parameters": "parametreler: {{parameters}}",
+    "goToTimeline": "Timeline'da bu event'e git"
+  },
+  "inspector": {
+    "notSelectedTitle": "Event seçilmedi",
+    "notSelectedBody": "Timeline'dan bir event seç ya da Replay ile adım adım ilerle.",
+    "inferredNote": "Bu event doğrudan ölçülmedi; çevresindeki gözlemlenen event'lerden çıkarıldı (ör. validator veya HandlerAdapter iç adımı).",
+    "rows": {
+      "class": "Sınıf",
+      "method": "Method",
+      "annotation": "Annotation",
+      "thread": "Thread",
+      "time": "Zaman",
+      "duration": "Süre",
+      "transaction": "Transaction",
+      "span": "Span",
+      "parameters": "Parametreler"
+    },
+    "dirtyCheck": "Dirty checking: değişen alanlar",
+    "dirtyColumns": {
+      "field": "alan",
+      "before": "önce",
+      "after": "sonra"
+    },
+    "input": "Girdi",
+    "output": "Çıktı",
+    "otherData": "Ek veri",
+    "entityState": "Entity state (after)",
+    "layerDurations": "Katman başına en uzun süre (bu trace)",
+    "layerDurationsNote": "Süreler kapsayıcıdır: controller süresi service süresini içerir, toplanmaz.",
+    "duration": "süre"
+  },
+  "graph": {
+    "emptyTitle": "Execution graph boş",
+    "emptyBody": "Soldan bir senaryo çalıştır. Backend'in ürettiği gerçek event'ler geldikçe katmanlar burada yanacak.",
+    "nodeEvents": "{{count}} event",
+    "nodeEventsFailed": "{{count}} event · hata",
+    "nodeEventsInferred": "{{count}} event · çıkarım",
+    "notVisited": "ulaşılmadı"
+  },
+  "scenario": {
+    "kinds": {
+      "HAPPY": "happy path",
+      "BREAK": "kır",
+      "FIX": "düzelt",
+      "COMPARE": "karşılaştır"
+    },
+    "count": "{{count}} senaryo",
+    "header": "Senaryolar",
+    "listAria": "Senaryo listesi",
+    "reset": "Reset",
+    "resetTitle": "Lab verisini sentetik başlangıç verisine döndür (admin)",
+    "resetSuccess": "Lab verisi başlangıç durumuna döndü.",
+    "resetFailed": "Reset başarısız: HTTP {{status}}",
+    "resetError": "Reset başarısız: {{message}}",
+    "stepsAria": "Adımlar",
+    "run": "Senaryoyu çalıştır",
+    "running": "Çalışıyor…",
+    "resultsAria": "Sonuçlar",
+    "expected": "Beklenen",
+    "matched": "Beklenen sonuç",
+    "notMatched": "Beklenen sonuç değil",
+    "expectedStatus": "beklenen {{status}}",
+    "showTrace": "trace {{id}}… göster"
+  },
+  "player": {
+    "modeTitle": "Live: en yeni event'i takip et · Replay: adım adım oynat",
+    "live": "Live",
+    "replay": "Replay",
+    "toStart": "Başa dön",
+    "previous": "Önceki event (←)",
+    "next": "Sonraki event (→)",
+    "pause": "Duraklat (Space)",
+    "play": "Oynat (Space)",
+    "toEnd": "Sona git",
+    "speed": "Oynatma hızı",
+    "position": "Trace içinde konum",
+    "filters": "Filtre",
+    "filterCount": "Filtre ({{count}})",
+    "layer": "Katman",
+    "observation": "Gözlem",
+    "status": "Durum",
+    "text": "Metin",
+    "textPlaceholder": "sınıf, method, SQL…",
+    "textAria": "Metin filtresi",
+    "hideFilterChain": "Security filter zincirini gizle",
+    "download": "Trace'i JSON olarak indir"
+  }
+}

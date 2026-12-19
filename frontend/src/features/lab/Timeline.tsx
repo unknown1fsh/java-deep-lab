@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ListTree } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { ObservationBadge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/panel'
 import { LAYER_META, STATUS_COLOR } from '@/lib/trace'
@@ -8,6 +9,7 @@ import { useTraceStore } from '@/stores/traceStore'
 import type { TraceEvent } from '@/types/trace'
 
 export function Timeline({ events, index }: { events: TraceEvent[]; index: number }) {
+  const { t } = useTranslation('lab')
   const setCursor = useTraceStore((s) => s.setCursor)
   const setMode = useTraceStore((s) => s.setMode)
   const mode = useTraceStore((s) => s.mode)
@@ -20,14 +22,14 @@ export function Timeline({ events, index }: { events: TraceEvent[]; index: numbe
 
   if (events.length === 0) {
     return (
-      <EmptyState icon={<ListTree />} title="Timeline boş">
-        Seçili trace'te (filtrelerden sonra) event yok.
+      <EmptyState icon={<ListTree />} title={t('timeline.emptyTitle')}>
+        {t('timeline.emptyBody')}
       </EmptyState>
     )
   }
 
   return (
-    <ol className="divide-y divide-border/60 font-mono text-xs" aria-label="Trace event'leri">
+    <ol className="divide-y divide-border/60 font-mono text-xs" aria-label={t('timeline.ariaLabel')}>
       {events.map((event, i) => {
         const meta = LAYER_META[event.layer]
         const active = i === index
@@ -49,7 +51,7 @@ export function Timeline({ events, index }: { events: TraceEvent[]; index: numbe
             <span className="text-right text-muted">#{event.sequence}</span>
             <span className="text-muted">+{Math.max(0, Date.parse(event.timestamp) - start)} ms</span>
             <span className="truncate" style={{ color: meta.color }}>
-              {meta.label}
+              {t(`layers.${event.layer}.label`)}
             </span>
             <span className="flex min-w-0 items-center gap-1.5 font-sans">
               <span

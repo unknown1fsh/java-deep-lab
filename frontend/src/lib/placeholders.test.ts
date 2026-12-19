@@ -32,8 +32,8 @@ describe('placeholders', () => {
 
   it('fails loudly for unknown parameters and steps that have not run', () => {
     expect(() => resolveValue('{{param.missing}}', context)).toThrow(PlaceholderError)
-    expect(() => resolveValue('{{step3.body.id}}', context)).toThrow(/henüz çalışmadı/)
-    expect(() => resolveValue('{{step0.body.nope}}', context)).toThrow(/alanı yok/)
+    expect(() => resolveValue('{{step3.body.id}}', context)).toThrow(/has not run yet/)
+    expect(() => resolveValue('{{step0.body.nope}}', context)).toThrow(/has no field/)
   })
 
   it('leaves non-string values untouched', () => {

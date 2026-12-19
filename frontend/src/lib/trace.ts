@@ -1,26 +1,30 @@
 import type { Layer, ObservationType, TraceEvent, TraceStatus } from '@/types/trace'
 
-/** Layer metadata: docs/FRONTEND_DESIGN_SYSTEM.md "Katman renkleri". Order = request depth. */
-export const LAYER_META: Record<Layer, { label: string; color: string; description: string }> = {
-  SERVLET: { label: 'Servlet / Tomcat', color: '#94a3b8', description: 'Tomcat worker thread, Servlet Filter zinciri' },
-  SECURITY: { label: 'Spring Security', color: '#fb7146', description: 'SecurityFilterChain, authentication, authorization' },
-  DISPATCHER: { label: 'DispatcherServlet', color: '#3b82f6', description: 'HandlerMapping, HandlerAdapter, message converter' },
-  CONTROLLER: { label: 'Controller', color: '#38bdf8', description: '@RestController method' },
-  VALIDATION: { label: 'Bean Validation', color: '#f59e0b', description: '@Valid / Jakarta Validation' },
-  MAPPER: { label: 'Mapper', color: '#2dd4bf', description: 'MapStruct DTO ↔ entity' },
-  SERVICE: { label: 'Service (proxy)', color: '#a78bfa', description: 'Spring proxy arkasındaki @Service' },
-  TRANSACTION: { label: 'Transaction', color: '#fb923c', description: 'PlatformTransactionManager: begin / commit / rollback' },
-  REPOSITORY: { label: 'Repository', color: '#4ade80', description: 'Spring Data JPA repository proxy' },
-  HIBERNATE: { label: 'Hibernate', color: '#a3e635', description: 'Persistence context, flush, entity event' },
-  JDBC: { label: 'JDBC', color: '#34d399', description: 'HikariCP bağlantısı + PostgreSQL driver' },
-  DATABASE: { label: 'PostgreSQL', color: '#10b981', description: 'Veritabanı' },
-  SERIALIZATION: { label: 'Serialization', color: '#f472b6', description: 'Jackson: nesne → JSON' },
+/**
+ * Layer colors: docs/FRONTEND_DESIGN_SYSTEM.md "Katman renkleri". Order = request depth.
+ * Labels and descriptions live in the i18n catalogs (lab.json `layers.*`, issue #33).
+ */
+export const LAYER_META: Record<Layer, { color: string }> = {
+  SERVLET: { color: '#94a3b8' },
+  SECURITY: { color: '#fb7146' },
+  DISPATCHER: { color: '#3b82f6' },
+  CONTROLLER: { color: '#38bdf8' },
+  VALIDATION: { color: '#f59e0b' },
+  MAPPER: { color: '#2dd7bf' },
+  SERVICE: { color: '#a78bfa' },
+  TRANSACTION: { color: '#fb923c' },
+  REPOSITORY: { color: '#4ade80' },
+  HIBERNATE: { color: '#a3e635' },
+  JDBC: { color: '#34d399' },
+  DATABASE: { color: '#10b981' },
+  SERIALIZATION: { color: '#f472b6' },
 }
 
-export const OBSERVATION_META: Record<ObservationType, { label: string; short: string; colorVar: string; dash?: string }> = {
-  OBSERVED: { label: 'Gözlemlendi', short: '●', colorVar: 'var(--ok)' },
-  INFERRED: { label: 'Çıkarım', short: '○', colorVar: 'var(--warn)', dash: '6 4' },
-  SIMULATED: { label: 'Simülasyon', short: '◌', colorVar: 'var(--sim)', dash: '2 4' },
+/** Symbols and colors per observation type; labels live in i18n (lab.json `observations.*`). */
+export const OBSERVATION_META: Record<ObservationType, { short: string; colorVar: string; dash?: string }> = {
+  OBSERVED: { short: '●', colorVar: 'var(--ok)' },
+  INFERRED: { short: '○', colorVar: 'var(--warn)', dash: '6 4' },
+  SIMULATED: { short: '◌', colorVar: 'var(--sim)', dash: '2 4' },
 }
 
 export const STATUS_COLOR: Record<TraceStatus, string> = {

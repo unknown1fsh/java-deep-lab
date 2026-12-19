@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useOutletContext, useParams, useSearchParams } from 'react-router'
 import { Group, Panel as ResizablePanel, Separator } from 'react-resizable-panels'
 import { BookOpen, Database, FileCode, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
@@ -33,6 +34,7 @@ function Handle({ vertical = false }: { vertical?: boolean }) {
 }
 
 export function LabPage() {
+  const { t } = useTranslation('lab')
   const { labId } = useParams()
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -40,13 +42,9 @@ export function LabPage() {
   const [tab, setTab] = useState('inspector')
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
-  if (isLoading) return <EmptyState title="Laboratuvar yükleniyor…" />
+  if (isLoading) return <EmptyState title={t('lab.loading')} />
   if (isError || !lab) {
-    return (
-      <EmptyState title="Laboratuvar yüklenemedi">
-        {error instanceof Error ? error.message : 'Backend çalışıyor mu? (http://localhost:8080)'}
-      </EmptyState>
-    )
+    return <EmptyState title={t('lab.loadFailed')}>{error instanceof Error ? error.message : t('lab.backendCheck')}</EmptyState>
   }
 
   const scenarioId = searchParams.get('scenario') ?? lab.scenarios[0]?.id ?? ''
@@ -60,12 +58,26 @@ export function LabPage() {
       {node}
     </ErrorBoundary>
   )
+  const p = (
+    key:
+      | 'scenarios'
+      | 'traceStrip'
+      | 'graph'
+      | 'player'
+      | 'timeline'
+      | 'inspector'
+      | 'sql'
+      | 'source'
+      | 'mentor'
+      | 'theory'
+      | 'interview',
+  ) => t(`lab.panels.${key}`)
 
   return (
     <Group orientation="horizontal" className="h-full">
       <ResizablePanel defaultSize="24%" minSize="240px" maxSize="40%">
         {guard(
-          'Senaryolar',
+          p('scenarios'),
           <ScenarioPanel
             lab={lab}
             sessionId={sessionId}
@@ -77,19 +89,17 @@ export function LabPage() {
       <Handle />
       <ResizablePanel defaultSize="46%" minSize="320px">
         <div className="flex h-full min-h-0 flex-col">
-          {guard('Trace şeridi', <TraceStrip traces={traces} selectedId={trace?.traceId ?? null} />)}
+          {guard(p('traceStrip'), <TraceStrip traces={traces} selectedId={trace?.traceId ?? null} />)}
           <Group orientation="vertical" className="min-h-0 flex-1">
             <ResizablePanel defaultSize="52%" minSize="120px">
-              <div className="h-full bg-bg">
-                {guard('Execution graph', <ExecutionGraph events={allEvents} current={current} />)}
-              </div>
+              <div className="h-full bg-bg">{guard(p('graph'), <ExecutionGraph events={allEvents} current={current} />)}</div>
             </ResizablePanel>
             <Handle vertical />
             <ResizablePanel defaultSize="48%" minSize="120px">
               <div className="flex h-full min-h-0 flex-col bg-surface">
-                {guard('Player', <PlayerControls total={visible.length} index={index} traceId={trace?.traceId ?? null} />)}
+                {guard(p('player'), <PlayerControls total={visible.length} index={index} traceId={trace?.traceId ?? null} />)}
                 <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-                  {guard('Timeline', <Timeline events={visible} index={index} />)}
+                  {guard(p('timeline'), <Timeline events={visible} index={index} />)}
                 </div>
               </div>
             </ResizablePanel>
@@ -107,30 +117,30 @@ export function LabPage() {
                 id: 'inspector',
                 label: (
                   <>
-                    <MousePointerClick /> Inspector
+                    <MousePointerClick /> {t('lab.tabs.inspector')}
                   </>
                 ),
-                content: guard('Inspector', <EventInspector event={current} traceEvents={allEvents} />),
+                content: guard(p('inspector'), <EventInspector event={current} traceEvents={allEvents} />),
               },
               {
                 id: 'sql',
                 label: (
                   <>
-                    <Database /> SQL
+                    <Database /> {t('lab.tabs.sql')}
                   </>
                 ),
-                content: guard('SQL', <SqlConsole events={allEvents} visibleEvents={visible} />),
+                content: guard(p('sql'), <SqlConsole events={allEvents} visibleEvents={visible} />),
               },
               {
                 id: 'source',
                 label: (
                   <>
-                    <FileCode /> Kaynak
+                    <FileCode /> {t('lab.tabs.source')}
                   </>
                 ),
                 content: guard(
-                  'Kaynak',
-                  <Suspense fallback={<EmptyState title="Editör yükleniyor…" />}>
+                  p('source'),
+                  <Suspense fallback={<EmptyState title={t('lab.editorLoading')} />}>
                     <SourcePanel event={current} />
                   </Suspense>,
                 ),
@@ -139,28 +149,28 @@ export function LabPage() {
                 id: 'mentor',
                 label: (
                   <>
-                    <GraduationCap /> Mentor
+                    <GraduationCap /> {t('lab.tabs.mentor')}
                   </>
                 ),
-                content: guard('Mentor', <MentorPanel scenario={scenario} event={current} />),
+                content: guard(p('mentor'), <MentorPanel scenario={scenario} event={current} />),
               },
               {
                 id: 'theory',
                 label: (
                   <>
-                    <BookOpen /> Teori
+                    <BookOpen /> {t('lab.tabs.theory')}
                   </>
                 ),
-                content: guard('Teori', <TheoryPanel lab={lab} />),
+                content: guard(p('theory'), <TheoryPanel lab={lab} />),
               },
               {
                 id: 'interview',
                 label: (
                   <>
-                    <Lightbulb /> Mülakat
+                    <Lightbulb /> {t('lab.tabs.interview')}
                   </>
                 ),
-                content: guard('Mülakat', <InterviewPanel lab={lab} />),
+                content: guard(p('interview'), <InterviewPanel lab={lab} />),
               },
             ]}
           />

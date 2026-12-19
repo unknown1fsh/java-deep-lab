@@ -1,4 +1,5 @@
 import { Database } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge, ObservationBadge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/panel'
 import { cn, formatMicros } from '@/lib/utils'
@@ -21,14 +22,15 @@ function shape(sql: string): string {
 }
 
 export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; visibleEvents: TraceEvent[] }) {
+  const { t } = useTranslation('lab')
   const setCursor = useTraceStore((s) => s.setCursor)
   const setMode = useTraceStore((s) => s.setMode)
   const sqlEvents = events.filter((e) => e.eventType === 'SQL')
 
   if (sqlEvents.length === 0) {
     return (
-      <EmptyState icon={<Database />} title="Bu trace'te SQL yok">
-        Örneğin validation hatası ya da 403 durumunda istek veritabanına hiç ulaşmaz — bu da bir öğrenme sonucudur.
+      <EmptyState icon={<Database />} title={t('sql.emptyTitle')}>
+        {t('sql.emptyBody')}
       </EmptyState>
     )
   }
@@ -41,11 +43,11 @@ export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; vi
   return (
     <div className="space-y-3 p-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>{sqlEvents.length} sorgu</Badge>
-        <Badge>toplam {formatMicros(totalMicros)}</Badge>
+        <Badge>{t('sql.queryCount', { count: sqlEvents.length })}</Badge>
+        <Badge>{t('sql.totalTime', { time: formatMicros(totalMicros) })}</Badge>
         {suspicious && (
           <span className="flex items-center gap-1 text-warn">
-            <ObservationBadge type="INFERRED" /> Aynı sorgu kalıbı ≥3 kez tekrarlandı: olası N+1
+            <ObservationBadge type="INFERRED" /> {t('sql.nPlusOne')}
           </span>
         )}
       </div>
@@ -65,13 +67,13 @@ export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; vi
                     setCursor(index)
                   }
                 }}
-                title="Timeline'da bu event'e git"
+                title={t('sql.goToTimeline')}
               >
                 <span className="font-mono text-muted">#{i + 1}</span>
                 <span className="font-semibold">{event.title}</span>
                 {event.transactionId && <Badge>{event.transactionId}</Badge>}
-                {failed && <Badge color="var(--err)">HATA</Badge>}
-                {rows != null && <Badge>{String(rows)} satır</Badge>}
+                {failed && <Badge color="var(--err)">{t('sql.error')}</Badge>}
+                {rows != null && <Badge>{t('sql.rows', { count: rows })}</Badge>}
                 <span className="ml-auto font-mono text-muted">{formatMicros(event.durationMicros)}</span>
               </button>
               <pre className="overflow-x-auto px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-accent-2">
@@ -79,7 +81,7 @@ export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; vi
               </pre>
               {event.queryParameters && event.queryParameters.length > 0 && (
                 <p className="border-t border-border px-2 py-1 font-mono text-[11px] text-muted">
-                  parametreler: {event.queryParameters}
+                  {t('sql.parameters', { parameters: event.queryParameters })}
                 </p>
               )}
               {failed && event.outputSummary && (

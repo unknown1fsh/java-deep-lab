@@ -1,1 +1,237 @@
-{}
+{
+  "lab": {
+    "loading": "Loading the lab…",
+    "loadFailed": "Could not load the lab",
+    "backendCheck": "Is the backend running? (http://localhost:8080)",
+    "editorLoading": "Loading the editor…",
+    "tabs": {
+      "inspector": "Inspector",
+      "sql": "SQL",
+      "source": "Source",
+      "mentor": "Mentor",
+      "theory": "Theory",
+      "interview": "Interview"
+    },
+    "panels": {
+      "scenarios": "Scenarios",
+      "traceStrip": "Trace strip",
+      "graph": "Execution graph",
+      "player": "Player",
+      "timeline": "Timeline",
+      "inspector": "Inspector",
+      "sql": "SQL",
+      "source": "Source",
+      "mentor": "Mentor",
+      "theory": "Theory",
+      "interview": "Interview"
+    }
+  },
+  "layers": {
+    "SERVLET": {
+      "label": "Servlet / Tomcat",
+      "description": "Tomcat worker thread, Servlet Filter chain"
+    },
+    "SECURITY": {
+      "label": "Spring Security",
+      "description": "SecurityFilterChain, authentication, authorization"
+    },
+    "DISPATCHER": {
+      "label": "DispatcherServlet",
+      "description": "HandlerMapping, HandlerAdapter, message converter"
+    },
+    "CONTROLLER": {
+      "label": "Controller",
+      "description": "@RestController method"
+    },
+    "VALIDATION": {
+      "label": "Bean Validation",
+      "description": "@Valid / Jakarta Validation"
+    },
+    "MAPPER": {
+      "label": "Mapper",
+      "description": "MapStruct DTO ↔ entity"
+    },
+    "SERVICE": {
+      "label": "Service (proxy)",
+      "description": "@Service behind a Spring proxy"
+    },
+    "TRANSACTION": {
+      "label": "Transaction",
+      "description": "PlatformTransactionManager: begin / commit / rollback"
+    },
+    "REPOSITORY": {
+      "label": "Repository",
+      "description": "Spring Data JPA repository proxy"
+    },
+    "HIBERNATE": {
+      "label": "Hibernate",
+      "description": "Persistence context, flush, entity event"
+    },
+    "JDBC": {
+      "label": "JDBC",
+      "description": "HikariCP connection + PostgreSQL driver"
+    },
+    "DATABASE": {
+      "label": "PostgreSQL",
+      "description": "The database"
+    },
+    "SERIALIZATION": {
+      "label": "Serialization",
+      "description": "Jackson: object → JSON"
+    }
+  },
+  "observations": {
+    "OBSERVED": {
+      "label": "Observed"
+    },
+    "INFERRED": {
+      "label": "Inferred"
+    },
+    "SIMULATED": {
+      "label": "Simulated"
+    }
+  },
+  "placeholders": {
+    "unknownParam": "Unknown parameter: {{name}}",
+    "stepNotRun": "step{{index}} has not run yet",
+    "fieldMissing": "step{{index}} response has no field '{{field}}'",
+    "unsupported": "Unsupported placeholder: {{expression}}"
+  },
+  "runner": {
+    "demoTokenFailed": "Could not get a demo token ({{actor}}): HTTP {{status}}"
+  },
+  "mentor": {
+    "noScenarioTitle": "No scenario selected",
+    "noScenarioBody": "Pick a scenario on the left.",
+    "selectedEvent": "Selected event: {{title}}",
+    "sections": {
+      "whatHappened": "What happened?",
+      "why": "Why?",
+      "underTheHood": "Under the hood",
+      "alternative": "Alternative",
+      "productionRisk": "Production risk",
+      "interviewAngle": "In an interview"
+    }
+  },
+  "traces": {
+    "title": "Traces",
+    "empty": "No requests yet — run a scenario.",
+    "clear": "Clear the traces on screen",
+    "itemTitle": "{{method}} {{path}} · {{events}} events · {{sql}} SQL · traceId {{traceId}}"
+  },
+  "theory": {
+    "learningObjectives": "Learning objectives",
+    "interviewQuestions": "Interview questions",
+    "challenges": "Challenges",
+    "hint": "Hint",
+    "solution": "Solution"
+  },
+  "timeline": {
+    "ariaLabel": "Trace events",
+    "emptyTitle": "Timeline is empty",
+    "emptyBody": "The selected trace has no events (after filters)."
+  },
+  "source": {
+    "noSourceTitle": "No source code",
+    "frameworkClass": "{{className}} is a framework/JDK class. Only this project's classes have viewable source.",
+    "pickClass": "Select an event that belongs to a class (e.g. ProductServiceImpl.patch()).",
+    "loading": "Loading source…",
+    "loadFailed": "Could not load source"
+  },
+  "sql": {
+    "emptyTitle": "No SQL in this trace",
+    "emptyBody": "For example on a validation error or a 403 the request never reaches the database — that too is a learning outcome.",
+    "queryCount": "{{count}} queries",
+    "totalTime": "total {{time}}",
+    "nPlusOne": "The same query shape repeated ≥3 times: possible N+1",
+    "error": "ERROR",
+    "rows": "{{count}} rows",
+    "parameters": "parameters: {{parameters}}",
+    "goToTimeline": "Go to this event in the timeline"
+  },
+  "inspector": {
+    "notSelectedTitle": "No event selected",
+    "notSelectedBody": "Pick an event from the timeline, or step through with Replay.",
+    "inferredNote": "This event was not measured directly; it was inferred from surrounding observed events (e.g. a validator or HandlerAdapter internal step).",
+    "rows": {
+      "class": "Class",
+      "method": "Method",
+      "annotation": "Annotation",
+      "thread": "Thread",
+      "time": "Time",
+      "duration": "Duration",
+      "transaction": "Transaction",
+      "span": "Span",
+      "parameters": "Parameters"
+    },
+    "dirtyCheck": "Dirty checking: changed fields",
+    "dirtyColumns": {
+      "field": "field",
+      "before": "before",
+      "after": "after"
+    },
+    "input": "Input",
+    "output": "Output",
+    "otherData": "Extra data",
+    "entityState": "Entity state (after)",
+    "layerDurations": "Longest duration per layer (this trace)",
+    "layerDurationsNote": "Durations are inclusive: a controller's time contains the service's; they are not summed.",
+    "duration": "duration"
+  },
+  "graph": {
+    "emptyTitle": "Execution graph is empty",
+    "emptyBody": "Run a scenario on the left. Layers light up here as real events from the backend arrive.",
+    "nodeEvents": "{{count}} events",
+    "nodeEventsFailed": "{{count}} events · error",
+    "nodeEventsInferred": "{{count}} events · inferred",
+    "notVisited": "not reached"
+  },
+  "scenario": {
+    "kinds": {
+      "HAPPY": "happy path",
+      "BREAK": "break",
+      "FIX": "fix",
+      "COMPARE": "compare"
+    },
+    "count": "{{count}} scenarios",
+    "header": "Scenarios",
+    "listAria": "Scenario list",
+    "reset": "Reset",
+    "resetTitle": "Restore the lab data to its synthetic initial state (admin)",
+    "resetSuccess": "Lab data restored to its initial state.",
+    "resetFailed": "Reset failed: HTTP {{status}}",
+    "resetError": "Reset failed: {{message}}",
+    "stepsAria": "Steps",
+    "run": "Run scenario",
+    "running": "Running…",
+    "resultsAria": "Results",
+    "expected": "Expected",
+    "matched": "Expected outcome",
+    "notMatched": "Unexpected outcome",
+    "expectedStatus": "expected {{status}}",
+    "showTrace": "show trace {{id}}…"
+  },
+  "player": {
+    "modeTitle": "Live: follow the newest event · Replay: step through",
+    "live": "Live",
+    "replay": "Replay",
+    "toStart": "Back to start",
+    "previous": "Previous event (←)",
+    "next": "Next event (→)",
+    "pause": "Pause (Space)",
+    "play": "Play (Space)",
+    "toEnd": "Go to end",
+    "speed": "Playback speed",
+    "position": "Position in the trace",
+    "filters": "Filters",
+    "filterCount": "Filters ({{count}})",
+    "layer": "Layer",
+    "observation": "Observation",
+    "status": "Status",
+    "text": "Text",
+    "textPlaceholder": "class, method, SQL…",
+    "textAria": "Text filter",
+    "hideFilterChain": "Hide the security filter chain",
+    "download": "Download the trace as JSON"
+  }
+}

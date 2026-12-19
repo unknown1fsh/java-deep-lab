@@ -5,7 +5,10 @@
  *   {{random}}              → short random upper-case token (unique SKUs etc.)
  * A string that is EXACTLY one placeholder is replaced with the typed value (number stays number);
  * placeholders embedded in longer strings are interpolated as text.
+ *
+ * Error messages are translated via the shared i18next instance (lab.json `placeholders.*`, issue #33).
  */
+import { i18n } from '@/i18n'
 
 export interface PlaceholderContext {
   params: Record<string, string>
@@ -29,7 +32,7 @@ function lookup(expression: string, context: PlaceholderContext): unknown {
   if (expression === 'random') return context.random
   if (expression.startsWith('param.')) {
     const name = expression.slice('param.'.length)
-    if (!(name in context.params)) throw new PlaceholderError(`Bilinmeyen parametre: ${name}`)
+    if (!(name in context.params)) throw new PlaceholderError(i18n.t('lab:placeholders.unknownParam', { name }))
     const raw = context.params[name]
     if (context.paramTypes?.[name] === 'number' && raw.trim() !== '' && !Number.isNaN(Number(raw))) {
       return Number(raw)
@@ -40,18 +43,18 @@ function lookup(expression: string, context: PlaceholderContext): unknown {
   if (stepMatch) {
     const index = Number(stepMatch[1])
     if (index >= context.stepBodies.length) {
-      throw new PlaceholderError(`step${index} henüz çalışmadı`)
+      throw new PlaceholderError(i18n.t('lab:placeholders.stepNotRun', { index }))
     }
     let value: unknown = context.stepBodies[index]
     for (const key of stepMatch[2]?.split('.') ?? []) {
       if (value === null || typeof value !== 'object' || !(key in (value as Record<string, unknown>))) {
-        throw new PlaceholderError(`step${index} yanıtında '${stepMatch[2]}' alanı yok`)
+        throw new PlaceholderError(i18n.t('lab:placeholders.fieldMissing', { index, field: stepMatch[2] }))
       }
       value = (value as Record<string, unknown>)[key]
     }
     return value
   }
-  throw new PlaceholderError(`Desteklenmeyen placeholder: {{${expression}}}`)
+  throw new PlaceholderError(i18n.t('lab:placeholders.unsupported', { expression: `{{${expression}}}` }))
 }
 
 export function resolveString(text: string, context: PlaceholderContext): unknown {
