@@ -1,1 +1,7 @@
-{}
+{
+  "loadingCatalog": "Katalog yükleniyor…",
+  "notFound": "Modül bulunamadı",
+  "planned": "Bu modülün çalışan laboratuvarı henüz yok. Yol haritasında <strong>Faz {{phase}}</strong> içinde planlandı (docs/PRODUCT_ROADMAP.md). Tamamlanmamış bir özellik çalışıyormuş gibi gösterilmez.",
+  "partial": "Bu modül kısmen hazır; kapsamı ilgili laboratuvarlar içinden işleniyor.",
+  "relatedLab": "İlgili laboratuvar: {{id}} →"
+}
