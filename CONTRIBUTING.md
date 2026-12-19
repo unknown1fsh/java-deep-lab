@@ -73,8 +73,11 @@ Bir PR, değiştirdiği davranışı test eden kanıtla gelir. Aşağıdakilerin
 
 ```bash
 cd backend  && ./mvnw verify           # unit + ArchUnit + Testcontainers (Docker gerekir) + trace contract
+cd backend  && ./mvnw spotless:check   # Java format denetimi (düzeltme: spotless:apply)
 cd frontend && npm run typecheck       # TypeScript
 cd frontend && npm test                # Vitest (unit + trace contract)
+cd frontend && npm run lint            # ESLint (0 hata beklenir; düzeltme: --fix)
+cd frontend && npm run format:check    # Prettier (düzeltme: npm run format)
 cd frontend && npm run e2e             # Playwright: gerçek backend + PostgreSQL
 ```
 

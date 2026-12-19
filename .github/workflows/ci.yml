@@ -44,6 +44,10 @@ jobs:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
 
+      # Issue #8: format gate — palantir-java-format via Spotless
+      - name: Format check (Spotless)
+        run: ./mvnw -B -ntp spotless:check
+
       # unit + ArchUnit + Testcontainers integration (Docker is preinstalled on ubuntu runners)
       - name: Build and test
         run: ./mvnw -B -ntp verify
@@ -90,6 +94,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
+      # Issue #8: quality gates — ESLint (0 errors allowed) and Prettier
+      - name: Lint
+        run: npm run lint
+      - name: Format check (Prettier)
+        run: npm run format:check
       - name: Typecheck
         run: npm run typecheck
       - name: Unit tests

@@ -254,7 +254,10 @@ Tam plan: [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) · Senaryo kataloğ
 
 ```bash
 cd backend && ./mvnw test        # unit + ArchUnit + Testcontainers entegrasyon (Docker gerekir)
+cd backend && ./mvnw spotless:check   # Java format denetimi (Spotless + palantir-java-format)
 cd frontend && npm test          # Vitest
+cd frontend && npm run lint      # ESLint (typescript-eslint, react-hooks, jsx-a11y)
+cd frontend && npm run format:check  # Prettier
 cd frontend && npm run typecheck # TypeScript
 cd frontend && npm run e2e       # Playwright: gerçek backend + PostgreSQL ile uçtan uca akış
 ```

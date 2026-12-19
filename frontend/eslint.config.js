@@ -29,7 +29,7 @@ export default tseslint.config(
   },
   {
     // Existing findings that need real code changes (keyboard support, effect refactors) are deferred
-    // to the accessibility audit (#13) and a follow-up issue; they warn locally but do not fail CI.
+    // to the accessibility audit (#13) and #41; they warn locally but do not fail CI.
     rules: {
       'react-hooks/set-state-in-effect': 'warn',
       'jsx-a11y/no-static-element-interactions': 'warn',

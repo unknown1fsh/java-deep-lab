@@ -1,0 +1,65 @@
+name: CodeQL
+
+# Issue #8: security scanning for the backend (Java) and frontend (TypeScript).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, Monday mornings (off the :00 mark to spread load).
+    - cron: "27 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: CodeQL · Java
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: java-kotlin
+
+      # The backend pom lives in backend/, so build it ourselves instead of autobuild.
+      - name: Build backend
+        working-directory: backend
+        run: ./mvnw -B -ntp -DskipTests package
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:java-kotlin"
+
+  javascript:
+    name: CodeQL · TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
