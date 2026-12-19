@@ -3,6 +3,7 @@ package com.javadeeplab.trace.context;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -27,6 +28,9 @@ public class TraceContext {
     private final AtomicInteger transactionCounter = new AtomicInteger();
     private final Deque<String> spanStack = new ArrayDeque<>();
     private final Deque<String> transactionStack = new ArrayDeque<>();
+
+    @Setter
+    private Locale locale = Locale.ENGLISH;
 
     @Setter
     private String httpMethod;

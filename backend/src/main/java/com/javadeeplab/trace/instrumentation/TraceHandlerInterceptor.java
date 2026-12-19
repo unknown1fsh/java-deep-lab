@@ -13,6 +13,7 @@ import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.ObservationType;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -52,20 +53,15 @@ public class TraceHandlerInterceptor implements HandlerInterceptor {
                 .className(controller)
                 .methodName(method)
                 .data(data)
-                .explanation("DispatcherServlet, RequestMappingHandlerMapping ile '" + pattern
-                        + "' kalıbını eşleştirdi ve handler method'u buldu. HandlerInterceptor.preHandle çalışıyor.")
-                .educationalNote("HandlerInterceptor, Filter'dan farklı olarak hangi controller method'unun "
-                        + "çalışacağını bilir; ama method argümanları henüz çözülmemiştir."));
+                .explanation(TraceText.get("mvc.mapped", pattern))
+                .educationalNote(TraceText.get("mvc.interceptorNote")));
         recorder.record(
                 TraceRecorder.event(EventType.HANDLER, Layer.DISPATCHER, "HandlerAdapter: RequestMappingHandlerAdapter")
                         .observationType(ObservationType.INFERRED)
                         .className("org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter")
                         .methodName("handle")
-                        .explanation(
-                                "Handler bir HandlerMethod olduğu için onu RequestMappingHandlerAdapter çağırır: "
-                                        + "argument resolver'lar (@RequestBody, @PathVariable…) ve return value handler'lar burada devrededir.")
-                        .educationalNote(
-                                "INFERRED: adapter seçimini doğrudan hook'lamıyoruz; HandlerMethod tipinden kesin olarak çıkarıyoruz."));
+                        .explanation(TraceText.get("mvc.adapter"))
+                        .educationalNote(TraceText.get("mvc.adapterNote")));
         return true;
     }
 }

@@ -17,6 +17,7 @@ import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 /**
  * Observes HTTP message conversion: JSON → request DTO (after Jackson read) and response object → JSON
@@ -68,11 +69,11 @@ public final class TraceBodyAdvice {
                             converterType.getSimpleName(),
                             "targetType",
                             parameter.getParameterType().getSimpleName()))
-                    .explanation(converterType.getSimpleName() + " gövdeyi "
-                            + parameter.getParameterType().getSimpleName()
-                            + " nesnesine deserialize etti (RequestResponseBodyMethodProcessor).")
-                    .educationalNote("Bean Validation (@Valid) bu adımdan HEMEN SONRA, controller method'u "
-                            + "çağrılmadan önce çalışır."));
+                    .explanation(TraceText.get(
+                            "body.read",
+                            converterType.getSimpleName(),
+                            parameter.getParameterType().getSimpleName()))
+                    .educationalNote(TraceText.get("body.validation")));
             return body;
         }
     }
@@ -115,10 +116,9 @@ public final class TraceBodyAdvice {
                             selectedConverterType.getSimpleName(),
                             "contentType",
                             String.valueOf(selectedContentType)))
-                    .explanation(selectedConverterType.getSimpleName() + " seçildi (content negotiation: Accept → "
-                            + selectedContentType + "). Nesne şimdi JSON'a yazılacak.")
-                    .educationalNote("Entity yerine DTO dönmek; lazy ilişkilerin serialization sırasında "
-                            + "LazyInitializationException ya da istenmeyen SQL tetiklemesini önler."));
+                    .explanation(
+                            TraceText.get("body.write", selectedConverterType.getSimpleName(), selectedContentType))
+                    .educationalNote(TraceText.get("body.dto")));
             return body;
         }
     }

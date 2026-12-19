@@ -13,6 +13,7 @@ import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 /**
  * Spring Framework 6.1+ {@link TransactionExecutionListener}: called by the PlatformTransactionManager itself, so
@@ -45,14 +46,11 @@ public class TraceTransactionListener implements TransactionExecutionListener {
                 .className("org.springframework.orm.jpa.JpaTransactionManager")
                 .methodName("doBegin")
                 .data(describe(transaction))
-                .explanation("JpaTransactionManager yeni bir transaction başlattı: Hikari'den bağlantı alındı, "
-                        + "autoCommit=false yapıldı, EntityManager transaction'a bağlandı.")
+                .explanation(TraceText.get("tx.begin"))
                 .educationalNote(
                         transaction.isReadOnly()
-                                ? "readOnly=true: Hibernate FlushMode.MANUAL kullanır, dirty checking snapshot'ı tutmaz; "
-                                        + "JDBC bağlantısı da read-only işaretlenir."
-                                : "Transaction adı genelde 'SınıfAdı.methodAdı' olur: "
-                                        + transaction.getTransactionName()));
+                                ? TraceText.get("tx.beginNote.yes")
+                                : TraceText.get("tx.beginNote.no", transaction.getTransactionName())));
     }
 
     @Override
@@ -68,10 +66,8 @@ public class TraceTransactionListener implements TransactionExecutionListener {
                 .className("org.springframework.orm.jpa.JpaTransactionManager")
                 .methodName("doCommit")
                 .data(describe(transaction))
-                .explanation("Commit başlıyor. Hibernate önce FLUSH yapar: persistence context'teki değişiklikler "
-                        + "(dirty checking) burada SQL'e dönüşür.")
-                .educationalNote("Write-behind: save()/setter çağrıldığı anda değil, flush anında SQL gider. "
-                        + "Aşağıdaki UPDATE/DELETE'lerin bu adımdan SONRA geldiğine dikkat."));
+                .explanation(TraceText.get("tx.beforeCommit"))
+                .educationalNote(TraceText.get("tx.writeBehind")));
     }
 
     @Override
@@ -82,20 +78,15 @@ public class TraceTransactionListener implements TransactionExecutionListener {
         }
         String txId = context.endTransaction();
         boolean ok = commitFailure == null;
-        recorder.record(
-                TraceRecorder.event(
-                                EventType.TX_COMMIT, Layer.TRANSACTION, (ok ? "COMMITTED " : "COMMIT FAILED ") + txId)
-                        .status(ok ? TraceStatus.SUCCESS : TraceStatus.FAILED)
-                        .transactionId(txId)
-                        .transactionStatus(ok ? "COMMITTED" : "FAILED")
-                        .className("org.springframework.orm.jpa.JpaTransactionManager")
-                        .methodName("doCommit")
-                        .outputSummary(
-                                ok ? null : commitFailure.getClass().getName() + ": " + commitFailure.getMessage())
-                        .explanation(
-                                ok
-                                        ? "Transaction commit edildi; değişiklikler artık kalıcı ve diğer transaction'lara görünür."
-                                        : "Commit sırasında hata oluştu (ör. flush'ta constraint ya da optimistic lock ihlali)."));
+        recorder.record(TraceRecorder.event(
+                        EventType.TX_COMMIT, Layer.TRANSACTION, (ok ? "COMMITTED " : "COMMIT FAILED ") + txId)
+                .status(ok ? TraceStatus.SUCCESS : TraceStatus.FAILED)
+                .transactionId(txId)
+                .transactionStatus(ok ? "COMMITTED" : "FAILED")
+                .className("org.springframework.orm.jpa.JpaTransactionManager")
+                .methodName("doCommit")
+                .outputSummary(ok ? null : commitFailure.getClass().getName() + ": " + commitFailure.getMessage())
+                .explanation(ok ? TraceText.get("tx.commit.yes") : TraceText.get("tx.commit.no")));
     }
 
     @Override
@@ -112,9 +103,8 @@ public class TraceTransactionListener implements TransactionExecutionListener {
                 .className("org.springframework.orm.jpa.JpaTransactionManager")
                 .methodName("doRollback")
                 .data(describe(transaction))
-                .explanation("Transaction geri alındı: bu transaction içinde yapılan tüm değişiklikler iptal edildi.")
-                .educationalNote("Varsayılan kural: RuntimeException ve Error → rollback; checked exception → commit "
-                        + "(rollbackFor ile değiştirilebilir)."));
+                .explanation(TraceText.get("tx.rollback"))
+                .educationalNote(TraceText.get("tx.rollbackNote")));
     }
 
     private static Map<String, Object> describe(TransactionExecution transaction) {

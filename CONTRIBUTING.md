@@ -118,7 +118,8 @@ Katman, örneğin `{"/title": "Ürünler"}` biçiminde JSON Pointer anahtarları
 Katman varsa tüm çevrilebilir alanları içermelidir. Adım yolları, istek gövdeleri ve beklenen durum kodları temel dosyadan gelir.
 
 Yeni dil için katman dosyalarını ve `messages_<dil>.properties` dosyasını ekleyip dil çözümleyicisini ve lab yükleyicisini
-güncelle. İngilizce içerik yazımı ve üretim çeviri katmanları #35 kapsamındadır.
+güncelle. Trace açıklamaları ve eğitim notları `trace_messages*.properties` dosyalarındadır.
+İngilizce içerik yazımı ve üretim çeviri katmanları #35 kapsamındadır.
 
 ## Kod kuralları
 

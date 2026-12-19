@@ -29,6 +29,7 @@ import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -71,10 +72,8 @@ public class GlobalExceptionHandler {
                 .annotation("@Valid")
                 .outputSummary(recorder.sanitizer().summarize(fieldErrors))
                 .data(Map.of("fieldErrors", fieldErrors))
-                .explanation("@Valid ile işaretli request DTO doğrulanamadı. Controller method'u HİÇ çağrılmadı, "
-                        + "transaction açılmadı, veritabanına gidilmedi.")
-                .educationalNote("Bean Validation 'fail fast' bir giriş kapısıdır: ucuz kontroller pahalı kaynaklara "
-                        + "(DB, dış servis) dokunmadan önce yapılır."));
+                .explanation(TraceText.get("validation.failed"))
+                .educationalNote(TraceText.get("validation.failFast")));
         ProblemDetail problem = problems.create(
                 ErrorCode.VALIDATION_FAILED, "Request body contains invalid fields", request.getRequestURI());
         problem.setProperty("fieldErrors", fieldErrors);
@@ -187,10 +186,8 @@ public class GlobalExceptionHandler {
                 .annotation("@RestControllerAdvice")
                 .outputSummary(problem.getDetail())
                 .data(data)
-                .explanation("DispatcherServlet exception'ı ExceptionHandlerExceptionResolver'a verdi; "
-                        + "@RestControllerAdvice onu RFC 9457 ProblemDetail yanıtına çevirdi.")
-                .educationalNote(
-                        "İstemciye teknik detay (SQL, stack trace) sızdırılmaz; traceId ile log'larda bulunur."));
+                .explanation(TraceText.get("exception.mapping"))
+                .educationalNote(TraceText.get("exception.logs")));
         return ResponseEntity.status(problem.getStatus()).body(problem);
     }
 

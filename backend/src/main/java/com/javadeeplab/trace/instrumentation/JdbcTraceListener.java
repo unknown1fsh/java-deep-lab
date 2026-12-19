@@ -12,6 +12,7 @@ import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 import net.ttddyy.dsproxy.ExecutionInfo;
 import net.ttddyy.dsproxy.QueryInfo;
@@ -83,8 +84,8 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
                     .data(data)
                     .explanation(
                             execInfo.isSuccess()
-                                    ? "Hibernate'in ürettiği SQL, HikariCP bağlantısı üzerinden PostgreSQL JDBC driver'ına gitti."
-                                    : "Veritabanı bu SQL'i reddetti: " + rootMessage(execInfo.getThrowable()))
+                                    ? TraceText.get("jdbc.execution.yes")
+                                    : TraceText.get("jdbc.execution.no", rootMessage(execInfo.getThrowable())))
                     .educationalNote(note(sql)));
         }
     }
@@ -113,13 +114,11 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
                 .data(Map.of("method", method, "arguments", args))
                 .explanation(
                         switch (method) {
-                            case "commit" ->
-                                "JDBC COMMIT veritabanına gönderildi. PostgreSQL değişiklikleri kalıcı yaptı.";
-                            case "rollback" -> "JDBC ROLLBACK veritabanına gönderildi. PostgreSQL değişiklikleri attı.";
-                            case "setAutoCommit" ->
-                                "autoCommit değiştirildi; false = transaction'ı uygulama yönetiyor.";
-                            case "setReadOnly" -> "Bağlantı read-only işaretlendi/işareti kaldırıldı.";
-                            default -> "JDBC connection çağrısı: " + method;
+                            case "commit" -> TraceText.get("jdbc.connection.commit");
+                            case "rollback" -> TraceText.get("jdbc.connection.rollback");
+                            case "setAutoCommit" -> TraceText.get("jdbc.connection.setAutoCommit");
+                            case "setReadOnly" -> TraceText.get("jdbc.connection.setReadOnly");
+                            default -> TraceText.get("jdbc.connection.other", method);
                         }));
     }
 
@@ -165,19 +164,16 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
     private static String note(String sql) {
         String lower = sql.toLowerCase(Locale.ROOT);
         if (lower.startsWith("select count")) {
-            return "Page<T> dönen sorgular toplam sayfa sayısı için ek bir COUNT sorgusu çalıştırır. "
-                    + "Slice<T> kullanmak bu sorguyu kaldırır.";
+            return TraceText.get("jdbc.note.count");
         }
         if (lower.startsWith("insert")) {
-            return "IDENTITY id stratejisinde Hibernate INSERT'i persist() anında çalıştırmak zorundadır (id'yi öğrenmek için); "
-                    + "bu yüzden JDBC batch insert devre dışı kalır.";
+            return TraceText.get("jdbc.note.insert");
         }
         if (lower.startsWith("update") && lower.contains("version")) {
-            return "WHERE ... AND version=? : @Version optimistic locking. Etkilenen satır 0 ise "
-                    + "OptimisticLockException fırlatılır.";
+            return TraceText.get("jdbc.note.version");
         }
         if (lower.contains(" for update")) {
-            return "SELECT ... FOR UPDATE: pessimistic write lock; satır commit/rollback'e kadar kilitli.";
+            return TraceText.get("jdbc.note.lock");
         }
         return null;
     }

@@ -30,6 +30,7 @@ import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.ObservationType;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 import jakarta.validation.Valid;
 
@@ -62,10 +63,7 @@ public class LayerTracingAspect {
         }
         recordValidationInference(pjp);
         return trace(
-                pjp,
-                Layer.CONTROLLER,
-                pjp.getTarget().getClass().getName(),
-                "Controller method'u çalışıyor. Argümanlar argument resolver'lar tarafından çözüldü.");
+                pjp, Layer.CONTROLLER, pjp.getTarget().getClass().getName(), TraceText.get("method.enter.controller"));
     }
 
     @Around("within(com.javadeeplab..mapper..*)")
@@ -73,11 +71,7 @@ public class LayerTracingAspect {
         if (!recorder.isActive()) {
             return pjp.proceed();
         }
-        return trace(
-                pjp,
-                Layer.MAPPER,
-                pjp.getTarget().getClass().getName(),
-                "MapStruct'ın derleme zamanında ürettiği mapper implementasyonu çağrıldı (reflection yok).");
+        return trace(pjp, Layer.MAPPER, pjp.getTarget().getClass().getName(), TraceText.get("method.enter.mapper"));
     }
 
     @Around("within(com.javadeeplab..service.impl..*)")
@@ -85,11 +79,7 @@ public class LayerTracingAspect {
         if (!recorder.isActive()) {
             return pjp.proceed();
         }
-        return trace(
-                pjp,
-                Layer.SERVICE,
-                pjp.getTarget().getClass().getName(),
-                "Service proxy'si üzerinden ServiceImpl method'una girildi. @Transactional interceptor bu advice'ın içinde çalışır.");
+        return trace(pjp, Layer.SERVICE, pjp.getTarget().getClass().getName(), TraceText.get("method.enter.service"));
     }
 
     @Around("execution(* org.springframework.data.repository.Repository+.*(..))")
@@ -99,10 +89,7 @@ public class LayerTracingAspect {
             return pjp.proceed();
         }
         return trace(
-                pjp,
-                Layer.REPOSITORY,
-                repositoryInterface.get().getName(),
-                "Spring Data repository proxy'si çağrıldı; asıl iş SimpleJpaRepository ve EntityManager'a devredilir.");
+                pjp, Layer.REPOSITORY, repositoryInterface.get().getName(), TraceText.get("method.enter.repository"));
     }
 
     private Object trace(ProceedingJoinPoint pjp, Layer layer, String className, String explanation) throws Throwable {
@@ -135,7 +122,7 @@ public class LayerTracingAspect {
                     .className(className)
                     .methodName(method.getName())
                     .outputSummary(recorder.sanitizer().summarize(result))
-                    .explanation(simpleClass + "." + method.getName() + "() başarıyla döndü."));
+                    .explanation(TraceText.get("method.returned", simpleClass, method.getName())));
             return result;
         } catch (Throwable ex) {
             context.popSpan(spanId);
@@ -150,11 +137,8 @@ public class LayerTracingAspect {
                     .className(className)
                     .methodName(method.getName())
                     .outputSummary(ex.getClass().getName() + ": " + ex.getMessage())
-                    .explanation("Exception bu katmandan yukarı doğru propagate ediliyor.")
-                    .educationalNote(
-                            layer == Layer.SERVICE
-                                    ? "RuntimeException @Transactional sınırını geçerse transaction varsayılan olarak ROLLBACK olur."
-                                    : null));
+                    .explanation(TraceText.get("method.exception"))
+                    .educationalNote(layer == Layer.SERVICE ? TraceText.get("method.rollback.yes") : null));
             throw ex;
         }
     }
@@ -189,10 +173,8 @@ public class LayerTracingAspect {
                         .className(pjp.getTarget().getClass().getName())
                         .methodName(method.getName())
                         .annotation("@Valid")
-                        .explanation("@Valid parametre(ler)i doğrulandı. Doğrulama başarısız olsaydı "
-                                + "MethodArgumentNotValidException fırlatılır ve controller method'una hiç girilmezdi.")
-                        .educationalNote("INFERRED: Validator'ı doğrudan hook'lamıyoruz; controller'a girildiği için "
-                                + "doğrulamanın geçtiği kesindir. Başarısız doğrulama ise OBSERVED olarak gelir."));
+                        .explanation(TraceText.get("validation.accepted"))
+                        .educationalNote(TraceText.get("validation.inferred")));
     }
 
     private static Map<String, Object> argumentsOf(MethodSignature signature, Object[] args) {
