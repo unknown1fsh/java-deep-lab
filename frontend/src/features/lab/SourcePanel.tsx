@@ -40,13 +40,17 @@ export default function SourcePanel({ event }: { event: TraceEvent | null }) {
       <EmptyState icon={<FileCode />} title="Kaynak kod yok">
         {className
           ? `${className} bir framework/JDK sınıfı. Sadece bu projenin sınıflarının kaynağı gösterilir.`
-          : "Bir sınıfa ait event seç (ör. ProductServiceImpl.patch())."}
+          : 'Bir sınıfa ait event seç (ör. ProductServiceImpl.patch()).'}
       </EmptyState>
     )
   }
   if (isLoading) return <EmptyState title="Kaynak yükleniyor…" />
   if (isError || !data) {
-    return <EmptyState icon={<FileCode />} title="Kaynak yüklenemedi">{className}</EmptyState>
+    return (
+      <EmptyState icon={<FileCode />} title="Kaynak yüklenemedi">
+        {className}
+      </EmptyState>
+    )
   }
 
   return (

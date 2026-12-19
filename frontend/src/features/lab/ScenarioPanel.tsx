@@ -28,7 +28,12 @@ function defaults(scenario: Scenario | undefined): Record<string, string> {
   return Object.fromEntries((scenario?.parameters ?? []).map((p) => [p.name, p.defaultValue ?? '']))
 }
 
-export function ScenarioPanel({ lab, sessionId, scenarioId, onScenarioChange }: {
+export function ScenarioPanel({
+  lab,
+  sessionId,
+  scenarioId,
+  onScenarioChange,
+}: {
   lab: LaboratoryDefinition
   sessionId: string
   scenarioId: string
@@ -134,7 +139,11 @@ export function ScenarioPanel({ lab, sessionId, scenarioId, onScenarioChange }: 
                   <Field key={p.name} label={p.label} hint={p.description} htmlFor={id}>
                     {p.type === 'select' ? (
                       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-                        {(p.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+                        {(p.options ?? []).map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
                       </Select>
                     ) : (
                       <Input
@@ -179,7 +188,10 @@ function StepResults({ results }: { results: StepResult[] }) {
   return (
     <ol className="space-y-1.5" aria-label="Sonuçlar" aria-live="polite">
       {results.map((r) => (
-        <li key={r.index} className={cn('rounded-md border bg-bg text-xs', r.matched === false ? 'border-err/50' : 'border-border')}>
+        <li
+          key={r.index}
+          className={cn('rounded-md border bg-bg text-xs', r.matched === false ? 'border-err/50' : 'border-border')}
+        >
           <div className="flex items-center gap-1.5 px-2 py-1">
             {r.matched === false ? (
               <CircleX className="size-4 text-err" aria-label="Beklenen sonuç değil" />
@@ -189,7 +201,9 @@ function StepResults({ results }: { results: StepResult[] }) {
             <span className="truncate">{r.label}</span>
             <span className="ml-auto flex items-center gap-1">
               <HttpStatusBadge status={r.status} />
-              {r.expectStatus && r.status !== r.expectStatus && <span className="text-[10px] text-err">beklenen {r.expectStatus}</span>}
+              {r.expectStatus && r.status !== r.expectStatus && (
+                <span className="text-[10px] text-err">beklenen {r.expectStatus}</span>
+              )}
             </span>
           </div>
           {r.error && <p className="border-t border-border px-2 py-1 text-err">{r.error}</p>}
@@ -199,13 +213,21 @@ function StepResults({ results }: { results: StepResult[] }) {
                 {r.method} {r.path} · {r.durationMs} ms
               </summary>
               {r.requestBody != null && (
-                <pre className="max-h-40 overflow-auto border-t border-border px-2 py-1 font-mono text-[11px]">→ {JSON.stringify(r.requestBody, null, 2)}</pre>
+                <pre className="max-h-40 overflow-auto border-t border-border px-2 py-1 font-mono text-[11px]">
+                  → {JSON.stringify(r.requestBody, null, 2)}
+                </pre>
               )}
-              <pre className="max-h-56 overflow-auto border-t border-border px-2 py-1 font-mono text-[11px]">← {JSON.stringify(r.body, null, 2)}</pre>
+              <pre className="max-h-56 overflow-auto border-t border-border px-2 py-1 font-mono text-[11px]">
+                ← {JSON.stringify(r.body, null, 2)}
+              </pre>
             </details>
           )}
           {r.traceId && (
-            <button type="button" onClick={() => selectTrace(r.traceId)} className="w-full border-t border-border px-2 py-1 text-left font-mono text-[11px] text-accent-2 hover:underline">
+            <button
+              type="button"
+              onClick={() => selectTrace(r.traceId)}
+              className="w-full border-t border-border px-2 py-1 text-left font-mono text-[11px] text-accent-2 hover:underline"
+            >
               trace {r.traceId.slice(0, 12)}… göster
             </button>
           )}

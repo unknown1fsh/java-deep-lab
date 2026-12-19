@@ -33,7 +33,14 @@ export function TraceStrip({ traces, selectedId }: { traces: TraceGroup[]; selec
         </button>
       ))}
       {traces.length > 0 && (
-        <Button variant="ghost" size="icon" className="ml-auto shrink-0" aria-label="Ekrandaki trace'leri temizle" title="Ekrandaki trace'leri temizle" onClick={clear}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto shrink-0"
+          aria-label="Ekrandaki trace'leri temizle"
+          title="Ekrandaki trace'leri temizle"
+          onClick={clear}
+        >
           <Trash />
         </Button>
       )}

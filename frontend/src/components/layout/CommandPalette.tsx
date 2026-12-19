@@ -25,16 +25,23 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const entries = useMemo<Entry[]>(() => {
-    const modules: Entry[] = catalog?.groups.flatMap((group) =>
-      group.modules.map((module) => ({
-        id: `m:${module.id}`, title: module.title, subtitle: `${group.title} · ${module.description}`,
-        href: moduleHref(module), status: module.status,
-      })),
-    ) ?? []
-    const scenarios: Entry[] = crudLab?.scenarios.map((scenario) => ({
-      id: `s:${scenario.id}`, title: scenario.title, subtitle: `${crudLab.title} · senaryo`,
-      href: `/labs/${crudLab.id}?scenario=${scenario.id}`,
-    })) ?? []
+    const modules: Entry[] =
+      catalog?.groups.flatMap((group) =>
+        group.modules.map((module) => ({
+          id: `m:${module.id}`,
+          title: module.title,
+          subtitle: `${group.title} · ${module.description}`,
+          href: moduleHref(module),
+          status: module.status,
+        })),
+      ) ?? []
+    const scenarios: Entry[] =
+      crudLab?.scenarios.map((scenario) => ({
+        id: `s:${scenario.id}`,
+        title: scenario.title,
+        subtitle: `${crudLab.title} · senaryo`,
+        href: `/labs/${crudLab.id}?scenario=${scenario.id}`,
+      })) ?? []
     const all = [...scenarios, ...modules]
     const q = query.trim().toLocaleLowerCase('tr')
     return q ? all.filter((e) => `${e.title} ${e.subtitle}`.toLocaleLowerCase('tr').includes(q)) : all
@@ -68,7 +75,10 @@ export function CommandPalette() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-[12vh]" onMouseDown={() => setPaletteOpen(false)}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-[12vh]"
+      onMouseDown={() => setPaletteOpen(false)}
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -81,11 +91,20 @@ export function CommandPalette() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setActive(0) }}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setActive(0)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setPaletteOpen(false)
-              if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, entries.length - 1)) }
-              if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setActive((a) => Math.min(a + 1, entries.length - 1))
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setActive((a) => Math.max(a - 1, 0))
+              }
               if (e.key === 'Enter') open(entries[active])
             }}
             placeholder="Modül veya senaryo ara…"

@@ -7,9 +7,7 @@ import type { CatalogModule } from '@/types/laboratory'
 import { ModuleIcon } from './moduleIcon'
 
 export function moduleHref(module: CatalogModule): string {
-  return module.status !== 'PLANNED' && module.laboratoryIds.length
-    ? `/labs/${module.laboratoryIds[0]}`
-    : `/modules/${module.id}`
+  return module.status !== 'PLANNED' && module.laboratoryIds.length ? `/labs/${module.laboratoryIds[0]}` : `/modules/${module.id}`
 }
 
 const STATUS_DOT: Record<string, string> = {
@@ -25,7 +23,10 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Laboratuvar modülleri"
-      className={cn('flex h-full shrink-0 flex-col border-r border-border bg-surface transition-[width]', collapsed ? 'w-14' : 'w-64')}
+      className={cn(
+        'flex h-full shrink-0 flex-col border-r border-border bg-surface transition-[width]',
+        collapsed ? 'w-14' : 'w-64',
+      )}
     >
       <NavLink to="/" className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
         <FlaskConical className="size-5 text-accent" aria-hidden />
@@ -55,7 +56,10 @@ export function Sidebar() {
                     <ModuleIcon name={module.icon} className="size-4 shrink-0" />
                     {!collapsed && <span className="truncate">{module.title}</span>}
                     {!collapsed && (
-                      <span className={cn('ml-auto size-1.5 shrink-0 rounded-full', STATUS_DOT[module.status])} aria-label={module.status} />
+                      <span
+                        className={cn('ml-auto size-1.5 shrink-0 rounded-full', STATUS_DOT[module.status])}
+                        aria-label={module.status}
+                      />
                     )}
                   </NavLink>
                 </li>
@@ -66,9 +70,18 @@ export function Sidebar() {
       </div>
       {!collapsed && (
         <div className="flex shrink-0 gap-3 border-t border-border px-4 py-2 text-[10px] text-muted">
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ok" />Hazır</span>
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-warn" />Kısmi</span>
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-border" />Planlandı</span>
+          <span className="flex items-center gap-1">
+            <span className="size-1.5 rounded-full bg-ok" />
+            Hazır
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="size-1.5 rounded-full bg-warn" />
+            Kısmi
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="size-1.5 rounded-full bg-border" />
+            Planlandı
+          </span>
         </div>
       )}
     </nav>

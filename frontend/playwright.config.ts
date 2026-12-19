@@ -9,8 +9,7 @@ import { defineConfig, devices } from '@playwright/test'
  */
 const isCI = !!process.env.CI
 const mvnw = process.platform === 'win32' ? 'mvnw.cmd' : './mvnw'
-const backendCommand =
-  process.env.E2E_BACKEND_COMMAND ?? `${mvnw} -q -ntp spring-boot:run -Dspring-boot.run.profiles=education`
+const backendCommand = process.env.E2E_BACKEND_COMMAND ?? `${mvnw} -q -ntp spring-boot:run -Dspring-boot.run.profiles=education`
 
 export default defineConfig({
   testDir: './e2e',

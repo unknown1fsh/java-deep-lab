@@ -3,20 +3,32 @@ import { cn } from '@/lib/utils'
 import { OBSERVATION_META } from '@/lib/trace'
 import type { ObservationType } from '@/types/trace'
 
-export function Badge({ children, color, className, title }: {
+export function Badge({
+  children,
+  color,
+  className,
+  title,
+}: {
   children: ReactNode
   color?: string
   className?: string
   title?: string
 }) {
   const style: CSSProperties | undefined = color
-    ? { color, borderColor: `color-mix(in srgb, ${color} 45%, transparent)`, background: `color-mix(in srgb, ${color} 12%, transparent)` }
+    ? {
+        color,
+        borderColor: `color-mix(in srgb, ${color} 45%, transparent)`,
+        background: `color-mix(in srgb, ${color} 12%, transparent)`,
+      }
     : undefined
   return (
     <span
       title={title}
       style={style}
-      className={cn('inline-flex items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap', className)}
+      className={cn(
+        'inline-flex items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap',
+        className,
+      )}
     >
       {children}
     </span>
@@ -48,5 +60,9 @@ export function ModuleStatusBadge({ status }: { status: string }) {
 export function HttpStatusBadge({ status }: { status: number | null }) {
   if (status == null) return <Badge>…</Badge>
   const color = status >= 500 ? 'var(--err)' : status >= 400 ? 'var(--warn)' : 'var(--ok)'
-  return <Badge color={color} className="font-mono">{status}</Badge>
+  return (
+    <Badge color={color} className="font-mono">
+      {status}
+    </Badge>
+  )
 }

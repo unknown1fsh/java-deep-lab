@@ -1,14 +1,39 @@
 export const LAYERS = [
-  'SERVLET', 'SECURITY', 'DISPATCHER', 'CONTROLLER', 'VALIDATION', 'MAPPER', 'SERVICE', 'TRANSACTION',
-  'REPOSITORY', 'HIBERNATE', 'JDBC', 'DATABASE', 'SERIALIZATION',
+  'SERVLET',
+  'SECURITY',
+  'DISPATCHER',
+  'CONTROLLER',
+  'VALIDATION',
+  'MAPPER',
+  'SERVICE',
+  'TRANSACTION',
+  'REPOSITORY',
+  'HIBERNATE',
+  'JDBC',
+  'DATABASE',
+  'SERIALIZATION',
 ] as const
 export type Layer = (typeof LAYERS)[number]
 
 // Enum values must match contract/trace/enums.json (checked by trace.contract.test.ts).
 export const EVENT_TYPES = [
-  'HTTP_REQUEST', 'SECURITY', 'HANDLER', 'BODY_READ', 'VALIDATION', 'METHOD_ENTER', 'METHOD_EXIT',
-  'TX_BEGIN', 'TX_COMMIT', 'TX_ROLLBACK', 'SQL', 'JDBC', 'ENTITY_EVENT', 'SERIALIZATION',
-  'EXCEPTION', 'HTTP_RESPONSE', 'NOTE',
+  'HTTP_REQUEST',
+  'SECURITY',
+  'HANDLER',
+  'BODY_READ',
+  'VALIDATION',
+  'METHOD_ENTER',
+  'METHOD_EXIT',
+  'TX_BEGIN',
+  'TX_COMMIT',
+  'TX_ROLLBACK',
+  'SQL',
+  'JDBC',
+  'ENTITY_EVENT',
+  'SERIALIZATION',
+  'EXCEPTION',
+  'HTTP_RESPONSE',
+  'NOTE',
 ] as const
 export type EventType = (typeof EVENT_TYPES)[number]
 
@@ -43,7 +68,7 @@ export interface TraceEvent {
   transactionId: string | null
   transactionStatus: string | null
   sqlStatement: string | null
-  queryParameters: string | null  // backend formats it, e.g. "[775.25, 3]"
+  queryParameters: string | null // backend formats it, e.g. "[775.25, 3]"
   explanation: string | null
   educationalNote: string | null
   sourceReference: string | null

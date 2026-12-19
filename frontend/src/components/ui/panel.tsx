@@ -5,7 +5,12 @@ export function Panel({ children, className }: { children: ReactNode; className?
   return <section className={cn('flex h-full min-h-0 flex-col bg-surface', className)}>{children}</section>
 }
 
-export function PanelHeader({ title, icon, actions, className }: {
+export function PanelHeader({
+  title,
+  icon,
+  actions,
+  className,
+}: {
   title: ReactNode
   icon?: ReactNode
   actions?: ReactNode

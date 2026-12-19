@@ -30,21 +30,34 @@ export function TopBar({ sessionId }: { sessionId: string }) {
       >
         <Command className="size-3.5" aria-hidden />
         Laboratuvar, senaryo ara…
-        <span className="ml-auto"><Kbd>Ctrl K</Kbd></span>
+        <span className="ml-auto">
+          <Kbd>Ctrl K</Kbd>
+        </span>
       </button>
       <div className="ml-auto flex items-center gap-3">
-        <span className="hidden font-mono text-[11px] text-muted md:inline" title="Bu sekmenin lab oturumu: trace akışı sadece bu oturumun isteklerini gösterir">
+        <span
+          className="hidden font-mono text-[11px] text-muted md:inline"
+          title="Bu sekmenin lab oturumu: trace akışı sadece bu oturumun isteklerini gösterir"
+        >
           session: {sessionId}
         </span>
         <span
-          className={cn('flex items-center gap-1.5 text-xs', live ? 'text-ok' : streamStatus === 'offline' ? 'text-err' : 'text-warn')}
+          className={cn(
+            'flex items-center gap-1.5 text-xs',
+            live ? 'text-ok' : streamStatus === 'offline' ? 'text-err' : 'text-warn',
+          )}
           aria-live="polite"
         >
           {live ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
           {STREAM_LABEL[streamStatus]}
           <span className="font-mono text-muted">· {eventCount} event</span>
         </span>
-        <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'} onClick={toggleTheme}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
+          onClick={toggleTheme}
+        >
           {theme === 'dark' ? <Sun /> : <Moon />}
         </Button>
       </div>

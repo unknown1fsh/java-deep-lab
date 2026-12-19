@@ -64,14 +64,15 @@ export function LabPage() {
   return (
     <Group orientation="horizontal" className="h-full">
       <ResizablePanel defaultSize="24%" minSize="240px" maxSize="40%">
-        {guard('Senaryolar', (
+        {guard(
+          'Senaryolar',
           <ScenarioPanel
             lab={lab}
             sessionId={sessionId}
             scenarioId={scenario?.id ?? ''}
             onScenarioChange={(id) => setSearchParams({ scenario: id }, { replace: true })}
-          />
-        ))}
+          />,
+        )}
       </ResizablePanel>
       <Handle />
       <ResizablePanel defaultSize="46%" minSize="320px">
@@ -102,20 +103,65 @@ export function LabPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: 'inspector', label: <><MousePointerClick /> Inspector</>, content: guard('Inspector', <EventInspector event={current} traceEvents={allEvents} />) },
-              { id: 'sql', label: <><Database /> SQL</>, content: guard('SQL', <SqlConsole events={allEvents} visibleEvents={visible} />) },
+              {
+                id: 'inspector',
+                label: (
+                  <>
+                    <MousePointerClick /> Inspector
+                  </>
+                ),
+                content: guard('Inspector', <EventInspector event={current} traceEvents={allEvents} />),
+              },
+              {
+                id: 'sql',
+                label: (
+                  <>
+                    <Database /> SQL
+                  </>
+                ),
+                content: guard('SQL', <SqlConsole events={allEvents} visibleEvents={visible} />),
+              },
               {
                 id: 'source',
-                label: <><FileCode /> Kaynak</>,
-                content: guard('Kaynak', (
+                label: (
+                  <>
+                    <FileCode /> Kaynak
+                  </>
+                ),
+                content: guard(
+                  'Kaynak',
                   <Suspense fallback={<EmptyState title="Editör yükleniyor…" />}>
                     <SourcePanel event={current} />
-                  </Suspense>
-                )),
+                  </Suspense>,
+                ),
               },
-              { id: 'mentor', label: <><GraduationCap /> Mentor</>, content: guard('Mentor', <MentorPanel scenario={scenario} event={current} />) },
-              { id: 'theory', label: <><BookOpen /> Teori</>, content: guard('Teori', <TheoryPanel lab={lab} />) },
-              { id: 'interview', label: <><Lightbulb /> Mülakat</>, content: guard('Mülakat', <InterviewPanel lab={lab} />) },
+              {
+                id: 'mentor',
+                label: (
+                  <>
+                    <GraduationCap /> Mentor
+                  </>
+                ),
+                content: guard('Mentor', <MentorPanel scenario={scenario} event={current} />),
+              },
+              {
+                id: 'theory',
+                label: (
+                  <>
+                    <BookOpen /> Teori
+                  </>
+                ),
+                content: guard('Teori', <TheoryPanel lab={lab} />),
+              },
+              {
+                id: 'interview',
+                label: (
+                  <>
+                    <Lightbulb /> Mülakat
+                  </>
+                ),
+                content: guard('Mülakat', <InterviewPanel lab={lab} />),
+              },
             ]}
           />
         </div>

@@ -5,7 +5,8 @@ import { cn, formatMicros } from '@/lib/utils'
 import { useTraceStore } from '@/stores/traceStore'
 import type { TraceEvent } from '@/types/trace'
 
-const KEYWORDS = /\b(select|from|where|join|left join|inner join|order by|group by|offset|fetch first|values|set|insert into|update|delete from|returning)\b/gi
+const KEYWORDS =
+  /\b(select|from|where|join|left join|inner join|order by|group by|offset|fetch first|values|set|insert into|update|delete from|returning)\b/gi
 
 function formatSql(sql: string): string {
   return sql.replace(KEYWORDS, (keyword) => `\n${keyword.toUpperCase()}`).trim()
@@ -13,7 +14,10 @@ function formatSql(sql: string): string {
 
 /** Normalises literals away so the same statement with different parameters counts as a repeat. */
 function shape(sql: string): string {
-  return sql.replace(/\s+/g, ' ').replace(/'[^']*'|\b\d+\b/g, '?').toLowerCase()
+  return sql
+    .replace(/\s+/g, ' ')
+    .replace(/'[^']*'|\b\d+\b/g, '?')
+    .toLowerCase()
 }
 
 export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; visibleEvents: TraceEvent[] }) {
@@ -70,13 +74,17 @@ export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; vi
                 {rows != null && <Badge>{String(rows)} satır</Badge>}
                 <span className="ml-auto font-mono text-muted">{formatMicros(event.durationMicros)}</span>
               </button>
-              <pre className="overflow-x-auto px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-accent-2">{formatSql(event.sqlStatement ?? '')}</pre>
+              <pre className="overflow-x-auto px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-accent-2">
+                {formatSql(event.sqlStatement ?? '')}
+              </pre>
               {event.queryParameters && event.queryParameters.length > 0 && (
                 <p className="border-t border-border px-2 py-1 font-mono text-[11px] text-muted">
                   parametreler: {event.queryParameters}
                 </p>
               )}
-              {failed && event.outputSummary && <p className="border-t border-border px-2 py-1 text-[11px] text-err">{event.outputSummary}</p>}
+              {failed && event.outputSummary && (
+                <p className="border-t border-border px-2 py-1 text-[11px] text-err">{event.outputSummary}</p>
+              )}
             </li>
           )
         })}
