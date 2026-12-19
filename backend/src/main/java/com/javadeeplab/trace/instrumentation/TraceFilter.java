@@ -79,24 +79,34 @@ public class TraceFilter extends OncePerRequestFilter {
         context.setPath(path);
         TraceContextHolder.set(context);
         MDC.put("traceId", context.getTraceId());
-        store.start(context.getTraceId(), context.getLabSessionId(), context.getLaboratoryId(),
-                context.getScenarioId(), request.getMethod(), path);
+        store.start(
+                context.getTraceId(),
+                context.getLabSessionId(),
+                context.getLaboratoryId(),
+                context.getScenarioId(),
+                request.getMethod(),
+                path);
         response.setHeader(TRACE_ID_HEADER, context.getTraceId());
 
         String rootSpan = context.newSpanId();
-        recorder.record(TraceRecorder.event(EventType.HTTP_REQUEST, Layer.SERVLET,
-                        request.getMethod() + " " + path)
+        recorder.record(TraceRecorder.event(EventType.HTTP_REQUEST, Layer.SERVLET, request.getMethod() + " " + path)
                 .spanId(rootSpan)
                 .status(TraceStatus.STARTED)
                 .className(getClass().getName())
                 .methodName("doFilterInternal")
                 .inputSummary(describeRequest(request))
-                .data(Map.of("method", request.getMethod(), "path", path,
-                        "query", request.getQueryString() == null ? "" : request.getQueryString()))
+                .data(Map.of(
+                        "method",
+                        request.getMethod(),
+                        "path",
+                        path,
+                        "query",
+                        request.getQueryString() == null ? "" : request.getQueryString()))
                 .explanation("Servlet container (Tomcat) isteği kabul etti ve filter zincirine verdi. "
                         + "TraceFilter, Spring Security'den önce çalışan bir Servlet Filter'dır.")
-                .educationalNote("Filter'lar DispatcherServlet'ten ÖNCE çalışır; Spring MVC'nin handler bilgisine erişemez. "
-                        + "Interceptor ise DispatcherServlet içinde, handler belirlendikten sonra çalışır."));
+                .educationalNote(
+                        "Filter'lar DispatcherServlet'ten ÖNCE çalışır; Spring MVC'nin handler bilgisine erişemez. "
+                                + "Interceptor ise DispatcherServlet içinde, handler belirlendikten sonra çalışır."));
         context.pushSpan(rootSpan);
 
         long start = System.nanoTime();
@@ -106,16 +116,22 @@ public class TraceFilter extends OncePerRequestFilter {
             long micros = (System.nanoTime() - start) / 1_000;
             context.popSpan(rootSpan);
             int status = response.getStatus();
-            recorder.record(TraceRecorder.event(EventType.HTTP_RESPONSE, Layer.SERVLET,
-                            status + " " + request.getMethod() + " " + path)
+            recorder.record(TraceRecorder.event(
+                            EventType.HTTP_RESPONSE, Layer.SERVLET, status + " " + request.getMethod() + " " + path)
                     .parentSpanId(rootSpan)
                     .status(status < 400 ? TraceStatus.SUCCESS : TraceStatus.FAILED)
                     .durationMicros(micros)
                     .className(getClass().getName())
                     .methodName("doFilterInternal")
-                    .outputSummary("HTTP " + status + ", " + context.getSqlCount().get() + " SQL statement(s)")
-                    .data(Map.of("status", status, "sqlCount", context.getSqlCount().get(),
-                            "contentType", response.getContentType() == null ? "" : response.getContentType()))
+                    .outputSummary(
+                            "HTTP " + status + ", " + context.getSqlCount().get() + " SQL statement(s)")
+                    .data(Map.of(
+                            "status",
+                            status,
+                            "sqlCount",
+                            context.getSqlCount().get(),
+                            "contentType",
+                            response.getContentType() == null ? "" : response.getContentType()))
                     .explanation("Yanıt filter zincirinden geri döndü. Toplam süre: " + micros / 1000.0 + " ms."));
             store.complete(context.getTraceId(), status, micros);
             TraceContextHolder.clear();
@@ -126,7 +142,7 @@ public class TraceFilter extends OncePerRequestFilter {
     private static String describeRequest(HttpServletRequest request) {
         // Only a safe allowlist of headers is ever recorded; Authorization/Cookie are never read here.
         Map<String, String> headers = new LinkedHashMap<>();
-        for (String name : new String[]{"Content-Type", "Accept", LAB_ID_HEADER, LAB_SCENARIO_HEADER}) {
+        for (String name : new String[] {"Content-Type", "Accept", LAB_ID_HEADER, LAB_SCENARIO_HEADER}) {
             String value = request.getHeader(name);
             if (value != null) {
                 headers.put(name, value);

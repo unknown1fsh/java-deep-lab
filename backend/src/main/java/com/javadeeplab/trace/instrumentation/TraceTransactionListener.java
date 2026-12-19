@@ -35,7 +35,9 @@ public class TraceTransactionListener implements TransactionExecutionListener {
             return;
         }
         String txId = context.beginTransaction();
-        recorder.record(TraceRecorder.event(EventType.TX_BEGIN, Layer.TRANSACTION,
+        recorder.record(TraceRecorder.event(
+                        EventType.TX_BEGIN,
+                        Layer.TRANSACTION,
                         "BEGIN " + txId + (transaction.isReadOnly() ? " (read-only)" : ""))
                 .status(beginFailure == null ? TraceStatus.STARTED : TraceStatus.FAILED)
                 .transactionId(txId)
@@ -45,10 +47,12 @@ public class TraceTransactionListener implements TransactionExecutionListener {
                 .data(describe(transaction))
                 .explanation("JpaTransactionManager yeni bir transaction başlattı: Hikari'den bağlantı alındı, "
                         + "autoCommit=false yapıldı, EntityManager transaction'a bağlandı.")
-                .educationalNote(transaction.isReadOnly()
-                        ? "readOnly=true: Hibernate FlushMode.MANUAL kullanır, dirty checking snapshot'ı tutmaz; "
-                          + "JDBC bağlantısı da read-only işaretlenir."
-                        : "Transaction adı genelde 'SınıfAdı.methodAdı' olur: " + transaction.getTransactionName()));
+                .educationalNote(
+                        transaction.isReadOnly()
+                                ? "readOnly=true: Hibernate FlushMode.MANUAL kullanır, dirty checking snapshot'ı tutmaz; "
+                                        + "JDBC bağlantısı da read-only işaretlenir."
+                                : "Transaction adı genelde 'SınıfAdı.methodAdı' olur: "
+                                        + transaction.getTransactionName()));
     }
 
     @Override
@@ -57,8 +61,8 @@ public class TraceTransactionListener implements TransactionExecutionListener {
         if (context == null || !recorder.isActive()) {
             return;
         }
-        recorder.record(TraceRecorder.event(EventType.TX_COMMIT, Layer.TRANSACTION,
-                        "COMMIT requested " + context.currentTransactionId())
+        recorder.record(TraceRecorder.event(
+                        EventType.TX_COMMIT, Layer.TRANSACTION, "COMMIT requested " + context.currentTransactionId())
                 .status(TraceStatus.STARTED)
                 .transactionStatus("COMMITTING")
                 .className("org.springframework.orm.jpa.JpaTransactionManager")
@@ -78,16 +82,20 @@ public class TraceTransactionListener implements TransactionExecutionListener {
         }
         String txId = context.endTransaction();
         boolean ok = commitFailure == null;
-        recorder.record(TraceRecorder.event(EventType.TX_COMMIT, Layer.TRANSACTION,
-                        (ok ? "COMMITTED " : "COMMIT FAILED ") + txId)
-                .status(ok ? TraceStatus.SUCCESS : TraceStatus.FAILED)
-                .transactionId(txId)
-                .transactionStatus(ok ? "COMMITTED" : "FAILED")
-                .className("org.springframework.orm.jpa.JpaTransactionManager")
-                .methodName("doCommit")
-                .outputSummary(ok ? null : commitFailure.getClass().getName() + ": " + commitFailure.getMessage())
-                .explanation(ok ? "Transaction commit edildi; değişiklikler artık kalıcı ve diğer transaction'lara görünür."
-                        : "Commit sırasında hata oluştu (ör. flush'ta constraint ya da optimistic lock ihlali)."));
+        recorder.record(
+                TraceRecorder.event(
+                                EventType.TX_COMMIT, Layer.TRANSACTION, (ok ? "COMMITTED " : "COMMIT FAILED ") + txId)
+                        .status(ok ? TraceStatus.SUCCESS : TraceStatus.FAILED)
+                        .transactionId(txId)
+                        .transactionStatus(ok ? "COMMITTED" : "FAILED")
+                        .className("org.springframework.orm.jpa.JpaTransactionManager")
+                        .methodName("doCommit")
+                        .outputSummary(
+                                ok ? null : commitFailure.getClass().getName() + ": " + commitFailure.getMessage())
+                        .explanation(
+                                ok
+                                        ? "Transaction commit edildi; değişiklikler artık kalıcı ve diğer transaction'lara görünür."
+                                        : "Commit sırasında hata oluştu (ör. flush'ta constraint ya da optimistic lock ihlali)."));
     }
 
     @Override

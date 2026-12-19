@@ -38,6 +38,7 @@ public enum ErrorCode {
 
     public String typeUri() {
         // Locale.ROOT: with a Turkish default locale "I".toLowerCase() is "ı" (dotless) → "auth-requıred".
-        return "https://javadeeplab.dev/problems/" + name().toLowerCase(Locale.ROOT).replace('_', '-');
+        return "https://javadeeplab.dev/problems/"
+                + name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 }

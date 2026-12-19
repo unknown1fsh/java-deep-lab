@@ -57,7 +57,8 @@ class TraceContractTest {
                 return candidate;
             }
         }
-        throw new IllegalStateException("contract/trace directory not found above " + Path.of("").toAbsolutePath());
+        throw new IllegalStateException(
+                "contract/trace directory not found above " + Path.of("").toAbsolutePath());
     }
 
     static Stream<Path> fixtures() throws IOException {
@@ -88,10 +89,13 @@ class TraceContractTest {
     void enumsMatchTheSharedContract() throws IOException {
         JsonNode enums = mapper.readTree(Files.readString(contractDir().resolve("enums.json")));
 
-        assertThat(names(EventType.values())).as("eventType — " + HOW_TO_FIX).isEqualTo(strings(enums.get("eventType")));
+        assertThat(names(EventType.values()))
+                .as("eventType — " + HOW_TO_FIX)
+                .isEqualTo(strings(enums.get("eventType")));
         assertThat(names(Layer.values())).as("layer — " + HOW_TO_FIX).isEqualTo(strings(enums.get("layer")));
         assertThat(names(TraceStatus.values())).as("status — " + HOW_TO_FIX).isEqualTo(strings(enums.get("status")));
-        assertThat(names(ObservationType.values())).as("observationType — " + HOW_TO_FIX)
+        assertThat(names(ObservationType.values()))
+                .as("observationType — " + HOW_TO_FIX)
                 .isEqualTo(strings(enums.get("observationType")));
     }
 
@@ -105,9 +109,15 @@ class TraceContractTest {
         missing.removeAll(fieldNames(actual));
         Set<String> added = new TreeSet<>(fieldNames(actual));
         added.removeAll(fieldNames(expected));
-        assertThat(missing).as(where + ": fixture'da olup " + type.getSimpleName() + "'da olmayan alanlar. " + HOW_TO_FIX).isEmpty();
-        assertThat(added).as(where + ": " + type.getSimpleName() + "'a eklenip fixture'da olmayan alanlar. " + HOW_TO_FIX).isEmpty();
-        assertThat(actual).as(where + ": alan değerleri/tipleri farklı. " + HOW_TO_FIX).isEqualTo(mapper.readTree(expected.toString()));
+        assertThat(missing)
+                .as(where + ": fixture'da olup " + type.getSimpleName() + "'da olmayan alanlar. " + HOW_TO_FIX)
+                .isEmpty();
+        assertThat(added)
+                .as(where + ": " + type.getSimpleName() + "'a eklenip fixture'da olmayan alanlar. " + HOW_TO_FIX)
+                .isEmpty();
+        assertThat(actual)
+                .as(where + ": alan değerleri/tipleri farklı. " + HOW_TO_FIX)
+                .isEqualTo(mapper.readTree(expected.toString()));
     }
 
     private static Set<String> fieldNames(JsonNode node) {

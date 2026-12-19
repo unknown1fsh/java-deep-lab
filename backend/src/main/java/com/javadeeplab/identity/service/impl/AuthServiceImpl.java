@@ -34,8 +34,11 @@ public class AuthServiceImpl implements AuthService {
     private final JwtEncoder jwtEncoder;
     private final IdentityProperties properties;
 
-    public AuthServiceImpl(AuthenticationManager authenticationManager, UserDetailsService userDetailsService,
-                           JwtEncoder jwtEncoder, IdentityProperties properties) {
+    public AuthServiceImpl(
+            AuthenticationManager authenticationManager,
+            UserDetailsService userDetailsService,
+            JwtEncoder jwtEncoder,
+            IdentityProperties properties) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtEncoder = jwtEncoder;
@@ -63,10 +66,17 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private TokenResponse issue(String username, Collection<? extends GrantedAuthority> authorities) {
-        List<String> roles = authorities.stream().map(GrantedAuthority::getAuthority)
-                .filter(a -> a.startsWith(ROLE_PREFIX)).map(a -> a.substring(ROLE_PREFIX.length())).sorted().toList();
-        List<String> permissions = authorities.stream().map(GrantedAuthority::getAuthority)
-                .filter(a -> !a.startsWith(ROLE_PREFIX)).sorted().toList();
+        List<String> roles = authorities.stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(a -> a.startsWith(ROLE_PREFIX))
+                .map(a -> a.substring(ROLE_PREFIX.length()))
+                .sorted()
+                .toList();
+        List<String> permissions = authorities.stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(a -> !a.startsWith(ROLE_PREFIX))
+                .sorted()
+                .toList();
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
@@ -76,8 +86,11 @@ public class AuthServiceImpl implements AuthService {
                 .claim(JwtConfig.ROLES_CLAIM, roles)
                 .claim(JwtConfig.PERMISSIONS_CLAIM, permissions)
                 .build();
-        String token = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+        String token = jwtEncoder
+                .encode(JwtEncoderParameters.from(
+                        JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
-        return new TokenResponse(token, "Bearer", properties.accessTokenTtl().toSeconds(), username, roles, permissions);
+        return new TokenResponse(
+                token, "Bearer", properties.accessTokenTtl().toSeconds(), username, roles, permissions);
     }
 }

@@ -50,7 +50,8 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
         if (!recorder.isActive() || !context.getClass().getSimpleName().equals("FilterChainObservationContext")) {
             return;
         }
-        // Spring Security emits e.g. name="authentication.bearer.before", contextualName="before BearerTokenAuthenticationFilter".
+        // Spring Security emits e.g. name="authentication.bearer.before", contextualName="before
+        // BearerTokenAuthenticationFilter".
         String contextual = event.getContextualName();
         if (contextual == null || !contextual.startsWith("before ")) {
             return;
@@ -82,8 +83,11 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
         boolean success = context.getError() == null && result != null && result.isAuthenticated();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("authenticationRequestType", typeName(context.getAuthenticationRequest()));
-        data.put("authenticationManager", context.getAuthenticationManagerClass() == null ? null
-                : context.getAuthenticationManagerClass().getSimpleName());
+        data.put(
+                "authenticationManager",
+                context.getAuthenticationManagerClass() == null
+                        ? null
+                        : context.getAuthenticationManagerClass().getSimpleName());
         if (result != null) {
             data.put("principal", result.getName());
             data.put("authorities", authorities(result));
@@ -91,15 +95,18 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
         if (context.getError() != null) {
             data.put("error", context.getError().getClass().getSimpleName());
         }
-        recorder.record(TraceRecorder.event(EventType.SECURITY, Layer.SECURITY,
+        recorder.record(TraceRecorder.event(
+                        EventType.SECURITY,
+                        Layer.SECURITY,
                         success ? "Authentication succeeded" : "Authentication failed")
                 .status(success ? TraceStatus.SUCCESS : TraceStatus.FAILED)
                 .className(SECURITY_PACKAGE + ".authentication.ProviderManager")
                 .methodName("authenticate")
                 .data(data)
-                .explanation(success
-                        ? "AuthenticationManager kimliği doğruladı; SecurityContext'e Authentication yerleşti."
-                        : "Kimlik doğrulanamadı → bu istek 401 ile sonuçlanacak.")
+                .explanation(
+                        success
+                                ? "AuthenticationManager kimliği doğruladı; SecurityContext'e Authentication yerleşti."
+                                : "Kimlik doğrulanamadı → bu istek 401 ile sonuçlanacak.")
                 .educationalNote("Authentication = 'Sen kimsin?'. Başarısızlık 401 Unauthorized üretir; "
                         + "credential'lar asla trace'e yazılmaz."));
     }
@@ -118,16 +125,19 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
             data.put("principal", context.getAuthentication().getName());
             data.put("authorities", authorities(context.getAuthentication()));
         }
-        recorder.record(TraceRecorder.event(EventType.SECURITY, Layer.SECURITY,
+        recorder.record(TraceRecorder.event(
+                        EventType.SECURITY,
+                        Layer.SECURITY,
                         (granted ? "Authorization granted" : "Authorization denied")
                                 + (methodLevel ? " (method)" : " (URL)"))
                 .status(granted ? TraceStatus.SUCCESS : TraceStatus.FAILED)
                 .className(SECURITY_PACKAGE + ".authorization.AuthorizationManager")
                 .methodName("authorize")
                 .data(data)
-                .explanation(granted
-                        ? "AuthorizationManager erişime izin verdi."
-                        : "Kimlik doğrulanmış olabilir ama gerekli yetki yok → 403 Forbidden (anonimse 401).")
+                .explanation(
+                        granted
+                                ? "AuthorizationManager erişime izin verdi."
+                                : "Kimlik doğrulanmış olabilir ama gerekli yetki yok → 403 Forbidden (anonimse 401).")
                 .educationalNote("Authorization = 'Bunu yapmaya iznin var mı?'. URL seviyesinde AuthorizationFilter, "
                         + "method seviyesinde @PreAuthorize proxy'si karar verir."));
     }
@@ -146,25 +156,28 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
     private static String filterNote(String filter) {
         return switch (filter) {
             case "BearerTokenAuthenticationFilter" ->
-                    "Authorization: Bearer header'ını okur, JwtDecoder ile imza/süre doğrular, Authentication üretir.";
+                "Authorization: Bearer header'ını okur, JwtDecoder ile imza/süre doğrular, Authentication üretir.";
             case "AnonymousAuthenticationFilter" ->
-                    "SecurityContext hâlâ boşsa AnonymousAuthenticationToken koyar; böylece 'anonim' de bir kimliktir.";
+                "SecurityContext hâlâ boşsa AnonymousAuthenticationToken koyar; böylece 'anonim' de bir kimliktir.";
             case "ExceptionTranslationFilter" ->
-                    "Sonraki filtrelerden gelen AuthenticationException → 401, AccessDeniedException → 403'e çevirir.";
+                "Sonraki filtrelerden gelen AuthenticationException → 401, AccessDeniedException → 403'e çevirir.";
             case "AuthorizationFilter" -> "URL tabanlı kuralları (authorizeHttpRequests) uygular.";
             case "SecurityContextHolderFilter" -> "SecurityContext'i request başında yükler, sonunda temizler.";
             case "CorsFilter" -> "Cross-origin isteklerde preflight ve izinli origin kontrolü yapar.";
             case "DisableEncodeUrlFilter" -> "Session id'nin URL'e (;jsessionid=) yazılmasını engeller.";
             case "WebAsyncManagerIntegrationFilter" ->
-                    "SecurityContext'i Spring MVC async işlemlerine (Callable, SSE) taşır.";
-            case "HeaderWriterFilter" -> "Güvenlik header'larını ekler: X-Content-Type-Options, X-Frame-Options, Cache-Control…";
+                "SecurityContext'i Spring MVC async işlemlerine (Callable, SSE) taşır.";
+            case "HeaderWriterFilter" ->
+                "Güvenlik header'larını ekler: X-Content-Type-Options, X-Frame-Options, Cache-Control…";
             case "LogoutFilter" -> "Logout URL'i ile eşleşirse oturumu sonlandırır; diğer isteklerde geçer.";
             case "OAuth2ProtectedResourceMetadataFilter" ->
-                    "RFC 9728 korumalı kaynak metadata endpoint'ini sunar; diğer isteklerde geçer.";
-            case "RequestCacheAwareFilter" -> "Login sonrası yönlendirme için kaydedilmiş isteği geri yükler (stateless API'de etkisiz).";
+                "RFC 9728 korumalı kaynak metadata endpoint'ini sunar; diğer isteklerde geçer.";
+            case "RequestCacheAwareFilter" ->
+                "Login sonrası yönlendirme için kaydedilmiş isteği geri yükler (stateless API'de etkisiz).";
             case "SecurityContextHolderAwareRequestFilter" ->
-                    "HttpServletRequest'i sarar: request.isUserInRole(), getRemoteUser() Spring Security'ye bağlanır.";
-            case "SessionManagementFilter" -> "Session fixation ve eşzamanlı oturum kurallarını uygular (STATELESS'ta minimal).";
+                "HttpServletRequest'i sarar: request.isUserInRole(), getRemoteUser() Spring Security'ye bağlanır.";
+            case "SessionManagementFilter" ->
+                "Session fixation ve eşzamanlı oturum kurallarını uygular (STATELESS'ta minimal).";
             default -> "Spring Security filter zincirinin bir halkası.";
         };
     }

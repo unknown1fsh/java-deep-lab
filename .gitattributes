@@ -5,3 +5,14 @@ mvnw   text eol=lf
 # Windows PowerShell 5.1 reads BOM-less files as ANSI: the .ps1 files are UTF-8 with BOM.
 *.ps1  text eol=crlf
 *.cmd  text eol=crlf
+
+# Formatters (Spotless, Prettier) expect the same line endings on every platform (issue #8).
+*.java   text eol=lf
+*.ts     text eol=lf
+*.tsx    text eol=lf
+*.js     text eol=lf
+*.mjs    text eol=lf
+*.cjs    text eol=lf
+*.json   text eol=lf
+*.css    text eol=lf
+*.html   text eol=lf

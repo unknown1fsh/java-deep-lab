@@ -10,8 +10,7 @@ public final class TraceContextHolder {
 
     private static final ThreadLocal<TraceContext> CURRENT = new ThreadLocal<>();
 
-    private TraceContextHolder() {
-    }
+    private TraceContextHolder() {}
 
     public static Optional<TraceContext> current() {
         return Optional.ofNullable(CURRENT.get());

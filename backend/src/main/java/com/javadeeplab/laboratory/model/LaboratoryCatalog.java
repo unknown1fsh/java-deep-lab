@@ -8,10 +8,14 @@ import java.util.List;
  */
 public record LaboratoryCatalog(String version, List<ModuleGroup> groups) {
 
-    public record ModuleGroup(String id, String title, List<Module> modules) {
-    }
+    public record ModuleGroup(String id, String title, List<Module> modules) {}
 
-    public record Module(String id, String title, String icon, int phase, String status, String description,
-                         List<String> laboratoryIds) {
-    }
+    public record Module(
+            String id,
+            String title,
+            String icon,
+            int phase,
+            String status,
+            String description,
+            List<String> laboratoryIds) {}
 }

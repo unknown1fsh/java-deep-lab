@@ -26,8 +26,7 @@ public class DemoUserSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoUserSeeder.class);
 
-    private record DemoUser(String username, String displayName, Set<String> roles, boolean locked) {
-    }
+    private record DemoUser(String username, String displayName, Set<String> roles, boolean locked) {}
 
     private static final List<DemoUser> DEMO_USERS = List.of(
             new DemoUser("admin", "Ada Admin", Set.of("ADMIN"), false),
@@ -41,8 +40,11 @@ public class DemoUserSeeder implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final IdentityProperties properties;
 
-    public DemoUserSeeder(UserRepository userRepository, RoleRepository roleRepository,
-                          PasswordEncoder passwordEncoder, IdentityProperties properties) {
+    public DemoUserSeeder(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder,
+            IdentityProperties properties) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
@@ -62,8 +64,12 @@ public class DemoUserSeeder implements ApplicationRunner {
             if (userRepository.existsByUsername(demo.username())) {
                 continue;
             }
-            userRepository.save(User.create(demo.username(), demo.username() + "@demo.javadeeplab.local",
-                    demo.displayName(), passwordEncoder.encode(password), roleRepository.findByCodeIn(demo.roles()),
+            userRepository.save(User.create(
+                    demo.username(),
+                    demo.username() + "@demo.javadeeplab.local",
+                    demo.displayName(),
+                    passwordEncoder.encode(password),
+                    roleRepository.findByCodeIn(demo.roles()),
                     demo.locked()));
             created++;
         }

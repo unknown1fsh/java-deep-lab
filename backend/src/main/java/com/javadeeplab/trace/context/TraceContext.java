@@ -30,6 +30,7 @@ public class TraceContext {
 
     @Setter
     private String httpMethod;
+
     @Setter
     private String path;
 

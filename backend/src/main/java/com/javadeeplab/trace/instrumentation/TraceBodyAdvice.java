@@ -24,8 +24,7 @@ import com.javadeeplab.trace.service.TraceRecorder;
  */
 public final class TraceBodyAdvice {
 
-    private TraceBodyAdvice() {
-    }
+    private TraceBodyAdvice() {}
 
     private static boolean isSensitivePath(String path) {
         return path != null && path.startsWith("/api/v1/auth");
@@ -41,23 +40,36 @@ public final class TraceBodyAdvice {
         }
 
         @Override
-        public boolean supports(MethodParameter parameter, Type targetType,
-                                Class<? extends HttpMessageConverter<?>> converterType) {
+        public boolean supports(
+                MethodParameter parameter, Type targetType, Class<? extends HttpMessageConverter<?>> converterType) {
             return recorder.isActive();
         }
 
         @Override
-        public Object afterBodyRead(Object body, HttpInputMessage inputMessage, MethodParameter parameter,
-                                    Type targetType, Class<? extends HttpMessageConverter<?>> converterType) {
+        public Object afterBodyRead(
+                Object body,
+                HttpInputMessage inputMessage,
+                MethodParameter parameter,
+                Type targetType,
+                Class<? extends HttpMessageConverter<?>> converterType) {
             boolean sensitive = parameter.getContainingClass().getName().contains(".identity.");
-            recorder.record(TraceRecorder.event(EventType.BODY_READ, Layer.DISPATCHER,
+            recorder.record(TraceRecorder.event(
+                            EventType.BODY_READ,
+                            Layer.DISPATCHER,
                             "JSON → " + parameter.getParameterType().getSimpleName())
                     .status(TraceStatus.SUCCESS)
                     .className(parameter.getParameterType().getName())
-                    .inputSummary(sensitive ? "(credentials gizlendi)" : recorder.sanitizer().summarize(body))
-                    .data(Map.of("converter", converterType.getSimpleName(),
-                            "targetType", parameter.getParameterType().getSimpleName()))
-                    .explanation(converterType.getSimpleName() + " gövdeyi " + parameter.getParameterType().getSimpleName()
+                    .inputSummary(
+                            sensitive
+                                    ? "(credentials gizlendi)"
+                                    : recorder.sanitizer().summarize(body))
+                    .data(Map.of(
+                            "converter",
+                            converterType.getSimpleName(),
+                            "targetType",
+                            parameter.getParameterType().getSimpleName()))
+                    .explanation(converterType.getSimpleName() + " gövdeyi "
+                            + parameter.getParameterType().getSimpleName()
                             + " nesnesine deserialize etti (RequestResponseBodyMethodProcessor).")
                     .educationalNote("Bean Validation (@Valid) bu adımdan HEMEN SONRA, controller method'u "
                             + "çağrılmadan önce çalışır."));
@@ -80,17 +92,29 @@ public final class TraceBodyAdvice {
         }
 
         @Override
-        public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType selectedContentType,
-                                      Class<? extends HttpMessageConverter<?>> selectedConverterType,
-                                      ServerHttpRequest request, ServerHttpResponse response) {
+        public Object beforeBodyWrite(
+                Object body,
+                MethodParameter returnType,
+                MediaType selectedContentType,
+                Class<? extends HttpMessageConverter<?>> selectedConverterType,
+                ServerHttpRequest request,
+                ServerHttpResponse response) {
             String path = request.getURI().getPath();
-            recorder.record(TraceRecorder.event(EventType.SERIALIZATION, Layer.SERIALIZATION,
+            recorder.record(TraceRecorder.event(
+                            EventType.SERIALIZATION,
+                            Layer.SERIALIZATION,
                             (body == null ? "void" : body.getClass().getSimpleName()) + " → " + selectedContentType)
                     .status(TraceStatus.SUCCESS)
                     .className(body == null ? null : body.getClass().getName())
-                    .outputSummary(isSensitivePath(path) ? "(token yanıtı gizlendi)" : recorder.sanitizer().summarize(body))
-                    .data(Map.of("converter", selectedConverterType.getSimpleName(),
-                            "contentType", String.valueOf(selectedContentType)))
+                    .outputSummary(
+                            isSensitivePath(path)
+                                    ? "(token yanıtı gizlendi)"
+                                    : recorder.sanitizer().summarize(body))
+                    .data(Map.of(
+                            "converter",
+                            selectedConverterType.getSimpleName(),
+                            "contentType",
+                            String.valueOf(selectedContentType)))
                     .explanation(selectedConverterType.getSimpleName() + " seçildi (content negotiation: Accept → "
                             + selectedContentType + "). Nesne şimdi JSON'a yazılacak.")
                     .educationalNote("Entity yerine DTO dönmek; lazy ilişkilerin serialization sırasında "

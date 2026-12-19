@@ -47,8 +47,8 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryRepository categoryRepository;
     private final ProductMapper productMapper;
 
-    public ProductServiceImpl(ProductRepository productRepository, CategoryRepository categoryRepository,
-                              ProductMapper productMapper) {
+    public ProductServiceImpl(
+            ProductRepository productRepository, CategoryRepository categoryRepository, ProductMapper productMapper) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.productMapper = productMapper;
@@ -95,7 +95,8 @@ public class ProductServiceImpl implements ProductService {
         Product product = loadProduct(id);
         assertVersion(product, request.version());
         productMapper.patchEntity(request, product);
-        if (request.categoryId() != null && !Objects.equals(product.getCategory().getId(), request.categoryId())) {
+        if (request.categoryId() != null
+                && !Objects.equals(product.getCategory().getId(), request.categoryId())) {
             product.setCategory(loadCategory(request.categoryId()));
         }
         // No save(): the entity is MANAGED, Hibernate's dirty checking will write the changes at flush.
@@ -112,11 +113,14 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<CategorySummary> findCategories() {
-        return categoryRepository.findAll(Sort.by("name")).stream().map(productMapper::toSummary).toList();
+        return categoryRepository.findAll(Sort.by("name")).stream()
+                .map(productMapper::toSummary)
+                .toList();
     }
 
     private Product loadProduct(Long id) {
-        return productRepository.findWithCategoryById(id)
+        return productRepository
+                .findWithCategoryById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
     }
 
@@ -130,7 +134,8 @@ public class ProductServiceImpl implements ProductService {
      */
     private static void assertVersion(Product product, Long expectedVersion) {
         if (!Objects.equals(product.getVersion(), expectedVersion)) {
-            throw new BusinessException(ErrorCode.PRODUCT_VERSION_CONFLICT,
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_VERSION_CONFLICT,
                     "Product " + product.getId() + " is at version " + product.getVersion()
                             + " but the request was based on version " + expectedVersion);
         }
@@ -139,7 +144,8 @@ public class ProductServiceImpl implements ProductService {
     private static void validateSort(Sort sort) {
         for (Sort.Order order : sort) {
             if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
-                throw new BusinessException(ErrorCode.INVALID_SORT_PROPERTY,
+                throw new BusinessException(
+                        ErrorCode.INVALID_SORT_PROPERTY,
                         "Sorting by '" + order.getProperty() + "' is not allowed. Allowed: " + SORTABLE_PROPERTIES);
             }
         }

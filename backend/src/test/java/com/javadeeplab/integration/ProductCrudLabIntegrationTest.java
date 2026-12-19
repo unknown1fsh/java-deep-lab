@@ -27,12 +27,12 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import com.jayway.jsonpath.JsonPath;
 import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.ObservationType;
 import com.javadeeplab.trace.model.TraceEvent;
 import com.javadeeplab.trace.model.TraceSummary;
 import com.javadeeplab.trace.service.TraceStore;
+import com.jayway.jsonpath.JsonPath;
 
 /**
  * Runs the Product CRUD Lab against a real PostgreSQL (Testcontainers) and checks both the HTTP contract and the
@@ -50,6 +50,7 @@ class ProductCrudLabIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
+
     @Autowired
     private TraceStore traceStore;
 
@@ -57,17 +58,27 @@ class ProductCrudLabIntegrationTest {
     void listingProductsProducesAnObservedTraceDownToSql() throws Exception {
         String session = newSession();
 
-        mvc.perform(get("/api/v1/products").header(HttpHeaders.AUTHORIZATION, bearer("customer"))
+        mvc.perform(get("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("customer"))
                         .header("X-Lab-Session", session))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("X-Trace-Id"))
                 .andExpect(jsonPath("$.content.length()").value(greaterThanOrEqualTo(12)));
 
         List<TraceEvent> events = singleTrace(session);
-        assertThat(events).extracting(TraceEvent::eventType)
-                .contains(EventType.HTTP_REQUEST, EventType.SECURITY, EventType.METHOD_ENTER, EventType.TX_BEGIN,
-                        EventType.SQL, EventType.TX_COMMIT, EventType.SERIALIZATION, EventType.HTTP_RESPONSE);
-        assertThat(events).filteredOn(e -> e.eventType() == EventType.SQL)
+        assertThat(events)
+                .extracting(TraceEvent::eventType)
+                .contains(
+                        EventType.HTTP_REQUEST,
+                        EventType.SECURITY,
+                        EventType.METHOD_ENTER,
+                        EventType.TX_BEGIN,
+                        EventType.SQL,
+                        EventType.TX_COMMIT,
+                        EventType.SERIALIZATION,
+                        EventType.HTTP_RESPONSE);
+        assertThat(events)
+                .filteredOn(e -> e.eventType() == EventType.SQL)
                 .allSatisfy(e -> assertThat(e.observationType()).isEqualTo(ObservationType.OBSERVED))
                 // 12 rows < page size 20: Spring Data knows the total without a COUNT query, so only one SELECT.
                 .hasSize(1);
@@ -78,11 +89,13 @@ class ProductCrudLabIntegrationTest {
     void secondPageTriggersTheCountQuery() throws Exception {
         String session = newSession();
 
-        mvc.perform(get("/api/v1/products?size=5&page=1").header(HttpHeaders.AUTHORIZATION, bearer("customer"))
+        mvc.perform(get("/api/v1/products?size=5&page=1")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("customer"))
                         .header("X-Lab-Session", session))
                 .andExpect(status().isOk());
 
-        assertThat(singleTrace(session)).filteredOn(e -> e.eventType() == EventType.SQL)
+        assertThat(singleTrace(session))
+                .filteredOn(e -> e.eventType() == EventType.SQL)
                 .extracting(TraceEvent::sqlStatement)
                 .anySatisfy(sql -> assertThat(sql).startsWith("select count("));
     }
@@ -91,7 +104,8 @@ class ProductCrudLabIntegrationTest {
     void managerCannotDeleteAndServiceMethodNeverRuns() throws Exception {
         String session = newSession();
 
-        mvc.perform(delete("/api/v1/products/1").header(HttpHeaders.AUTHORIZATION, bearer("manager"))
+        mvc.perform(delete("/api/v1/products/1")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("manager"))
                         .header("X-Lab-Session", session))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
@@ -115,7 +129,8 @@ class ProductCrudLabIntegrationTest {
     void invalidBodyIsRejectedBeforeAnyTransaction() throws Exception {
         String session = newSession();
 
-        mvc.perform(post("/api/v1/products").header(HttpHeaders.AUTHORIZATION, bearer("admin"))
+        mvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("admin"))
                         .header("X-Lab-Session", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -126,7 +141,9 @@ class ProductCrudLabIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.length()").value(5));
 
         List<TraceEvent> events = singleTrace(session);
-        assertThat(events).anyMatch(e -> e.eventType() == EventType.VALIDATION && e.title().contains("failed"));
+        assertThat(events)
+                .anyMatch(
+                        e -> e.eventType() == EventType.VALIDATION && e.title().contains("failed"));
         assertThat(events).noneMatch(e -> e.eventType() == EventType.TX_BEGIN);
     }
 
@@ -134,7 +151,8 @@ class ProductCrudLabIntegrationTest {
     void createThenPatchIncrementsVersionAndRejectsStaleUpdates() throws Exception {
         String token = bearer("admin");
         String sku = "JDL-IT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        MvcResult created = mvc.perform(post("/api/v1/products").header(HttpHeaders.AUTHORIZATION, token)
+        MvcResult created = mvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku":"%s","name":"Integration Book","price":10.50,"currency":"TRY",
@@ -146,18 +164,23 @@ class ProductCrudLabIntegrationTest {
                 .andReturn();
         Integer id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
 
-        mvc.perform(patch("/api/v1/products/" + id).header(HttpHeaders.AUTHORIZATION, token)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"price\":12.00,\"version\":0}"))
+        mvc.perform(patch("/api/v1/products/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":12.00,\"version\":0}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.price").value(12.00));
 
-        mvc.perform(patch("/api/v1/products/" + id).header(HttpHeaders.AUTHORIZATION, token)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"price\":13.00,\"version\":0}"))
+        mvc.perform(patch("/api/v1/products/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":13.00,\"version\":0}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("PRODUCT_VERSION_CONFLICT"));
 
-        mvc.perform(post("/api/v1/products").header(HttpHeaders.AUTHORIZATION, token)
+        mvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku":"%s","name":"Duplicate","price":1,"currency":"TRY","stockQuantity":1,"categoryId":1}
@@ -171,7 +194,8 @@ class ProductCrudLabIntegrationTest {
         String session = newSession();
         String password = "DeepLab!2026";
 
-        MvcResult result = mvc.perform(post("/api/v1/auth/login").header("X-Lab-Session", session)
+        MvcResult result = mvc.perform(post("/api/v1/auth/login")
+                        .header("X-Lab-Session", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"customer\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
@@ -183,7 +207,8 @@ class ProductCrudLabIntegrationTest {
     }
 
     private String bearer(String username) throws Exception {
-        MvcResult result = mvc.perform(post("/api/v1/auth/demo-login").contentType(MediaType.APPLICATION_JSON)
+        MvcResult result = mvc.perform(post("/api/v1/auth/demo-login")
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();

@@ -42,10 +42,16 @@ public class TraceStore {
         this.clock = clock;
     }
 
-    public void start(String traceId, String labSessionId, String laboratoryId, String scenarioId,
-                      String httpMethod, String path) {
-        traces.put(traceId, new StoredTrace(traceId, labSessionId, laboratoryId, scenarioId, httpMethod, path,
-                clock.instant()));
+    public void start(
+            String traceId,
+            String labSessionId,
+            String laboratoryId,
+            String scenarioId,
+            String httpMethod,
+            String path) {
+        traces.put(
+                traceId,
+                new StoredTrace(traceId, labSessionId, laboratoryId, scenarioId, httpMethod, path, clock.instant()));
         insertionOrder.addLast(traceId);
         evictOverflow();
     }
@@ -135,8 +141,14 @@ public class TraceStore {
         private volatile Long durationMicros;
         private volatile boolean completed;
 
-        private StoredTrace(String traceId, String labSessionId, String laboratoryId, String scenarioId,
-                            String httpMethod, String path, Instant startedAt) {
+        private StoredTrace(
+                String traceId,
+                String labSessionId,
+                String laboratoryId,
+                String scenarioId,
+                String httpMethod,
+                String path,
+                Instant startedAt) {
             this.traceId = traceId;
             this.labSessionId = labSessionId;
             this.laboratoryId = laboratoryId;
@@ -165,9 +177,21 @@ public class TraceStore {
         }
 
         private synchronized TraceSummary toSummary() {
-            int sqlCount = (int) events.stream().filter(e -> e.eventType() == EventType.SQL).count();
-            return new TraceSummary(traceId, labSessionId, laboratoryId, scenarioId, httpMethod, path, httpStatus,
-                    durationMicros, events.size(), sqlCount, startedAt, completed);
+            int sqlCount = (int)
+                    events.stream().filter(e -> e.eventType() == EventType.SQL).count();
+            return new TraceSummary(
+                    traceId,
+                    labSessionId,
+                    laboratoryId,
+                    scenarioId,
+                    httpMethod,
+                    path,
+                    httpStatus,
+                    durationMicros,
+                    events.size(),
+                    sqlCount,
+                    startedAt,
+                    completed);
         }
     }
 }

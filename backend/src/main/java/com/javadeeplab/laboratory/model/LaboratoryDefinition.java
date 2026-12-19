@@ -29,8 +29,7 @@ public record LaboratoryDefinition(
         List<String> completionCriteria,
         boolean resettable) {
 
-    public record TheorySection(String title, String body) {
-    }
+    public record TheorySection(String title, String body) {}
 
     /** kind: HAPPY | BREAK | FIX | COMPARE; teachingStep: LEARN … REMEMBER (brief §3). */
     public record Scenario(
@@ -42,29 +41,28 @@ public record LaboratoryDefinition(
             List<ScenarioParameter> parameters,
             List<ScenarioStep> steps,
             List<String> expectedEventTypes,
-            Mentor mentor) {
-    }
+            Mentor mentor) {}
 
-    public record ScenarioParameter(String name, String label, String type, String defaultValue,
-                                    List<String> options, String description) {
-    }
+    public record ScenarioParameter(
+            String name, String label, String type, String defaultValue, List<String> options, String description) {}
 
     /**
      * One HTTP call. {@code path} and string values in {@code body} may contain {@code {{param.x}}},
      * {@code {{stepN.body.field}}} and {@code {{random}}} placeholders, resolved by the frontend runner.
      */
-    public record ScenarioStep(String label, String actor, String method, String path, JsonNode body,
-                               Integer expectStatus) {
-    }
+    public record ScenarioStep(
+            String label, String actor, String method, String path, JsonNode body, Integer expectStatus) {}
 
-    public record Mentor(String whatHappened, String why, String underTheHood, String alternative,
-                         String productionRisk, String interviewAngle) {
-    }
+    public record Mentor(
+            String whatHappened,
+            String why,
+            String underTheHood,
+            String alternative,
+            String productionRisk,
+            String interviewAngle) {}
 
-    public record InterviewQuestion(String level, String type, String question, String answer,
-                                    List<String> followUps) {
-    }
+    public record InterviewQuestion(
+            String level, String type, String question, String answer, List<String> followUps) {}
 
-    public record Challenge(String title, String description, String hint, String solution) {
-    }
+    public record Challenge(String title, String description, String hint, String solution) {}
 }

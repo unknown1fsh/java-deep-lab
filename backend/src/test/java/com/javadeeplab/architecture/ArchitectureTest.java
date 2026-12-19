@@ -16,32 +16,42 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule controllersMustNotAccessRepositories = noClasses()
-            .that().resideInAPackage("..controller..")
-            .should().dependOnClassesThat().resideInAPackage("..repository..")
+            .that()
+            .resideInAPackage("..controller..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..repository..")
             .because("controller'lar yalnızca service arayüzleri üzerinden çalışır");
 
     @ArchTest
     static final ArchRule controllersMustNotExposeEntities = noClasses()
-            .that().resideInAPackage("..controller..")
-            .should().dependOnClassesThat().areAnnotatedWith(Entity.class)
+            .that()
+            .resideInAPackage("..controller..")
+            .should()
+            .dependOnClassesThat()
+            .areAnnotatedWith(Entity.class)
             .because("API sözleşmesi DTO'lardır; entity serialize etmek lazy loading ve veri sızıntısı demektir");
 
     @ArchTest
     static final ArchRule serviceImplsAreNotUsedDirectly = noClasses()
-            .that().resideOutsideOfPackage("..service.impl..")
-            .should().dependOnClassesThat().resideInAPackage("..service.impl..")
+            .that()
+            .resideOutsideOfPackage("..service.impl..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..service.impl..")
             .because("çağıranlar service arayüzüne bağımlıdır; implementasyon proxy'lenebilir ve değiştirilebilir");
 
     @ArchTest
     static final ArchRule sharedDoesNotDependOnFeatures = noClasses()
-            .that().resideInAPackage("com.javadeeplab.shared..")
-            .should().dependOnClassesThat()
-            .resideInAnyPackage("com.javadeeplab.ecommerce..", "com.javadeeplab.identity..",
-                    "com.javadeeplab.laboratory..")
+            .that()
+            .resideInAPackage("com.javadeeplab.shared..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "com.javadeeplab.ecommerce..", "com.javadeeplab.identity..", "com.javadeeplab.laboratory..")
             .because("shared modülü feature modüllerinin altında yer alır");
 
     @ArchTest
-    static final ArchRule noCyclesBetweenModules = slices()
-            .matching("com.javadeeplab.(*)..")
-            .should().beFreeOfCycles();
+    static final ArchRule noCyclesBetweenModules =
+            slices().matching("com.javadeeplab.(*)..").should().beFreeOfCycles();
 }

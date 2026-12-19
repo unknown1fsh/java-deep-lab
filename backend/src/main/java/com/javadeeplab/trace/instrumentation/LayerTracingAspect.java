@@ -61,7 +61,10 @@ public class LayerTracingAspect {
             return pjp.proceed();
         }
         recordValidationInference(pjp);
-        return trace(pjp, Layer.CONTROLLER, pjp.getTarget().getClass().getName(),
+        return trace(
+                pjp,
+                Layer.CONTROLLER,
+                pjp.getTarget().getClass().getName(),
                 "Controller method'u çalışıyor. Argümanlar argument resolver'lar tarafından çözüldü.");
     }
 
@@ -70,7 +73,10 @@ public class LayerTracingAspect {
         if (!recorder.isActive()) {
             return pjp.proceed();
         }
-        return trace(pjp, Layer.MAPPER, pjp.getTarget().getClass().getName(),
+        return trace(
+                pjp,
+                Layer.MAPPER,
+                pjp.getTarget().getClass().getName(),
                 "MapStruct'ın derleme zamanında ürettiği mapper implementasyonu çağrıldı (reflection yok).");
     }
 
@@ -79,7 +85,10 @@ public class LayerTracingAspect {
         if (!recorder.isActive()) {
             return pjp.proceed();
         }
-        return trace(pjp, Layer.SERVICE, pjp.getTarget().getClass().getName(),
+        return trace(
+                pjp,
+                Layer.SERVICE,
+                pjp.getTarget().getClass().getName(),
                 "Service proxy'si üzerinden ServiceImpl method'una girildi. @Transactional interceptor bu advice'ın içinde çalışır.");
     }
 
@@ -89,7 +98,10 @@ public class LayerTracingAspect {
         if (!recorder.isActive() || repositoryInterface.isEmpty()) {
             return pjp.proceed();
         }
-        return trace(pjp, Layer.REPOSITORY, repositoryInterface.get().getName(),
+        return trace(
+                pjp,
+                Layer.REPOSITORY,
+                repositoryInterface.get().getName(),
                 "Spring Data repository proxy'si çağrıldı; asıl iş SimpleJpaRepository ve EntityManager'a devredilir.");
     }
 
@@ -115,7 +127,8 @@ public class LayerTracingAspect {
         try {
             Object result = pjp.proceed();
             context.popSpan(spanId);
-            recorder.record(TraceRecorder.event(EventType.METHOD_EXIT, layer, simpleClass + "." + method.getName() + "() returned")
+            recorder.record(TraceRecorder.event(
+                            EventType.METHOD_EXIT, layer, simpleClass + "." + method.getName() + "() returned")
                     .parentSpanId(spanId)
                     .status(TraceStatus.SUCCESS)
                     .durationMicros((System.nanoTime() - start) / 1_000)
@@ -126,8 +139,11 @@ public class LayerTracingAspect {
             return result;
         } catch (Throwable ex) {
             context.popSpan(spanId);
-            recorder.record(TraceRecorder.event(EventType.EXCEPTION, layer, simpleClass + "." + method.getName()
-                            + "() threw " + ex.getClass().getSimpleName())
+            recorder.record(TraceRecorder.event(
+                            EventType.EXCEPTION,
+                            layer,
+                            simpleClass + "." + method.getName() + "() threw "
+                                    + ex.getClass().getSimpleName())
                     .parentSpanId(spanId)
                     .status(TraceStatus.FAILED)
                     .durationMicros((System.nanoTime() - start) / 1_000)
@@ -135,9 +151,10 @@ public class LayerTracingAspect {
                     .methodName(method.getName())
                     .outputSummary(ex.getClass().getName() + ": " + ex.getMessage())
                     .explanation("Exception bu katmandan yukarı doğru propagate ediliyor.")
-                    .educationalNote(layer == Layer.SERVICE
-                            ? "RuntimeException @Transactional sınırını geçerse transaction varsayılan olarak ROLLBACK olur."
-                            : null));
+                    .educationalNote(
+                            layer == Layer.SERVICE
+                                    ? "RuntimeException @Transactional sınırını geçerse transaction varsayılan olarak ROLLBACK olur."
+                                    : null));
             throw ex;
         }
     }
@@ -165,16 +182,17 @@ public class LayerTracingAspect {
         if (validated.isEmpty()) {
             return;
         }
-        recorder.record(TraceRecorder.event(EventType.VALIDATION, Layer.VALIDATION, "Bean Validation passed: " + validated)
-                .observationType(ObservationType.INFERRED)
-                .status(TraceStatus.SUCCESS)
-                .className(pjp.getTarget().getClass().getName())
-                .methodName(method.getName())
-                .annotation("@Valid")
-                .explanation("@Valid parametre(ler)i doğrulandı. Doğrulama başarısız olsaydı "
-                        + "MethodArgumentNotValidException fırlatılır ve controller method'una hiç girilmezdi.")
-                .educationalNote("INFERRED: Validator'ı doğrudan hook'lamıyoruz; controller'a girildiği için "
-                        + "doğrulamanın geçtiği kesindir. Başarısız doğrulama ise OBSERVED olarak gelir."));
+        recorder.record(
+                TraceRecorder.event(EventType.VALIDATION, Layer.VALIDATION, "Bean Validation passed: " + validated)
+                        .observationType(ObservationType.INFERRED)
+                        .status(TraceStatus.SUCCESS)
+                        .className(pjp.getTarget().getClass().getName())
+                        .methodName(method.getName())
+                        .annotation("@Valid")
+                        .explanation("@Valid parametre(ler)i doğrulandı. Doğrulama başarısız olsaydı "
+                                + "MethodArgumentNotValidException fırlatılır ve controller method'una hiç girilmezdi.")
+                        .educationalNote("INFERRED: Validator'ı doğrudan hook'lamıyoruz; controller'a girildiği için "
+                                + "doğrulamanın geçtiği kesindir. Başarısız doğrulama ise OBSERVED olarak gelir."));
     }
 
     private static Map<String, Object> argumentsOf(MethodSignature signature, Object[] args) {
@@ -183,7 +201,11 @@ public class LayerTracingAspect {
         for (int i = 0; i < args.length; i++) {
             Object arg = args[i];
             String name = names != null && i < names.length ? names[i] : "arg" + i;
-            result.put(name, isSummarizable(arg) ? arg : arg == null ? null : arg.getClass().getSimpleName());
+            result.put(
+                    name,
+                    isSummarizable(arg)
+                            ? arg
+                            : arg == null ? null : arg.getClass().getSimpleName());
         }
         return result;
     }
@@ -194,7 +216,8 @@ public class LayerTracingAspect {
         }
         String type = arg.getClass().getName();
         // Servlet / security objects are not data; summarize them by type only.
-        return !(type.startsWith("jakarta.servlet") || type.startsWith("org.springframework.security")
+        return !(type.startsWith("jakarta.servlet")
+                || type.startsWith("org.springframework.security")
                 || type.startsWith("org.apache"));
     }
 
@@ -202,11 +225,15 @@ public class LayerTracingAspect {
         Class<?> targetClass = AopUtils.getTargetClass(pjp.getTarget());
         Method specific = AopUtils.getMostSpecificMethod(method, targetClass);
         StringBuilder sb = new StringBuilder();
-        Transactional tx = Optional.ofNullable(AnnotatedElementUtils.findMergedAnnotation(specific, Transactional.class))
+        Transactional tx = Optional.ofNullable(
+                        AnnotatedElementUtils.findMergedAnnotation(specific, Transactional.class))
                 .orElse(AnnotatedElementUtils.findMergedAnnotation(targetClass, Transactional.class));
         if (tx != null) {
-            sb.append("@Transactional(readOnly=").append(tx.readOnly())
-                    .append(", propagation=").append(tx.propagation()).append(") ");
+            sb.append("@Transactional(readOnly=")
+                    .append(tx.readOnly())
+                    .append(", propagation=")
+                    .append(tx.propagation())
+                    .append(") ");
         }
         PreAuthorize pre = AnnotatedElementUtils.findMergedAnnotation(specific, PreAuthorize.class);
         if (pre != null) {

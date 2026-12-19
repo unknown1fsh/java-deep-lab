@@ -45,13 +45,14 @@ public class User extends BaseEntity {
     private boolean locked;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "user_role",
+    @JoinTable(
+            name = "user_role",
             joinColumns = @JoinColumn(name = "user_id"),
             inverseJoinColumns = @JoinColumn(name = "role_id"))
     private Set<Role> roles = new HashSet<>();
 
-    public static User create(String username, String email, String displayName, String passwordHash,
-                              Set<Role> roles, boolean locked) {
+    public static User create(
+            String username, String email, String displayName, String passwordHash, Set<Role> roles, boolean locked) {
         User user = new User();
         user.username = username;
         user.email = email;

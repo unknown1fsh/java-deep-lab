@@ -59,7 +59,8 @@ public class TraceStreamService {
 
     @PostConstruct
     void startDispatcher() {
-        dispatcher = Thread.ofPlatform().name("trace-sse-dispatcher").daemon(true).start(this::dispatchLoop);
+        dispatcher =
+                Thread.ofPlatform().name("trace-sse-dispatcher").daemon(true).start(this::dispatchLoop);
     }
 
     @PreDestroy
@@ -87,8 +88,17 @@ public class TraceStreamService {
         emitter.onTimeout(remove);
         emitter.onError(ex -> remove.run());
 
-        send(emitter, SseEmitter.event().name("ready")
-                .data(Map.of("channel", channel, "serverTime", Instant.now().toString()), MediaType.APPLICATION_JSON));
+        send(
+                emitter,
+                SseEmitter.event()
+                        .name("ready")
+                        .data(
+                                Map.of(
+                                        "channel",
+                                        channel,
+                                        "serverTime",
+                                        Instant.now().toString()),
+                                MediaType.APPLICATION_JSON));
         if (lastEventId != null && !ALL_CHANNEL.equals(channel)) {
             replay(emitter, channel, lastEventId);
         }
@@ -106,8 +116,8 @@ public class TraceStreamService {
     /** Keeps proxies from closing idle connections and detects dead browsers. */
     @Scheduled(fixedDelayString = "${lab.trace.heartbeat-interval:15s}")
     public void heartbeat() {
-        subscribers.forEach((channel, set) -> set.forEach(emitter ->
-                send(emitter, SseEmitter.event().comment("heartbeat"))));
+        subscribers.forEach((channel, set) ->
+                set.forEach(emitter -> send(emitter, SseEmitter.event().comment("heartbeat"))));
     }
 
     private void dispatchLoop() {

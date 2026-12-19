@@ -3,6 +3,7 @@ package com.javadeeplab.trace.instrumentation;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.FlushEvent;
 import org.hibernate.event.spi.FlushEventListener;
@@ -12,7 +13,6 @@ import org.hibernate.event.spi.PostInsertEvent;
 import org.hibernate.event.spi.PostInsertEventListener;
 import org.hibernate.event.spi.PostUpdateEvent;
 import org.hibernate.event.spi.PostUpdateEventListener;
-import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.persister.entity.EntityPersister;
 import org.springframework.stereotype.Component;
 
@@ -30,8 +30,8 @@ import jakarta.persistence.EntityManagerFactory;
  * their before/after values — the Data Inspector panel is built from this.
  */
 @Component
-public class HibernateEntityEventListener implements PostInsertEventListener, PostUpdateEventListener,
-        PostDeleteEventListener, FlushEventListener {
+public class HibernateEntityEventListener
+        implements PostInsertEventListener, PostUpdateEventListener, PostDeleteEventListener, FlushEventListener {
 
     private final TraceRecorder recorder;
     private final EntityManagerFactory entityManagerFactory;
@@ -43,8 +43,10 @@ public class HibernateEntityEventListener implements PostInsertEventListener, Po
 
     @PostConstruct
     void register() {
-        EventListenerRegistry registry = entityManagerFactory.unwrap(SessionFactoryImplementor.class)
-                .getServiceRegistry().getService(EventListenerRegistry.class);
+        EventListenerRegistry registry = entityManagerFactory
+                .unwrap(SessionFactoryImplementor.class)
+                .getServiceRegistry()
+                .getService(EventListenerRegistry.class);
         registry.appendListeners(org.hibernate.event.spi.EventType.POST_INSERT, this);
         registry.appendListeners(org.hibernate.event.spi.EventType.POST_UPDATE, this);
         registry.appendListeners(org.hibernate.event.spi.EventType.POST_DELETE, this);
@@ -62,14 +64,17 @@ public class HibernateEntityEventListener implements PostInsertEventListener, Po
         data.put("id", event.getId());
         data.put("entityState", "MANAGED");
         data.put("after", after);
-        recorder.record(TraceRecorder.event(EventType.ENTITY_EVENT, Layer.HIBERNATE,
+        recorder.record(TraceRecorder.event(
+                        EventType.ENTITY_EVENT,
+                        Layer.HIBERNATE,
                         "PostInsert " + entityName(event.getPersister()) + "#" + event.getId())
                 .status(TraceStatus.SUCCESS)
                 .className(event.getEntity().getClass().getName())
                 .methodName("persist")
                 .data(data)
-                .explanation("Entity veritabanına eklendi ve persistence context'te MANAGED durumda. "
-                        + "Bu transaction içinde aynı id ile yapılan find() SQL çalıştırmadan buradan döner (1st level cache).")
+                .explanation(
+                        "Entity veritabanına eklendi ve persistence context'te MANAGED durumda. "
+                                + "Bu transaction içinde aynı id ile yapılan find() SQL çalıştırmadan buradan döner (1st level cache).")
                 .educationalNote("Transient → Managed geçişi persist() ile olur."));
     }
 
@@ -103,17 +108,22 @@ public class HibernateEntityEventListener implements PostInsertEventListener, Po
         data.put("changes", recorder.sanitizer().maskMap(changed));
         data.put("before", before);
         data.put("after", after);
-        recorder.record(TraceRecorder.event(EventType.ENTITY_EVENT, Layer.HIBERNATE,
-                        "PostUpdate " + entityName(event.getPersister()) + "#" + event.getId()
-                                + " dirty=" + changed.keySet())
-                .status(TraceStatus.SUCCESS)
-                .className(event.getEntity().getClass().getName())
-                .methodName("flush")
-                .data(data)
-                .explanation("Dirty checking: Hibernate flush anında entity'nin snapshot'ını mevcut değerlerle karşılaştırdı "
-                        + "ve değişen alanlar için UPDATE çalıştırdı: " + changed.keySet())
-                .educationalNote("@DynamicUpdate yoksa Hibernate sadece değişen alanları değil TÜM kolonları UPDATE eder "
-                        + "(SQL console'da kontrol et). Bu, prepared statement cache'i için bilinçli bir tercihtir."));
+        recorder.record(
+                TraceRecorder.event(
+                                EventType.ENTITY_EVENT,
+                                Layer.HIBERNATE,
+                                "PostUpdate " + entityName(event.getPersister()) + "#" + event.getId() + " dirty="
+                                        + changed.keySet())
+                        .status(TraceStatus.SUCCESS)
+                        .className(event.getEntity().getClass().getName())
+                        .methodName("flush")
+                        .data(data)
+                        .explanation(
+                                "Dirty checking: Hibernate flush anında entity'nin snapshot'ını mevcut değerlerle karşılaştırdı "
+                                        + "ve değişen alanlar için UPDATE çalıştırdı: " + changed.keySet())
+                        .educationalNote(
+                                "@DynamicUpdate yoksa Hibernate sadece değişen alanları değil TÜM kolonları UPDATE eder "
+                                        + "(SQL console'da kontrol et). Bu, prepared statement cache'i için bilinçli bir tercihtir."));
     }
 
     @Override
@@ -125,9 +135,12 @@ public class HibernateEntityEventListener implements PostInsertEventListener, Po
         data.put("entity", entityName(event.getPersister()));
         data.put("id", event.getId());
         data.put("entityState", "REMOVED");
-        data.put("before", event.getDeletedState() == null ? Map.of()
-                : state(event.getPersister(), event.getDeletedState()));
-        recorder.record(TraceRecorder.event(EventType.ENTITY_EVENT, Layer.HIBERNATE,
+        data.put(
+                "before",
+                event.getDeletedState() == null ? Map.of() : state(event.getPersister(), event.getDeletedState()));
+        recorder.record(TraceRecorder.event(
+                        EventType.ENTITY_EVENT,
+                        Layer.HIBERNATE,
                         "PostDelete " + entityName(event.getPersister()) + "#" + event.getId())
                 .status(TraceStatus.SUCCESS)
                 .className(event.getEntity().getClass().getName())
@@ -142,17 +155,22 @@ public class HibernateEntityEventListener implements PostInsertEventListener, Po
             return;
         }
         int managed = event.getSession().getPersistenceContextInternal().getNumberOfManagedEntities();
-        recorder.record(TraceRecorder.event(EventType.ENTITY_EVENT, Layer.HIBERNATE, "Flush (" + managed + " managed entities)")
-                .status(TraceStatus.INFO)
-                .className("org.hibernate.internal.SessionImpl")
-                .methodName("flush")
-                .data(Map.of("managedEntities", managed,
-                        "entityUpdates", event.getNumberOfEntitiesProcessed(),
-                        "collectionUpdates", event.getNumberOfCollectionsProcessed()))
-                .explanation("Hibernate persistence context'i veritabanıyla senkronize etti (flush). "
-                        + "İşlenen entity sayısı: " + event.getNumberOfEntitiesProcessed())
-                .educationalNote("Flush ≠ commit. Flush SQL'i gönderir; commit transaction'ı kalıcı yapar. "
-                        + "Flush'tan sonra rollback hâlâ mümkündür."));
+        recorder.record(
+                TraceRecorder.event(EventType.ENTITY_EVENT, Layer.HIBERNATE, "Flush (" + managed + " managed entities)")
+                        .status(TraceStatus.INFO)
+                        .className("org.hibernate.internal.SessionImpl")
+                        .methodName("flush")
+                        .data(Map.of(
+                                "managedEntities",
+                                managed,
+                                "entityUpdates",
+                                event.getNumberOfEntitiesProcessed(),
+                                "collectionUpdates",
+                                event.getNumberOfCollectionsProcessed()))
+                        .explanation("Hibernate persistence context'i veritabanıyla senkronize etti (flush). "
+                                + "İşlenen entity sayısı: " + event.getNumberOfEntitiesProcessed())
+                        .educationalNote("Flush ≠ commit. Flush SQL'i gönderir; commit transaction'ı kalıcı yapar. "
+                                + "Flush'tan sonra rollback hâlâ mümkündür."));
     }
 
     @Override
@@ -174,8 +192,11 @@ public class HibernateEntityEventListener implements PostInsertEventListener, Po
         if (value == null) {
             return null;
         }
-        if (value instanceof CharSequence || value instanceof Number || value instanceof Boolean
-                || value instanceof Enum<?> || value instanceof java.time.temporal.Temporal) {
+        if (value instanceof CharSequence
+                || value instanceof Number
+                || value instanceof Boolean
+                || value instanceof Enum<?>
+                || value instanceof java.time.temporal.Temporal) {
             return value.toString();
         }
         try {

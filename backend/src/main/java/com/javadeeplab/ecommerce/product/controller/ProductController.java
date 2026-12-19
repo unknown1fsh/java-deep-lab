@@ -49,13 +49,15 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @Operation(summary = "Ürünleri sayfalı listele",
+    @Operation(
+            summary = "Ürünleri sayfalı listele",
             description = "Sıralanabilir alanlar: name, price, createdAt, stockQuantity, sku, id. size en fazla 100.")
     @GetMapping("/products")
     @PreAuthorize("hasAuthority('PRODUCT_READ')")
     public PageResponse<ProductResponse> list(
             @Parameter(description = "page, size, sort=field,asc|desc (birden fazla sort tekrar edilebilir)")
-            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+                    @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC)
+                    Pageable pageable) {
         return productService.findAll(pageable);
     }
 
@@ -69,34 +71,43 @@ public class ProductController {
 
     @Operation(summary = "Ürün oluştur")
     @ApiResponse(responseCode = "201", description = "Oluşturuldu")
-    @ApiResponse(responseCode = "400", description = "Validation hatası",
+    @ApiResponse(
+            responseCode = "400",
+            description = "Validation hatası",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(hidden = true)))
-    @ApiResponse(responseCode = "409", description = "SKU zaten var (PRODUCT_SKU_ALREADY_EXISTS)",
+    @ApiResponse(
+            responseCode = "409",
+            description = "SKU zaten var (PRODUCT_SKU_ALREADY_EXISTS)",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(hidden = true)))
     @PostMapping("/products")
     @PreAuthorize("hasAuthority('PRODUCT_CREATE')")
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody CreateProductRequest request) {
         ProductResponse created = productService.create(request);
         return ResponseEntity.created(URI.create("/api/v1/products/" + created.id()))
-                .eTag("v" + created.version()).body(created);
+                .eTag("v" + created.version())
+                .body(created);
     }
 
-    @Operation(summary = "Ürünü tamamen güncelle (PUT)",
+    @Operation(
+            summary = "Ürünü tamamen güncelle (PUT)",
             description = "Tüm alanlar + okunmuş version zorunlu. Version uyuşmazsa 409 PRODUCT_VERSION_CONFLICT.")
     @PutMapping("/products/{id}")
     @PreAuthorize("hasAuthority('PRODUCT_UPDATE')")
-    public ResponseEntity<ProductResponse> update(@PathVariable Long id,
-                                                  @Valid @RequestBody UpdateProductRequest request) {
+    public ResponseEntity<ProductResponse> update(
+            @PathVariable Long id, @Valid @RequestBody UpdateProductRequest request) {
         ProductResponse updated = productService.update(id, request);
         return ResponseEntity.ok().eTag("v" + updated.version()).body(updated);
     }
 
-    @Operation(summary = "Ürünü kısmi güncelle (PATCH, merge-patch semantiği)",
+    @Operation(
+            summary = "Ürünü kısmi güncelle (PATCH, merge-patch semantiği)",
             description = "Sadece gönderilen alanlar değişir. version zorunlu.")
-    @PatchMapping(path = "/products/{id}", consumes = {"application/json", "application/merge-patch+json"})
+    @PatchMapping(
+            path = "/products/{id}",
+            consumes = {"application/json", "application/merge-patch+json"})
     @PreAuthorize("hasAuthority('PRODUCT_UPDATE')")
-    public ResponseEntity<ProductResponse> patch(@PathVariable Long id,
-                                                 @Valid @RequestBody PatchProductRequest request) {
+    public ResponseEntity<ProductResponse> patch(
+            @PathVariable Long id, @Valid @RequestBody PatchProductRequest request) {
         ProductResponse patched = productService.patch(id, request);
         return ResponseEntity.ok().eTag("v" + patched.version()).body(patched);
     }

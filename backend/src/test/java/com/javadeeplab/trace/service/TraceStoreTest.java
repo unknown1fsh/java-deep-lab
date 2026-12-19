@@ -38,7 +38,8 @@ class TraceStoreTest {
         assertThat(store.append(event("t1", 1))).isTrue();
         assertThat(store.append(event("t1", 2))).isTrue();
         assertThat(store.append(event("t1", 3))).isFalse();
-        assertThat(store.events("t1")).hasValueSatisfying(events -> assertThat(events).hasSize(2));
+        assertThat(store.events("t1"))
+                .hasValueSatisfying(events -> assertThat(events).hasSize(2));
     }
 
     @Test
@@ -70,7 +71,11 @@ class TraceStoreTest {
     }
 
     private static TraceEvent event(String traceId, int sequence) {
-        return TraceEvent.builder().traceId(traceId).sequence(sequence).eventType(EventType.NOTE).build();
+        return TraceEvent.builder()
+                .traceId(traceId)
+                .sequence(sequence)
+                .eventType(EventType.NOTE)
+                .build();
     }
 
     private static final class MutableClock extends Clock {
@@ -99,5 +104,4 @@ class TraceStoreTest {
             return now;
         }
     }
-
 }

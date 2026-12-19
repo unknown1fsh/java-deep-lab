@@ -7,6 +7,8 @@ import java.util.Map;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ProblemDetail;
@@ -16,8 +18,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -51,15 +51,21 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleValidation(
+            MethodArgumentNotValidException ex, HttpServletRequest request) {
         List<Map<String, Object>> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
                 .map(GlobalExceptionHandler::toFieldError)
                 .toList();
-        recorder.record(TraceRecorder.event(EventType.VALIDATION, Layer.VALIDATION,
+        recorder.record(TraceRecorder.event(
+                        EventType.VALIDATION,
+                        Layer.VALIDATION,
                         "Bean Validation failed: " + fieldErrors.size() + " field error(s)")
                 .status(TraceStatus.FAILED)
                 .className(ex.getParameter().getContainingClass().getName())
-                .methodName(ex.getParameter().getMethod() == null ? null : ex.getParameter().getMethod().getName())
+                .methodName(
+                        ex.getParameter().getMethod() == null
+                                ? null
+                                : ex.getParameter().getMethod().getName())
                 .annotation("@Valid")
                 .outputSummary(recorder.sanitizer().summarize(fieldErrors))
                 .data(Map.of("fieldErrors", fieldErrors))
@@ -67,23 +73,27 @@ public class GlobalExceptionHandler {
                         + "transaction açılmadı, veritabanına gidilmedi.")
                 .educationalNote("Bean Validation 'fail fast' bir giriş kapısıdır: ucuz kontroller pahalı kaynaklara "
                         + "(DB, dış servis) dokunmadan önce yapılır."));
-        ProblemDetail problem = ProblemDetailFactory.create(ErrorCode.VALIDATION_FAILED,
-                "Request body contains invalid fields", request.getRequestURI());
+        ProblemDetail problem = ProblemDetailFactory.create(
+                ErrorCode.VALIDATION_FAILED, "Request body contains invalid fields", request.getRequestURI());
         problem.setProperty("fieldErrors", fieldErrors);
         return respond(problem, ex);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ProblemDetail> handleMethodValidation(HandlerMethodValidationException ex,
-                                                                HttpServletRequest request) {
-        return respond(ProblemDetailFactory.create(ErrorCode.VALIDATION_FAILED,
-                "Request parameters are invalid", request.getRequestURI()), ex);
+    public ResponseEntity<ProblemDetail> handleMethodValidation(
+            HandlerMethodValidationException ex, HttpServletRequest request) {
+        return respond(
+                ProblemDetailFactory.create(
+                        ErrorCode.VALIDATION_FAILED, "Request parameters are invalid", request.getRequestURI()),
+                ex);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ProblemDetail> handleMalformed(Exception ex, HttpServletRequest request) {
-        return respond(ProblemDetailFactory.create(ErrorCode.MALFORMED_REQUEST,
-                "Request could not be read", request.getRequestURI()), ex);
+        return respond(
+                ProblemDetailFactory.create(
+                        ErrorCode.MALFORMED_REQUEST, "Request could not be read", request.getRequestURI()),
+                ex);
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -95,32 +105,45 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
         // Same message for unknown user and wrong password: no user enumeration.
         ErrorCode code = ex instanceof AccountStatusException
-                ? ErrorCode.AUTH_ACCOUNT_UNAVAILABLE : ErrorCode.AUTH_INVALID_CREDENTIALS;
+                ? ErrorCode.AUTH_ACCOUNT_UNAVAILABLE
+                : ErrorCode.AUTH_INVALID_CREDENTIALS;
         return respond(ProblemDetailFactory.create(code, code.title(), request.getRequestURI()), ex);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        return respond(ProblemDetailFactory.create(ErrorCode.ACCESS_DENIED,
-                "You do not have permission to perform this operation", request.getRequestURI()), ex);
+        return respond(
+                ProblemDetailFactory.create(
+                        ErrorCode.ACCESS_DENIED,
+                        "You do not have permission to perform this operation",
+                        request.getRequestURI()),
+                ex);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ResponseEntity<ProblemDetail> handleOptimisticLock(OptimisticLockingFailureException ex,
-                                                              HttpServletRequest request) {
-        return respond(ProblemDetailFactory.create(ErrorCode.PRODUCT_VERSION_CONFLICT,
-                "The resource was modified concurrently. Reload and retry.", request.getRequestURI()), ex);
+    public ResponseEntity<ProblemDetail> handleOptimisticLock(
+            OptimisticLockingFailureException ex, HttpServletRequest request) {
+        return respond(
+                ProblemDetailFactory.create(
+                        ErrorCode.PRODUCT_VERSION_CONFLICT,
+                        "The resource was modified concurrently. Reload and retry.",
+                        request.getRequestURI()),
+                ex);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex,
-                                                             HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleDataIntegrity(
+            DataIntegrityViolationException ex, HttpServletRequest request) {
         String constraint = constraintName(ex);
         ProblemDetail problem = SKU_CONSTRAINT.equalsIgnoreCase(constraint)
-                ? ProblemDetailFactory.create(ErrorCode.PRODUCT_SKU_ALREADY_EXISTS,
-                "A product with this SKU already exists", request.getRequestURI())
-                : ProblemDetailFactory.create(ErrorCode.DATA_INTEGRITY_VIOLATION,
-                "The request violates a data integrity rule", request.getRequestURI());
+                ? ProblemDetailFactory.create(
+                        ErrorCode.PRODUCT_SKU_ALREADY_EXISTS,
+                        "A product with this SKU already exists",
+                        request.getRequestURI())
+                : ProblemDetailFactory.create(
+                        ErrorCode.DATA_INTEGRITY_VIOLATION,
+                        "The request violates a data integrity rule",
+                        request.getRequestURI());
         if (constraint != null) {
             problem.setProperty("constraint", constraint);
         }
@@ -129,24 +152,35 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ProblemDetail> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
-        return respond(ProblemDetailFactory.create(ErrorCode.RESOURCE_NOT_FOUND,
-                "No endpoint " + request.getMethod() + " " + request.getRequestURI(), request.getRequestURI()), ex);
+        return respond(
+                ProblemDetailFactory.create(
+                        ErrorCode.RESOURCE_NOT_FOUND,
+                        "No endpoint " + request.getMethod() + " " + request.getRequestURI(),
+                        request.getRequestURI()),
+                ex);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
-        return respond(ProblemDetailFactory.create(ErrorCode.INTERNAL_ERROR,
-                "An unexpected error occurred. Use the traceId to find details in the logs.",
-                request.getRequestURI()), ex);
+        return respond(
+                ProblemDetailFactory.create(
+                        ErrorCode.INTERNAL_ERROR,
+                        "An unexpected error occurred. Use the traceId to find details in the logs.",
+                        request.getRequestURI()),
+                ex);
     }
 
     private ResponseEntity<ProblemDetail> respond(ProblemDetail problem, Exception ex) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("exception", ex.getClass().getName());
         data.put("status", problem.getStatus());
-        data.put("errorCode", problem.getProperties() == null ? null : problem.getProperties().get("errorCode"));
-        recorder.record(TraceRecorder.event(EventType.EXCEPTION, Layer.DISPATCHER,
+        data.put(
+                "errorCode",
+                problem.getProperties() == null ? null : problem.getProperties().get("errorCode"));
+        recorder.record(TraceRecorder.event(
+                        EventType.EXCEPTION,
+                        Layer.DISPATCHER,
                         ex.getClass().getSimpleName() + " → " + problem.getStatus())
                 .status(TraceStatus.FAILED)
                 .className(GlobalExceptionHandler.class.getName())
@@ -156,7 +190,8 @@ public class GlobalExceptionHandler {
                 .data(data)
                 .explanation("DispatcherServlet exception'ı ExceptionHandlerExceptionResolver'a verdi; "
                         + "@RestControllerAdvice onu RFC 9457 ProblemDetail yanıtına çevirdi.")
-                .educationalNote("İstemciye teknik detay (SQL, stack trace) sızdırılmaz; traceId ile log'larda bulunur."));
+                .educationalNote(
+                        "İstemciye teknik detay (SQL, stack trace) sızdırılmaz; traceId ile log'larda bulunur."));
         return ResponseEntity.status(problem.getStatus()).body(problem);
     }
 

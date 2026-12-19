@@ -20,6 +20,6 @@ public record TraceProperties(
         @DefaultValue("30m") Duration emitterTimeout,
         @DefaultValue("2000") int maxSummaryLength,
         @DefaultValue({"/api/"}) List<String> includedPathPrefixes,
+
         @DefaultValue({"/api/v1/traces", "/api/v1/sources", "/api/v1/laboratories", "/api/v1/security/filter-chain"})
-        List<String> excludedPathPrefixes) {
-}
+        List<String> excludedPathPrefixes) {}

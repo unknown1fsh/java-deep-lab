@@ -47,19 +47,20 @@ public class TraceController {
         this.store = store;
     }
 
-    @Operation(summary = "Bir lab oturumunun trace event'lerini SSE ile canlı dinle",
+    @Operation(
+            summary = "Bir lab oturumunun trace event'lerini SSE ile canlı dinle",
             description = "session=all tüm kanalları dinler (Swagger istekleri 'anonymous' kanalına düşer). "
                     + "Tarayıcı reconnect'te Last-Event-ID gönderir; kaçırılan event'ler replay edilir.")
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@RequestParam String session,
-                             @RequestHeader(name = "Last-Event-ID", required = false) String lastEventId) {
+    public SseEmitter stream(
+            @RequestParam String session, @RequestHeader(name = "Last-Event-ID", required = false) String lastEventId) {
         return streamService.subscribe(validChannel(session), parseId(lastEventId));
     }
 
     @Operation(summary = "Son trace'lerin özetleri")
     @GetMapping
-    public List<TraceSummary> list(@RequestParam(required = false) String session,
-                                   @RequestParam(defaultValue = "50") int limit) {
+    public List<TraceSummary> list(
+            @RequestParam(required = false) String session, @RequestParam(defaultValue = "50") int limit) {
         return store.summaries(session == null ? null : validChannel(session), Math.clamp(limit, 1, 300));
     }
 
@@ -72,8 +73,8 @@ public class TraceController {
     @Operation(summary = "Trace'i JSON dosyası olarak indir")
     @GetMapping("/{traceId}/export")
     public ResponseEntity<Map<String, Object>> export(@PathVariable String traceId) {
-        List<TraceEvent> events = store.events(traceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        List<TraceEvent> events =
+                store.events(traceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         TraceSummary summary = store.summary(traceId).orElseThrow();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"trace-" + traceId + ".json\"")
@@ -89,9 +90,13 @@ public class TraceController {
     @Operation(summary = "Trace engine durum bilgisi")
     @GetMapping("/stats")
     public Map<String, Object> stats() {
-        return Map.of("storedTraces", store.size(),
-                "activeSubscribers", streamService.activeSubscribers(),
-                "droppedEvents", streamService.droppedEvents());
+        return Map.of(
+                "storedTraces",
+                store.size(),
+                "activeSubscribers",
+                streamService.activeSubscribers(),
+                "droppedEvents",
+                streamService.droppedEvents());
     }
 
     private static String validChannel(String channel) {
