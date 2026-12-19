@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { LaboratoryDefinition } from '@/types/laboratory'
 
 function Details({ summary, children }: { summary: string; children: ReactNode }) {
@@ -11,10 +12,11 @@ function Details({ summary, children }: { summary: string; children: ReactNode }
 }
 
 export function TheoryPanel({ lab }: { lab: LaboratoryDefinition }) {
+  const { t } = useTranslation('lab')
   return (
     <div className="space-y-4 p-3 text-xs leading-relaxed">
       <section>
-        <p className="mb-1 text-[11px] font-semibold text-muted uppercase">Öğrenme hedefleri</p>
+        <p className="mb-1 text-[11px] font-semibold text-muted uppercase">{t('theory.learningObjectives')}</p>
         <ul className="list-disc space-y-0.5 pl-4">
           {lab.learningObjectives.map((objective) => (
             <li key={objective}>{objective}</li>
@@ -32,10 +34,11 @@ export function TheoryPanel({ lab }: { lab: LaboratoryDefinition }) {
 }
 
 export function InterviewPanel({ lab }: { lab: LaboratoryDefinition }) {
+  const { t } = useTranslation('lab')
   return (
     <div className="space-y-4 p-3 text-xs">
       <section className="space-y-1.5">
-        <p className="text-[11px] font-semibold text-muted uppercase">Mülakat soruları</p>
+        <p className="text-[11px] font-semibold text-muted uppercase">{t('theory.interviewQuestions')}</p>
         {lab.interviewQuestions.map((q) => (
           <Details key={q.question} summary={`[${q.level}] ${q.question}`}>
             <p>{q.answer}</p>
@@ -50,13 +53,13 @@ export function InterviewPanel({ lab }: { lab: LaboratoryDefinition }) {
         ))}
       </section>
       <section className="space-y-1.5">
-        <p className="text-[11px] font-semibold text-muted uppercase">Challenge'lar</p>
+        <p className="text-[11px] font-semibold text-muted uppercase">{t('theory.challenges')}</p>
         {lab.challenges.map((challenge) => (
           <div key={challenge.title} className="space-y-1 rounded-md border border-border p-2">
             <p className="font-semibold">{challenge.title}</p>
             <p>{challenge.description}</p>
-            <Details summary="İpucu">{challenge.hint}</Details>
-            <Details summary="Çözüm">{challenge.solution}</Details>
+            <Details summary={t('theory.hint')}>{challenge.hint}</Details>
+            <Details summary={t('theory.solution')}>{challenge.solution}</Details>
           </div>
         ))}
       </section>

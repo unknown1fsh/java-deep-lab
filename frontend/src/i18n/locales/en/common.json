@@ -1,0 +1,47 @@
+{
+  "nav": {
+    "modules": "Lab modules"
+  },
+  "actions": {
+    "reload": "Reload",
+    "home": "Home",
+    "tryAgain": "Try again"
+  },
+  "status": {
+    "available": "Ready",
+    "partial": "Partial",
+    "planned": "Planned"
+  },
+  "errors": {
+    "unexpectedTitle": "An unexpected error occurred",
+    "routeBody": "Something went wrong while displaying this page. Try reloading it; if the problem persists, go back to the home page.",
+    "panelTitle": "The {{name}} panel could not be rendered",
+    "panelBody": "The other panels and the live trace stream keep working. Selecting another event retries the panel too.",
+    "catalogLoadFailed": "Could not load the catalog. Is the backend running?"
+  },
+  "pageNotFound": "Page not found",
+  "topbar": {
+    "toggleSidebar": "Collapse/expand sidebar ( [ )",
+    "searchPlaceholder": "Search labs, scenarios…",
+    "sessionTitle": "This tab's lab session: the trace stream only shows this session's requests",
+    "eventCount": "· {{count}} events",
+    "toLightTheme": "Switch to light theme",
+    "toDarkTheme": "Switch to dark theme",
+    "languageAria": "Language",
+    "stream": {
+      "connecting": "Connecting",
+      "live": "Live trace stream",
+      "reconnecting": "Reconnecting",
+      "offline": "Offline"
+    }
+  },
+  "palette": {
+    "ariaLabel": "Command palette",
+    "placeholder": "Search modules or scenarios…",
+    "searchAria": "Search",
+    "noResults": "No results",
+    "scenarioSuffix": "scenario",
+    "changeLanguage": "Change language",
+    "languageEntrySubtitle": "English · Türkçe"
+  }
+}

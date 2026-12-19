@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 
 type ResetKey = string | number | boolean | null | undefined
@@ -72,20 +73,19 @@ export function PanelErrorFallback({
   onRetry: () => void
   showDetails: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted">
       <AlertTriangle className="size-7 text-err opacity-80" aria-hidden="true" />
-      <p className="text-sm font-medium text-text">{name} paneli görüntülenemedi</p>
-      <p className="max-w-sm text-xs leading-relaxed">
-        Diğer paneller ve canlı trace akışı çalışmaya devam ediyor. Başka bir event seçmek de paneli yeniden dener.
-      </p>
+      <p className="text-sm font-medium text-text">{t('errors.panelTitle', { name })}</p>
+      <p className="max-w-sm text-xs leading-relaxed">{t('errors.panelBody')}</p>
       {showDetails && (
         <pre className="max-w-full overflow-x-auto rounded-md border border-border bg-bg px-2 py-1 text-left font-mono text-[11px] text-err">
           {error.message}
         </pre>
       )}
       <Button size="sm" onClick={onRetry}>
-        <RotateCcw /> Tekrar dene
+        <RotateCcw /> {t('actions.tryAgain')}
       </Button>
     </div>
   )

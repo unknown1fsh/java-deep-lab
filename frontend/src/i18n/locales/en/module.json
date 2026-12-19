@@ -1,0 +1,7 @@
+{
+  "loadingCatalog": "Loading the catalog…",
+  "notFound": "Module not found",
+  "planned": "This module has no runnable lab yet. It is planned for <strong>Phase {{phase}}</strong> on the roadmap (docs/PRODUCT_ROADMAP.md). An unfinished feature is never shown as if it worked.",
+  "partial": "This module is partially ready; its scope is covered across its labs.",
+  "relatedLab": "Related lab: {{id}} →"
+}

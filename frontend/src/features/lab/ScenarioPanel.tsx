@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CircleCheck, CircleX, Play, RotateCcw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge, HttpStatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Kbd, Select } from '@/components/ui/field'
@@ -17,13 +18,6 @@ const KIND_COLOR: Record<Scenario['kind'], string> = {
   COMPARE: 'var(--sim)',
 }
 
-const KIND_LABEL: Record<Scenario['kind'], string> = {
-  HAPPY: 'happy path',
-  BREAK: 'kır',
-  FIX: 'düzelt',
-  COMPARE: 'karşılaştır',
-}
-
 function defaults(scenario: Scenario | undefined): Record<string, string> {
   return Object.fromEntries((scenario?.parameters ?? []).map((p) => [p.name, p.defaultValue ?? '']))
 }
@@ -39,6 +33,7 @@ export function ScenarioPanel({
   scenarioId: string
   onScenarioChange: (id: string) => void
 }) {
+  const { t } = useTranslation('lab')
   const scenario = useMemo(() => lab.scenarios.find((s) => s.id === scenarioId) ?? lab.scenarios[0], [lab, scenarioId])
   const [params, setParams] = useState<Record<string, string>>(() => defaults(scenario))
   const [resetMessage, setResetMessage] = useState<string | null>(null)
@@ -72,9 +67,9 @@ export function ScenarioPanel({
       const login = await request('/api/v1/auth/demo-login', { method: 'POST', body: { username: 'admin' } })
       const token = (login.body as { accessToken?: string } | null)?.accessToken
       const response = await request(`/api/v1/laboratories/${lab.id}/reset`, { method: 'POST', token })
-      setResetMessage(response.ok ? 'Lab verisi başlangıç durumuna döndü.' : `Reset başarısız: HTTP ${response.status}`)
+      setResetMessage(response.ok ? t('scenario.resetSuccess') : t('scenario.resetFailed', { status: response.status }))
     } catch (error) {
-      setResetMessage(`Reset başarısız: ${error instanceof Error ? error.message : String(error)}`)
+      setResetMessage(t('scenario.resetError', { message: error instanceof Error ? error.message : String(error) }))
     }
   }
 
@@ -86,16 +81,16 @@ export function ScenarioPanel({
         <div className="flex flex-wrap gap-1 pt-1">
           <Badge>{lab.difficulty}</Badge>
           <Badge>{lab.estimatedDuration}</Badge>
-          <Badge>{lab.scenarios.length} senaryo</Badge>
+          <Badge>{t('scenario.count', { count: lab.scenarios.length })}</Badge>
         </div>
       </div>
 
       <PanelHeader
-        title="Senaryolar"
+        title={t('scenario.header')}
         actions={
           lab.resettable && (
-            <Button size="sm" variant="ghost" onClick={resetLab} title="Lab verisini sentetik başlangıç verisine döndür (admin)">
-              <RotateCcw /> Reset
+            <Button size="sm" variant="ghost" onClick={resetLab} title={t('scenario.resetTitle')}>
+              <RotateCcw /> {t('scenario.reset')}
             </Button>
           )
         }
@@ -103,7 +98,7 @@ export function ScenarioPanel({
       {resetMessage && <p className="shrink-0 border-b border-border px-3 py-1 text-[11px] text-muted">{resetMessage}</p>}
 
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-        <ul className="p-1" aria-label="Senaryo listesi">
+        <ul className="p-1" aria-label={t('scenario.listAria')}>
           {lab.scenarios.map((s) => (
             <li key={s.id}>
               <button
@@ -124,7 +119,7 @@ export function ScenarioPanel({
 
         <div className="space-y-3 border-t border-border p-3">
           <div className="flex items-center gap-1.5">
-            <Badge color={KIND_COLOR[scenario.kind]}>{KIND_LABEL[scenario.kind]}</Badge>
+            <Badge color={KIND_COLOR[scenario.kind]}>{t(`scenario.kinds.${scenario.kind}`)}</Badge>
             <Badge>{scenario.teachingStep}</Badge>
           </div>
           <p className="text-xs leading-relaxed">{scenario.description}</p>
@@ -160,7 +155,7 @@ export function ScenarioPanel({
             </div>
           )}
 
-          <ol className="space-y-1 font-mono text-[11px]" aria-label="Adımlar">
+          <ol className="space-y-1 font-mono text-[11px]" aria-label={t('scenario.stepsAria')}>
             {scenario.steps.map((step, i) => (
               <li key={i} className="flex items-center gap-1.5 text-muted">
                 <span className="w-4 text-right">{i + 1}.</span>
@@ -173,7 +168,7 @@ export function ScenarioPanel({
           </ol>
 
           <Button variant="primary" className="w-full" onClick={start} disabled={state === 'running'}>
-            <Play /> {state === 'running' ? 'Çalışıyor…' : 'Senaryoyu çalıştır'} <Kbd>Ctrl ↵</Kbd>
+            <Play /> {state === 'running' ? t('scenario.running') : t('scenario.run')} <Kbd>Ctrl ↵</Kbd>
           </Button>
 
           {results.length > 0 && <StepResults results={results} />}
@@ -184,9 +179,10 @@ export function ScenarioPanel({
 }
 
 function StepResults({ results }: { results: StepResult[] }) {
+  const { t } = useTranslation('lab')
   const selectTrace = useTraceStore((s) => s.selectTrace)
   return (
-    <ol className="space-y-1.5" aria-label="Sonuçlar" aria-live="polite">
+    <ol className="space-y-1.5" aria-label={t('scenario.resultsAria')} aria-live="polite">
       {results.map((r) => (
         <li
           key={r.index}
@@ -194,15 +190,15 @@ function StepResults({ results }: { results: StepResult[] }) {
         >
           <div className="flex items-center gap-1.5 px-2 py-1">
             {r.matched === false ? (
-              <CircleX className="size-4 text-err" aria-label="Beklenen sonuç değil" />
+              <CircleX className="size-4 text-err" aria-label={t('scenario.notMatched')} />
             ) : (
-              <CircleCheck className="size-4 text-ok" aria-label="Beklenen sonuç" />
+              <CircleCheck className="size-4 text-ok" aria-label={t('scenario.matched')} />
             )}
             <span className="truncate">{r.label}</span>
             <span className="ml-auto flex items-center gap-1">
               <HttpStatusBadge status={r.status} />
               {r.expectStatus && r.status !== r.expectStatus && (
-                <span className="text-[10px] text-err">beklenen {r.expectStatus}</span>
+                <span className="text-[10px] text-err">{t('scenario.expectedStatus', { status: r.expectStatus })}</span>
               )}
             </span>
           </div>
@@ -228,7 +224,7 @@ function StepResults({ results }: { results: StepResult[] }) {
               onClick={() => selectTrace(r.traceId)}
               className="w-full border-t border-border px-2 py-1 text-left font-mono text-[11px] text-accent-2 hover:underline"
             >
-              trace {r.traceId.slice(0, 12)}… göster
+              {t('scenario.showTrace', { id: r.traceId.slice(0, 12) })}
             </button>
           )}
         </li>

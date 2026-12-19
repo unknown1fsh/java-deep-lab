@@ -1,0 +1,12 @@
+{
+  "loadingCatalog": "Katalog yükleniyor…",
+  "backendUnreachable": {
+    "title": "Backend'e ulaşılamadı",
+    "body": "Backend'i başlat (IntelliJ: \"Backend (education)\" run configuration) ve sayfayı yenile."
+  },
+  "hero": {
+    "intro": "Bir isteğin Servlet Filter'dan PostgreSQL commit'ine kadar gerçekten nereden geçtiğini canlı izle. Ekrandaki her event backend'in o an ürettiği gerçek bir gözlemdir; doğrudan ölçülemeyen adımlar \"çıkarım\" olarak işaretlenir.",
+    "firstLab": "İlk laboratuvar: Product CRUD Lab",
+    "moduleCount": "{{ready}} / {{total}} modülde çalışan içerik var. Diğerleri yol haritasında \"Planlandı\" olarak duruyor."
+  }
+}

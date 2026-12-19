@@ -1,0 +1,12 @@
+{
+  "loadingCatalog": "Loading the catalog…",
+  "backendUnreachable": {
+    "title": "Cannot reach the backend",
+    "body": "Start the backend (IntelliJ: the \"Backend (education)\" run configuration) and refresh the page."
+  },
+  "hero": {
+    "intro": "Watch where a request really goes — from the Servlet Filter down to the PostgreSQL commit. Every event on screen is a real observation the backend produced at that moment; steps that cannot be measured directly are marked as \"inferred\".",
+    "firstLab": "First lab: Product CRUD Lab",
+    "moduleCount": "{{ready}} / {{total}} modules have runnable content. The rest stay \"Planned\" on the roadmap."
+  }
+}

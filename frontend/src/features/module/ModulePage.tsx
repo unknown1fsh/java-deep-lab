@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import { Trans, useTranslation } from 'react-i18next'
 import { ModuleStatusBadge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/panel'
 import { ModuleIcon } from '@/components/layout/moduleIcon'
@@ -8,12 +9,13 @@ import { useCatalog } from '@/hooks/queries'
 export function ModulePage() {
   const { moduleId } = useParams()
   const { data } = useCatalog()
+  const { t } = useTranslation('module')
   const entry = data?.groups
     .flatMap((group) => group.modules.map((module) => ({ group, module })))
     .find(({ module }) => module.id === moduleId)
 
-  if (!data) return <EmptyState title="Katalog yükleniyor…" />
-  if (!entry) return <EmptyState title="Modül bulunamadı" />
+  if (!data) return <EmptyState title={t('loadingCatalog')} />
+  if (!entry) return <EmptyState title={t('notFound')} />
   const { group, module } = entry
 
   return (
@@ -27,17 +29,19 @@ export function ModulePage() {
       <p className="text-sm leading-relaxed">{module.description}</p>
       <div className="rounded-lg border border-border bg-surface p-4 text-sm leading-relaxed text-muted">
         {module.status === 'PLANNED' ? (
-          <>
-            Bu modülün çalışan laboratuvarı henüz yok. Yol haritasında <strong className="text-text">Faz {module.phase}</strong>{' '}
-            içinde planlandı (docs/PRODUCT_ROADMAP.md). Tamamlanmamış bir özellik çalışıyormuş gibi gösterilmez.
-          </>
+          <Trans
+            ns="module"
+            i18nKey="planned"
+            values={{ phase: module.phase }}
+            components={{ strong: <strong className="text-text" /> }}
+          />
         ) : (
-          <>Bu modül kısmen hazır; kapsamı ilgili laboratuvarlar içinden işleniyor.</>
+          t('partial')
         )}
       </div>
       {module.laboratoryIds.map((id) => (
         <Link key={id} to={`/labs/${id}`} className="text-sm text-accent-2 hover:underline">
-          İlgili laboratuvar: {id} →
+          {t('relatedLab', { id })}
         </Link>
       ))}
     </div>

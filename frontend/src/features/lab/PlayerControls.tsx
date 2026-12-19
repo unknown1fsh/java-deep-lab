@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Download, Funnel, Pause, Play, Radio, SkipBack, SkipForward } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/field'
 import { LAYER_META, OBSERVATION_META } from '@/lib/trace'
@@ -15,6 +16,7 @@ function toggle<T>(list: T[], value: T): T[] {
 }
 
 export function PlayerControls({ total, index, traceId }: { total: number; index: number; traceId: string | null }) {
+  const { t } = useTranslation('lab')
   const { mode, playing, speed, filters, setMode, setPlaying, setSpeed, setCursor, setFilters } = useTraceStore()
   const [showFilters, setShowFilters] = useState(false)
   const atEnd = index >= total - 1
@@ -80,34 +82,40 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
           variant={mode === 'live' ? 'primary' : 'secondary'}
           onClick={() => setMode(mode === 'live' ? 'replay' : 'live')}
           aria-pressed={mode === 'live'}
-          title="Live: en yeni event'i takip et · Replay: adım adım oynat"
+          title={t('player.modeTitle')}
         >
-          <Radio /> {mode === 'live' ? 'Live' : 'Replay'}
+          <Radio /> {mode === 'live' ? t('player.live') : t('player.replay')}
         </Button>
         <span className="mx-1 h-5 w-px bg-border" />
-        <Button size="icon" variant="ghost" aria-label="Başa dön" onClick={() => goTo(0)} disabled={total === 0}>
+        <Button size="icon" variant="ghost" aria-label={t('player.toStart')} onClick={() => goTo(0)} disabled={total === 0}>
           <SkipBack />
         </Button>
-        <Button size="icon" variant="ghost" aria-label="Önceki event (←)" onClick={() => goTo(index - 1)} disabled={index <= 0}>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t('player.previous')}
+          onClick={() => goTo(index - 1)}
+          disabled={index <= 0}
+        >
           <ChevronLeft />
         </Button>
         <Button
           size="icon"
           variant="ghost"
-          aria-label={playing ? 'Duraklat (Space)' : 'Oynat (Space)'}
+          aria-label={playing ? t('player.pause') : t('player.play')}
           onClick={togglePlay}
           disabled={total === 0}
         >
           {playing ? <Pause /> : <Play />}
         </Button>
-        <Button size="icon" variant="ghost" aria-label="Sonraki event (→)" onClick={() => goTo(index + 1)} disabled={atEnd}>
+        <Button size="icon" variant="ghost" aria-label={t('player.next')} onClick={() => goTo(index + 1)} disabled={atEnd}>
           <ChevronRight />
         </Button>
-        <Button size="icon" variant="ghost" aria-label="Sona git" onClick={() => goTo(total - 1)} disabled={total === 0}>
+        <Button size="icon" variant="ghost" aria-label={t('player.toEnd')} onClick={() => goTo(total - 1)} disabled={total === 0}>
           <SkipForward />
         </Button>
         <select
-          aria-label="Oynatma hızı"
+          aria-label={t('player.speed')}
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
           className="h-7 rounded-md border border-border bg-bg px-1 text-xs"
@@ -120,7 +128,7 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
         </select>
         <input
           type="range"
-          aria-label="Trace içinde konum"
+          aria-label={t('player.position')}
           min={0}
           max={Math.max(total - 1, 0)}
           value={Math.max(index, 0)}
@@ -137,15 +145,15 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
           onClick={() => setShowFilters(!showFilters)}
           aria-expanded={showFilters}
         >
-          <Funnel /> Filtre{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          <Funnel /> {activeFilterCount ? t('player.filterCount', { count: activeFilterCount }) : t('player.filters')}
         </Button>
         {traceId && (
           <a
             href={`/api/v1/traces/${traceId}/export`}
             download={`trace-${traceId}.json`}
             className="inline-flex size-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
-            aria-label="Trace'i JSON olarak indir"
-            title="Trace'i JSON olarak indir"
+            aria-label={t('player.download')}
+            title={t('player.download')}
           >
             <Download className="size-4" />
           </a>
@@ -154,7 +162,7 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
       {showFilters && (
         <div className="space-y-2 border-t border-border px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">
-            <span className="w-20 text-[11px] text-muted">Katman</span>
+            <span className="w-20 text-[11px] text-muted">{t('player.layer')}</span>
             {LAYERS.map((layer: Layer) => (
               <Chip
                 key={layer}
@@ -162,12 +170,12 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
                 color={LAYER_META[layer].color}
                 onClick={() => setFilters({ layers: toggle(filters.layers, layer) })}
               >
-                {LAYER_META[layer].label}
+                {t(`layers.${layer}.label`)}
               </Chip>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="w-20 text-[11px] text-muted">Gözlem</span>
+            <span className="w-20 text-[11px] text-muted">{t('player.observation')}</span>
             {(Object.keys(OBSERVATION_META) as ObservationType[]).map((type) => (
               <Chip
                 key={type}
@@ -175,10 +183,10 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
                 color={OBSERVATION_META[type].colorVar}
                 onClick={() => setFilters({ observationTypes: toggle(filters.observationTypes, type) })}
               >
-                {OBSERVATION_META[type].short} {OBSERVATION_META[type].label}
+                {OBSERVATION_META[type].short} {t(`observations.${type}.label`)}
               </Chip>
             ))}
-            <span className="ml-4 w-12 text-[11px] text-muted">Durum</span>
+            <span className="ml-4 w-12 text-[11px] text-muted">{t('player.status')}</span>
             {STATUSES.map((status) => (
               <Chip
                 key={status}
@@ -190,13 +198,13 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
             ))}
           </div>
           <div className="flex items-center gap-3">
-            <span className="w-20 text-[11px] text-muted">Metin</span>
+            <span className="w-20 text-[11px] text-muted">{t('player.text')}</span>
             <Input
               value={filters.text}
               onChange={(e) => setFilters({ text: e.target.value })}
-              placeholder="sınıf, method, SQL…"
+              placeholder={t('player.textPlaceholder')}
               className="h-7 max-w-64 text-xs"
-              aria-label="Metin filtresi"
+              aria-label={t('player.textAria')}
             />
             <label className="flex items-center gap-1.5 text-xs text-muted">
               <input
@@ -204,7 +212,7 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
                 checked={filters.hideFilterChain}
                 onChange={(e) => setFilters({ hideFilterChain: e.target.checked })}
               />
-              Security filter zincirini gizle
+              {t('player.hideFilterChain')}
             </label>
           </div>
         </div>

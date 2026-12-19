@@ -1,4 +1,5 @@
 /** Thin fetch wrapper. All calls are same-origin (/api) — Vite proxies them to Spring Boot in development. */
+import { i18n } from '@/i18n'
 
 export interface ProblemDetail {
   type?: string
@@ -37,7 +38,12 @@ export interface RequestOptions {
 
 /** Never throws for HTTP errors: lab steps WANT to see 4xx responses. Network failures still throw. */
 export async function request(path: string, options: RequestOptions = {}): Promise<RawResponse> {
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json', ...options.headers }
+  // Accept-Language tells the backend which language to serve content and error messages in (issue #34).
+  const headers: Record<string, string> = {
+    Accept: 'application/json, application/problem+json',
+    'Accept-Language': i18n.language,
+    ...options.headers,
+  }
   if (options.token) headers.Authorization = `Bearer ${options.token}`
   let payload: string | undefined
   if (options.body !== undefined && options.body !== null) {

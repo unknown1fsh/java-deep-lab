@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { ArrowRight, FlaskConical } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { ModuleStatusBadge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/panel'
 import { moduleHref } from '@/components/layout/Sidebar'
@@ -8,12 +9,13 @@ import { useCatalog } from '@/hooks/queries'
 
 export function HomePage() {
   const { data, isLoading, isError } = useCatalog()
+  const { t } = useTranslation('home')
 
-  if (isLoading) return <EmptyState title="Katalog yükleniyor…" />
+  if (isLoading) return <EmptyState title={t('loadingCatalog')} />
   if (isError || !data) {
     return (
-      <EmptyState icon={<FlaskConical />} title="Backend'e ulaşılamadı">
-        Backend'i başlat (IntelliJ: "Backend (education)" run configuration) ve sayfayı yenile.
+      <EmptyState icon={<FlaskConical />} title={t('backendUnreachable.title')}>
+        {t('backendUnreachable.body')}
       </EmptyState>
     )
   }
@@ -26,19 +28,14 @@ export function HomePage() {
       <div className="mx-auto max-w-6xl space-y-8 p-8">
         <section className="space-y-3">
           <h1 className="text-2xl font-semibold tracking-tight">Java Deep Lab</h1>
-          <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            Bir isteğin Servlet Filter'dan PostgreSQL commit'ine kadar gerçekten nereden geçtiğini canlı izle. Ekrandaki her event
-            backend'in o an ürettiği gerçek bir gözlemdir; doğrudan ölçülemeyen adımlar "çıkarım" olarak işaretlenir.
-          </p>
+          <p className="max-w-3xl text-sm leading-relaxed text-muted">{t('hero.intro')}</p>
           <Link
             to="/labs/product-crud"
             className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-black hover:brightness-110"
           >
-            İlk laboratuvar: Product CRUD Lab <ArrowRight className="size-4" />
+            {t('hero.firstLab')} <ArrowRight className="size-4" />
           </Link>
-          <p className="text-xs text-muted">
-            {ready.length} / {modules.length} modülde çalışan içerik var. Diğerleri yol haritasında "Planlandı" olarak duruyor.
-          </p>
+          <p className="text-xs text-muted">{t('hero.moduleCount', { ready: ready.length, total: modules.length })}</p>
         </section>
 
         {data.groups.map((group) => (

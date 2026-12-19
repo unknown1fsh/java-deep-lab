@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { ModuleStatusBadge } from '@/components/ui/badge'
 import { useCatalog, useLaboratory } from '@/hooks/queries'
+import { changeLanguage, SUPPORTED_LANGUAGES, type Language } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/uiStore'
 import { moduleHref } from './Sidebar'
@@ -11,8 +13,9 @@ interface Entry {
   id: string
   title: string
   subtitle: string
-  href: string
+  href?: string
   status?: string
+  action?: () => void
 }
 
 export function CommandPalette() {
@@ -23,6 +26,7 @@ export function CommandPalette() {
   const [active, setActive] = useState(0)
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
+  const { t, i18n } = useTranslation()
 
   const entries = useMemo<Entry[]>(() => {
     const modules: Entry[] =
@@ -39,13 +43,22 @@ export function CommandPalette() {
       crudLab?.scenarios.map((scenario) => ({
         id: `s:${scenario.id}`,
         title: scenario.title,
-        subtitle: `${crudLab.title} · senaryo`,
+        subtitle: `${crudLab.title} · ${t('palette.scenarioSuffix')}`,
         href: `/labs/${crudLab.id}?scenario=${scenario.id}`,
       })) ?? []
-    const all = [...scenarios, ...modules]
-    const q = query.trim().toLocaleLowerCase('tr')
-    return q ? all.filter((e) => `${e.title} ${e.subtitle}`.toLocaleLowerCase('tr').includes(q)) : all
-  }, [catalog, crudLab, query])
+    const language: Entry = {
+      id: 'lang',
+      title: t('palette.changeLanguage'),
+      subtitle: t('palette.languageEntrySubtitle'),
+      action: () => {
+        const index = SUPPORTED_LANGUAGES.indexOf(i18n.language as Language)
+        changeLanguage(SUPPORTED_LANGUAGES[(index + 1) % SUPPORTED_LANGUAGES.length])
+      },
+    }
+    const all = [...scenarios, ...modules, language]
+    const q = query.trim().toLocaleLowerCase(i18n.language)
+    return q ? all.filter((e) => `${e.title} ${e.subtitle}`.toLocaleLowerCase(i18n.language).includes(q)) : all
+  }, [catalog, crudLab, query, t, i18n.language])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -71,7 +84,8 @@ export function CommandPalette() {
   const open = (entry: Entry | undefined) => {
     if (!entry) return
     setPaletteOpen(false)
-    navigate(entry.href)
+    if (entry.action) entry.action()
+    else if (entry.href) navigate(entry.href)
   }
 
   return (
@@ -82,7 +96,7 @@ export function CommandPalette() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Komut paleti"
+        aria-label={t('palette.ariaLabel')}
         className="w-full max-w-xl overflow-hidden rounded-lg border border-border bg-surface shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -107,13 +121,13 @@ export function CommandPalette() {
               }
               if (e.key === 'Enter') open(entries[active])
             }}
-            placeholder="Modül veya senaryo ara…"
-            aria-label="Ara"
+            placeholder={t('palette.placeholder')}
+            aria-label={t('palette.searchAria')}
             className="h-11 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
         <ul role="listbox" className="max-h-[50vh] overflow-y-auto p-1 scrollbar-thin">
-          {entries.length === 0 && <li className="p-4 text-center text-xs text-muted">Sonuç yok</li>}
+          {entries.length === 0 && <li className="p-4 text-center text-xs text-muted">{t('palette.noResults')}</li>}
           {entries.map((entry, index) => (
             <li
               key={entry.id}

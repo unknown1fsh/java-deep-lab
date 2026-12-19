@@ -12,6 +12,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Workflow } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/panel'
 import { LAYER_META, layerPath } from '@/lib/trace'
 import { cn } from '@/lib/utils'
@@ -39,6 +40,7 @@ function position(layer: Layer) {
 }
 
 const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData>>) {
+  const { t } = useTranslation('lab')
   const meta = LAYER_META[data.layer]
   return (
     <div
@@ -53,7 +55,7 @@ const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData
         data.inferredOnly && 'border-dashed',
       )}
       style={{ borderColor: data.failed ? 'var(--err)' : data.visited ? meta.color : 'var(--border)' }}
-      title={meta.description}
+      title={t(`layers.${data.layer}.description`)}
     >
       {(['Top', 'Bottom', 'Left', 'Right'] as const).flatMap((side) => [
         <Handle key={`t${side}`} id={`t${side}`} type="target" position={Position[side]} className="!opacity-0" />,
@@ -61,12 +63,16 @@ const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData
       ])}
       <div className="flex items-center gap-1.5">
         <span className="size-2 shrink-0 rounded-full" style={{ background: meta.color }} aria-hidden />
-        <span className="truncate text-xs font-semibold">{meta.label}</span>
+        <span className="truncate text-xs font-semibold">{t(`layers.${data.layer}.label`)}</span>
       </div>
       <p className="mt-0.5 font-mono text-[10px] text-muted">
         {data.visited
-          ? `${data.count} event${data.failed ? ' · hata' : ''}${data.inferredOnly ? ' · çıkarım' : ''}`
-          : 'ulaşılmadı'}
+          ? data.failed
+            ? t('graph.nodeEventsFailed', { count: data.count })
+            : data.inferredOnly
+              ? t('graph.nodeEventsInferred', { count: data.count })
+              : t('graph.nodeEvents', { count: data.count })
+          : t('graph.notVisited')}
       </p>
     </div>
   )
@@ -88,6 +94,7 @@ function handles(from: Layer, to: Layer): { sourceHandle: string; targetHandle: 
  * light up — a 403 visibly never reaches the service layer.
  */
 export function ExecutionGraph({ events, current }: { events: TraceEvent[]; current: TraceEvent | null }) {
+  const { t } = useTranslation('lab')
   const { nodes, edges } = useMemo(() => {
     const upTo = current ? events.filter((e) => e.sequence <= current.sequence) : events
     const { transitions } = layerPath(upTo)
@@ -145,8 +152,8 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
 
   if (events.length === 0) {
     return (
-      <EmptyState icon={<Workflow />} title="Execution graph boş">
-        Soldan bir senaryo çalıştır. Backend'in ürettiği gerçek event'ler geldikçe katmanlar burada yanacak.
+      <EmptyState icon={<Workflow />} title={t('graph.emptyTitle')}>
+        {t('graph.emptyBody')}
       </EmptyState>
     )
   }

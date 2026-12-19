@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Editor, { type OnMount } from '@monaco-editor/react'
 import { FileCode } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/panel'
 import { useSource } from '@/hooks/queries'
 import { useUiStore } from '@/stores/uiStore'
@@ -11,6 +12,7 @@ type MonacoEditor = Parameters<OnMount>[0]
 
 /** Read-only source of the class behind the selected event; jumps to and highlights its method. */
 export default function SourcePanel({ event }: { event: TraceEvent | null }) {
+  const { t } = useTranslation('lab')
   const className = event?.className ?? null
   const { data, isLoading, isError } = useSource(className)
   const theme = useUiStore((s) => s.theme)
@@ -37,17 +39,15 @@ export default function SourcePanel({ event }: { event: TraceEvent | null }) {
 
   if (!className || !className.startsWith('com.javadeeplab.')) {
     return (
-      <EmptyState icon={<FileCode />} title="Kaynak kod yok">
-        {className
-          ? `${className} bir framework/JDK sınıfı. Sadece bu projenin sınıflarının kaynağı gösterilir.`
-          : 'Bir sınıfa ait event seç (ör. ProductServiceImpl.patch()).'}
+      <EmptyState icon={<FileCode />} title={t('source.noSourceTitle')}>
+        {className ? t('source.frameworkClass', { className }) : t('source.pickClass')}
       </EmptyState>
     )
   }
-  if (isLoading) return <EmptyState title="Kaynak yükleniyor…" />
+  if (isLoading) return <EmptyState title={t('source.loading')} />
   if (isError || !data) {
     return (
-      <EmptyState icon={<FileCode />} title="Kaynak yüklenemedi">
+      <EmptyState icon={<FileCode />} title={t('source.loadFailed')}>
         {className}
       </EmptyState>
     )

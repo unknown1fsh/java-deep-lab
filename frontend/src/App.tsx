@@ -1,10 +1,16 @@
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router'
+import { useTranslation } from 'react-i18next'
 import { AppShell } from '@/components/layout/AppShell'
 import { RouteErrorPage } from '@/components/layout/RouteErrorPage'
 import { EmptyState } from '@/components/ui/panel'
 import { HomePage } from '@/features/home/HomePage'
 import { LabPage } from '@/features/lab/LabPage'
 import { ModulePage } from '@/features/module/ModulePage'
+
+function NotFoundRoute() {
+  const { t } = useTranslation()
+  return <EmptyState title={t('pageNotFound')} />
+}
 
 const routes: RouteObject[] = [
   {
@@ -19,7 +25,7 @@ const routes: RouteObject[] = [
           { path: '/', element: <HomePage /> },
           { path: '/labs/:labId', element: <LabPage /> },
           { path: '/modules/:moduleId', element: <ModulePage /> },
-          { path: '*', element: <EmptyState title="Sayfa bulunamadı" /> },
+          { path: '*', element: <NotFoundRoute /> },
         ],
       },
     ],

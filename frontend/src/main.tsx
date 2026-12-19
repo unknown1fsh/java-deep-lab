@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+// i18n must initialize before the app renders (default English, issue #33).
+import './i18n'
 import { App } from './App'
 import './styles/index.css'
 

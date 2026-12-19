@@ -5,14 +5,14 @@ import { HttpStatusBadge, ObservationBadge } from './badge'
 describe('ObservationBadge', () => {
   it('never relies on colour alone: shows symbol and text', () => {
     render(<ObservationBadge type="INFERRED" />)
-    expect(screen.getByText('Çıkarım')).toBeInTheDocument()
+    expect(screen.getByText('Inferred')).toBeInTheDocument()
     expect(screen.getByText('○')).toBeInTheDocument()
     expect(screen.getByTitle(/INFERRED/)).toBeInTheDocument()
   })
 
   it('keeps an accessible label in compact mode', () => {
     render(<ObservationBadge type="SIMULATED" compact />)
-    expect(screen.getByText('Simülasyon')).toHaveClass('sr-only')
+    expect(screen.getByText('Simulated')).toHaveClass('sr-only')
   })
 })
 

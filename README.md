@@ -47,6 +47,7 @@ bir production incident'ında şu sorular gelir:
 | `UPDATE` neden `save()` çağırmadığım hâlde çalıştı? | Hibernate `PostUpdate` event'i + dirty alan listesi + `flush` anı |
 | Transaction **ne zaman başladı**, neden rollback oldu? | `TX_BEGIN` → `TX_ROLLBACK` event'leri, sebep olan exception ile birlikte |
 | Bu SQL'i kim, hangi thread'de, kaç ms'de çalıştırdı? | JDBC seviyesinde yakalanan SQL, maskelenmiş parametreler, süre, thread adı |
+| Arayüz **varsayılan İngilizce**, tek tıkla Türkçe? | TopBar'daki EN/TR seçici; seçim hatırlanır, `?lang=tr` ile de doğrudan açılır |
 
 Cevaplar **teoriden değil, gerçek çalışan koddan** gelir.
 
