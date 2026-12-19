@@ -40,7 +40,8 @@ public class AuthController {
         return authService.login(request);
     }
 
-    @Operation(summary = "Demo persona olarak token al (sadece education profili)",
+    @Operation(
+            summary = "Demo persona olarak token al (sadece education profili)",
             description = "Lab arayüzü parolayla uğraşmadan admin/manager/customer rollerine geçebilsin diye vardır. "
                     + "prod profilinde kapalıdır.")
     @SecurityRequirements
@@ -54,7 +55,7 @@ public class AuthController {
     public CurrentUserResponse me(@AuthenticationPrincipal Jwt jwt) {
         List<String> roles = jwt.getClaimAsStringList(JwtConfig.ROLES_CLAIM);
         List<String> permissions = jwt.getClaimAsStringList(JwtConfig.PERMISSIONS_CLAIM);
-        return new CurrentUserResponse(jwt.getSubject(), roles == null ? List.of() : roles,
-                permissions == null ? List.of() : permissions);
+        return new CurrentUserResponse(
+                jwt.getSubject(), roles == null ? List.of() : roles, permissions == null ? List.of() : permissions);
     }
 }

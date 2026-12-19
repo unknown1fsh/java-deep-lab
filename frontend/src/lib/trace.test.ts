@@ -6,12 +6,36 @@ let id = 0
 function event(partial: Partial<TraceEvent>): TraceEvent {
   id += 1
   return {
-    id, traceId: 't1', spanId: null, parentSpanId: null, sequence: id, labSessionId: 's', laboratoryId: null,
-    scenarioId: null, eventType: 'NOTE', layer: 'SERVLET', title: 'x', className: null, methodName: null,
-    timestamp: new Date(1_000 + id).toISOString(), durationMicros: null, threadName: 'main', inputSummary: null,
-    outputSummary: null, status: 'INFO', annotation: null, transactionId: null, transactionStatus: null,
-    sqlStatement: null, queryParameters: null, explanation: null, educationalNote: null, sourceReference: null,
-    observationType: 'OBSERVED', data: null, ...partial,
+    id,
+    traceId: 't1',
+    spanId: null,
+    parentSpanId: null,
+    sequence: id,
+    labSessionId: 's',
+    laboratoryId: null,
+    scenarioId: null,
+    eventType: 'NOTE',
+    layer: 'SERVLET',
+    title: 'x',
+    className: null,
+    methodName: null,
+    timestamp: new Date(1_000 + id).toISOString(),
+    durationMicros: null,
+    threadName: 'main',
+    inputSummary: null,
+    outputSummary: null,
+    status: 'INFO',
+    annotation: null,
+    transactionId: null,
+    transactionStatus: null,
+    sqlStatement: null,
+    queryParameters: null,
+    explanation: null,
+    educationalNote: null,
+    sourceReference: null,
+    observationType: 'OBSERVED',
+    data: null,
+    ...partial,
   }
 }
 
@@ -25,7 +49,14 @@ describe('trace utilities', () => {
       event({ traceId: 't2', eventType: 'HTTP_RESPONSE', title: '403 DELETE /api/v1/products/1' }),
     ]
     const [first, second] = groupByTrace(events)
-    expect(first).toMatchObject({ traceId: 't1', method: 'GET', path: '/api/v1/products', httpStatus: 200, sqlCount: 1, completed: true })
+    expect(first).toMatchObject({
+      traceId: 't1',
+      method: 'GET',
+      path: '/api/v1/products',
+      httpStatus: 200,
+      sqlCount: 1,
+      completed: true,
+    })
     expect(second).toMatchObject({ traceId: 't2', method: 'DELETE', httpStatus: 403, sqlCount: 0 })
   })
 
@@ -51,7 +82,10 @@ describe('trace utilities', () => {
     ])
     expect(layers).toEqual(['SERVLET', 'CONTROLLER', 'SERVICE'])
     expect(transitions.map((t) => `${t.from}>${t.to}`)).toEqual([
-      'SERVLET>CONTROLLER', 'CONTROLLER>SERVICE', 'SERVICE>CONTROLLER', 'CONTROLLER>SERVLET',
+      'SERVLET>CONTROLLER',
+      'CONTROLLER>SERVICE',
+      'SERVICE>CONTROLLER',
+      'CONTROLLER>SERVLET',
     ])
   })
 

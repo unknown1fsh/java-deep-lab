@@ -5,7 +5,6 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -49,7 +48,8 @@ public class JwtConfig {
             }
             byte[] random = new byte[MIN_SECRET_BYTES];
             new SecureRandom().nextBytes(random);
-            log.warn("LAB_JWT_SECRET is not set: generated an ephemeral signing key. Tokens become invalid on restart.");
+            log.warn(
+                    "LAB_JWT_SECRET is not set: generated an ephemeral signing key. Tokens become invalid on restart.");
             return new SecretKeySpec(random, "HmacSHA256");
         }
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);

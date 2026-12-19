@@ -28,8 +28,11 @@ public class SecurityIntrospectionServiceImpl implements SecurityIntrospectionSe
         for (int i = 0; i < configured.size(); i++) {
             SecurityFilterChain chain = configured.get(i);
             String matcher = chain instanceof DefaultSecurityFilterChain defaultChain
-                    ? defaultChain.getRequestMatcher().toString() : chain.getClass().getSimpleName();
-            List<String> filters = chain.getFilters().stream().map(f -> f.getClass().getSimpleName()).toList();
+                    ? defaultChain.getRequestMatcher().toString()
+                    : chain.getClass().getSimpleName();
+            List<String> filters = chain.getFilters().stream()
+                    .map(f -> f.getClass().getSimpleName())
+                    .toList();
             chains.add(new SecurityFilterChainResponse.Chain(i, matcher, filters));
         }
         return new SecurityFilterChainResponse(chains);

@@ -38,35 +38,50 @@ public class OpenApiConfig {
                                 Hatalar RFC 9457 `application/problem+json` formatındadır.""")
                         .contact(new Contact().name("JAVA DEEP LAB"))
                         .license(new License().name("Educational use")))
-                .components(new Components().addSecuritySchemes(BEARER_SCHEME, new SecurityScheme()
-                        .type(SecurityScheme.Type.HTTP)
-                        .scheme("bearer")
-                        .bearerFormat("JWT")
-                        .description("POST /api/v1/auth/login yanıtındaki accessToken")))
+                .components(new Components()
+                        .addSecuritySchemes(
+                                BEARER_SCHEME,
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")
+                                        .description("POST /api/v1/auth/login yanıtındaki accessToken")))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME));
     }
 
     @Bean
     GroupedOpenApi domainApi() {
-        return GroupedOpenApi.builder().group("domain-api").displayName("Domain API (E-Commerce)")
-                .pathsToMatch("/api/v1/products/**", "/api/v1/categories/**").build();
+        return GroupedOpenApi.builder()
+                .group("domain-api")
+                .displayName("Domain API (E-Commerce)")
+                .pathsToMatch("/api/v1/products/**", "/api/v1/categories/**")
+                .build();
     }
 
     @Bean
     GroupedOpenApi identityApi() {
-        return GroupedOpenApi.builder().group("identity-api").displayName("Identity & Security API")
-                .pathsToMatch("/api/v1/auth/**", "/api/v1/security/**").build();
+        return GroupedOpenApi.builder()
+                .group("identity-api")
+                .displayName("Identity & Security API")
+                .pathsToMatch("/api/v1/auth/**", "/api/v1/security/**")
+                .build();
     }
 
     @Bean
     GroupedOpenApi laboratoryApi() {
-        return GroupedOpenApi.builder().group("laboratory-api").displayName("Laboratory API")
-                .pathsToMatch("/api/v1/laboratories/**", "/api/v1/sources/**").build();
+        return GroupedOpenApi.builder()
+                .group("laboratory-api")
+                .displayName("Laboratory API")
+                .pathsToMatch("/api/v1/laboratories/**", "/api/v1/sources/**")
+                .build();
     }
 
     @Bean
     GroupedOpenApi traceApi() {
-        return GroupedOpenApi.builder().group("trace-api").displayName("Learning Trace Engine API")
-                .pathsToMatch("/api/v1/traces/**").build();
+        return GroupedOpenApi.builder()
+                .group("trace-api")
+                .displayName("Learning Trace Engine API")
+                .pathsToMatch("/api/v1/traces/**")
+                .build();
     }
 }

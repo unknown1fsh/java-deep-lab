@@ -10,8 +10,7 @@ import org.springframework.http.ProblemDetail;
 /** Builds RFC 9457 problem details with the project's extension members (errorCode, traceId, timestamp). */
 public final class ProblemDetailFactory {
 
-    private ProblemDetailFactory() {
-    }
+    private ProblemDetailFactory() {}
 
     public static ProblemDetail create(ErrorCode code, String detail, String instance) {
         return create(code, code.status(), detail, instance);

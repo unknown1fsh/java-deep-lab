@@ -1,6 +1,14 @@
 import { memo, useMemo } from 'react'
 import {
-  Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps,
+  Background,
+  Controls,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Workflow } from 'lucide-react'
@@ -56,7 +64,9 @@ const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData
         <span className="truncate text-xs font-semibold">{meta.label}</span>
       </div>
       <p className="mt-0.5 font-mono text-[10px] text-muted">
-        {data.visited ? `${data.count} event${data.failed ? ' · hata' : ''}${data.inferredOnly ? ' · çıkarım' : ''}` : 'ulaşılmadı'}
+        {data.visited
+          ? `${data.count} event${data.failed ? ' · hata' : ''}${data.inferredOnly ? ' · çıkarım' : ''}`
+          : 'ulaşılmadı'}
       </p>
     </div>
   )

@@ -67,7 +67,9 @@ public class LaboratoryServiceImpl implements LaboratoryService {
 
     @Override
     public List<LaboratoryDefinition> laboratories() {
-        return laboratories.values().stream().sorted(Comparator.comparing(LaboratoryDefinition::id)).toList();
+        return laboratories.values().stream()
+                .sorted(Comparator.comparing(LaboratoryDefinition::id))
+                .toList();
     }
 
     @Override
@@ -84,7 +86,8 @@ public class LaboratoryServiceImpl implements LaboratoryService {
         laboratory(id);
         LaboratoryResetHandler handler = resetHandlers.get(id);
         if (handler == null) {
-            throw new BusinessException(ErrorCode.LABORATORY_NOT_RESETTABLE, "Laboratory " + id + " has no reset handler");
+            throw new BusinessException(
+                    ErrorCode.LABORATORY_NOT_RESETTABLE, "Laboratory " + id + " has no reset handler");
         }
         return handler.reset();
     }
@@ -105,15 +108,17 @@ public class LaboratoryServiceImpl implements LaboratoryService {
     }
 
     private void validateCatalogReferences() {
-        catalog.groups().forEach(group -> group.modules().forEach(module -> {
-            if (module.laboratoryIds() == null) {
-                return;
-            }
-            module.laboratoryIds().forEach(labId -> {
-                if (!laboratories.containsKey(labId)) {
-                    throw new IllegalStateException("Catalog module " + module.id() + " references unknown lab " + labId);
-                }
-            });
-        }));
+        catalog.groups()
+                .forEach(group -> group.modules().forEach(module -> {
+                    if (module.laboratoryIds() == null) {
+                        return;
+                    }
+                    module.laboratoryIds().forEach(labId -> {
+                        if (!laboratories.containsKey(labId)) {
+                            throw new IllegalStateException(
+                                    "Catalog module " + module.id() + " references unknown lab " + labId);
+                        }
+                    });
+                }));
     }
 }

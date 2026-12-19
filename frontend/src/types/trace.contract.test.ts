@@ -13,23 +13,24 @@
  * (python scripts/contract/generate-trace-fixtures.py), then update trace.ts and the specs here.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  EVENT_TYPES, LAYERS, OBSERVATION_TYPES, TRACE_STATUSES,
-  type TraceEvent, type TraceSummary,
-} from './trace'
+import { EVENT_TYPES, LAYERS, OBSERVATION_TYPES, TRACE_STATUSES, type TraceEvent, type TraceSummary } from './trace'
 
 // ---- field specs, typed from the TypeScript interfaces ----------------------------------------
 
 type ValueSpec = 'string' | 'number' | 'boolean' | 'object' | { enum: readonly string[] }
 type FieldSpec = ValueSpec | { nullable: ValueSpec }
 
-type BaseSpec<T> =
-  [T] extends [boolean] ? 'boolean'
-    : [T] extends [number] ? 'number'
-      : string extends T ? 'string'
-        : [T] extends [string] ? { enum: readonly T[] }
-          : [T] extends [Record<string, unknown>] ? 'object'
-            : never // arrays and anything else are not part of the trace contract
+type BaseSpec<T> = [T] extends [boolean]
+  ? 'boolean'
+  : [T] extends [number]
+    ? 'number'
+    : string extends T
+      ? 'string'
+      : [T] extends [string]
+        ? { enum: readonly T[] }
+        : [T] extends [Record<string, unknown>]
+          ? 'object'
+          : never // arrays and anything else are not part of the trace contract
 type SpecOf<T> = null extends T ? { nullable: BaseSpec<Exclude<T, null>> } : BaseSpec<T>
 /** Exactly one spec per field: a missing, extra or mistyped entry is a compile error. */
 type ContractSpec<T> = { [K in keyof T]-?: SpecOf<T[K]> }
@@ -110,7 +111,9 @@ function violations(obj: unknown, spec: Record<string, FieldSpec>, where: string
     const nullable = typeof fieldSpec === 'object' && 'nullable' in fieldSpec
     const valueSpec = nullable ? fieldSpec.nullable : fieldSpec
     if (value === null ? !nullable : !matches(value, valueSpec)) {
-      errors.push(`${where}: '${key}' beklenen ${JSON.stringify(fieldSpec)}, gelen ${describeValue(value)} (${JSON.stringify(value)?.slice(0, 60)})`)
+      errors.push(
+        `${where}: '${key}' beklenen ${JSON.stringify(fieldSpec)}, gelen ${describeValue(value)} (${JSON.stringify(value)?.slice(0, 60)})`,
+      )
     }
   }
   return errors

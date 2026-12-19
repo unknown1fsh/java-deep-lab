@@ -58,7 +58,8 @@ public class LaboratoryController {
         return laboratoryService.reset(id);
     }
 
-    @Operation(summary = "Uygulama sınıfının gerçek kaynak kodu (Source panel)",
+    @Operation(
+            summary = "Uygulama sınıfının gerçek kaynak kodu (Source panel)",
             description = "Sadece com.javadeeplab paketindeki sınıflar; path değil, sınıf adı kabul edilir.")
     @GetMapping("/sources")
     public SourceFile source(@RequestParam String className) {

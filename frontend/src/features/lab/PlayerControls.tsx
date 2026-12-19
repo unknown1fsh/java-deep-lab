@@ -52,15 +52,25 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
       const target = event.target as HTMLElement
       if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName) || target.isContentEditable) return
       if (target.closest('.monaco-editor')) return
-      if (event.key === ' ') { event.preventDefault(); togglePlay() }
-      if (event.key === 'ArrowRight') { event.preventDefault(); goTo(index + 1) }
-      if (event.key === 'ArrowLeft') { event.preventDefault(); goTo(index - 1) }
+      if (event.key === ' ') {
+        event.preventDefault()
+        togglePlay()
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        goTo(index + 1)
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        goTo(index - 1)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const activeFilterCount = filters.layers.length + filters.observationTypes.length + filters.statuses.length + (filters.text ? 1 : 0)
+  const activeFilterCount =
+    filters.layers.length + filters.observationTypes.length + filters.statuses.length + (filters.text ? 1 : 0)
 
   return (
     <div className="shrink-0 border-b border-border bg-surface-2/60">
@@ -75,20 +85,38 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
           <Radio /> {mode === 'live' ? 'Live' : 'Replay'}
         </Button>
         <span className="mx-1 h-5 w-px bg-border" />
-        <Button size="icon" variant="ghost" aria-label="Başa dön" onClick={() => goTo(0)} disabled={total === 0}><SkipBack /></Button>
-        <Button size="icon" variant="ghost" aria-label="Önceki event (←)" onClick={() => goTo(index - 1)} disabled={index <= 0}><ChevronLeft /></Button>
-        <Button size="icon" variant="ghost" aria-label={playing ? 'Duraklat (Space)' : 'Oynat (Space)'} onClick={togglePlay} disabled={total === 0}>
+        <Button size="icon" variant="ghost" aria-label="Başa dön" onClick={() => goTo(0)} disabled={total === 0}>
+          <SkipBack />
+        </Button>
+        <Button size="icon" variant="ghost" aria-label="Önceki event (←)" onClick={() => goTo(index - 1)} disabled={index <= 0}>
+          <ChevronLeft />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={playing ? 'Duraklat (Space)' : 'Oynat (Space)'}
+          onClick={togglePlay}
+          disabled={total === 0}
+        >
           {playing ? <Pause /> : <Play />}
         </Button>
-        <Button size="icon" variant="ghost" aria-label="Sonraki event (→)" onClick={() => goTo(index + 1)} disabled={atEnd}><ChevronRight /></Button>
-        <Button size="icon" variant="ghost" aria-label="Sona git" onClick={() => goTo(total - 1)} disabled={total === 0}><SkipForward /></Button>
+        <Button size="icon" variant="ghost" aria-label="Sonraki event (→)" onClick={() => goTo(index + 1)} disabled={atEnd}>
+          <ChevronRight />
+        </Button>
+        <Button size="icon" variant="ghost" aria-label="Sona git" onClick={() => goTo(total - 1)} disabled={total === 0}>
+          <SkipForward />
+        </Button>
         <select
           aria-label="Oynatma hızı"
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
           className="h-7 rounded-md border border-border bg-bg px-1 text-xs"
         >
-          {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
+          {SPEEDS.map((s) => (
+            <option key={s} value={s}>
+              {s}×
+            </option>
+          ))}
         </select>
         <input
           type="range"
@@ -103,7 +131,12 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
         <span className="w-16 text-right font-mono text-[11px] text-muted" aria-live="polite">
           {total === 0 ? '0 / 0' : `${index + 1} / ${total}`}
         </span>
-        <Button size="sm" variant={showFilters || activeFilterCount ? 'secondary' : 'ghost'} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
+        <Button
+          size="sm"
+          variant={showFilters || activeFilterCount ? 'secondary' : 'ghost'}
+          onClick={() => setShowFilters(!showFilters)}
+          aria-expanded={showFilters}
+        >
           <Funnel /> Filtre{activeFilterCount ? ` (${activeFilterCount})` : ''}
         </Button>
         {traceId && (
@@ -123,7 +156,12 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
           <div className="flex flex-wrap items-center gap-1">
             <span className="w-20 text-[11px] text-muted">Katman</span>
             {LAYERS.map((layer: Layer) => (
-              <Chip key={layer} active={filters.layers.includes(layer)} color={LAYER_META[layer].color} onClick={() => setFilters({ layers: toggle(filters.layers, layer) })}>
+              <Chip
+                key={layer}
+                active={filters.layers.includes(layer)}
+                color={LAYER_META[layer].color}
+                onClick={() => setFilters({ layers: toggle(filters.layers, layer) })}
+              >
                 {LAYER_META[layer].label}
               </Chip>
             ))}
@@ -131,22 +169,41 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
           <div className="flex flex-wrap items-center gap-1">
             <span className="w-20 text-[11px] text-muted">Gözlem</span>
             {(Object.keys(OBSERVATION_META) as ObservationType[]).map((type) => (
-              <Chip key={type} active={filters.observationTypes.includes(type)} color={OBSERVATION_META[type].colorVar} onClick={() => setFilters({ observationTypes: toggle(filters.observationTypes, type) })}>
+              <Chip
+                key={type}
+                active={filters.observationTypes.includes(type)}
+                color={OBSERVATION_META[type].colorVar}
+                onClick={() => setFilters({ observationTypes: toggle(filters.observationTypes, type) })}
+              >
                 {OBSERVATION_META[type].short} {OBSERVATION_META[type].label}
               </Chip>
             ))}
             <span className="ml-4 w-12 text-[11px] text-muted">Durum</span>
             {STATUSES.map((status) => (
-              <Chip key={status} active={filters.statuses.includes(status)} onClick={() => setFilters({ statuses: toggle(filters.statuses, status) })}>
+              <Chip
+                key={status}
+                active={filters.statuses.includes(status)}
+                onClick={() => setFilters({ statuses: toggle(filters.statuses, status) })}
+              >
                 {status}
               </Chip>
             ))}
           </div>
           <div className="flex items-center gap-3">
             <span className="w-20 text-[11px] text-muted">Metin</span>
-            <Input value={filters.text} onChange={(e) => setFilters({ text: e.target.value })} placeholder="sınıf, method, SQL…" className="h-7 max-w-64 text-xs" aria-label="Metin filtresi" />
+            <Input
+              value={filters.text}
+              onChange={(e) => setFilters({ text: e.target.value })}
+              placeholder="sınıf, method, SQL…"
+              className="h-7 max-w-64 text-xs"
+              aria-label="Metin filtresi"
+            />
             <label className="flex items-center gap-1.5 text-xs text-muted">
-              <input type="checkbox" checked={filters.hideFilterChain} onChange={(e) => setFilters({ hideFilterChain: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={filters.hideFilterChain}
+                onChange={(e) => setFilters({ hideFilterChain: e.target.checked })}
+              />
               Security filter zincirini gizle
             </label>
           </div>
@@ -156,13 +213,26 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
   )
 }
 
-function Chip({ active, color, onClick, children }: { active: boolean; color?: string; onClick: () => void; children: ReactNode }) {
+function Chip({
+  active,
+  color,
+  onClick,
+  children,
+}: {
+  active: boolean
+  color?: string
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={cn('rounded border px-1.5 py-px text-[11px]', active ? 'border-accent bg-accent/15 text-text' : 'border-border text-muted hover:text-text')}
+      className={cn(
+        'rounded border px-1.5 py-px text-[11px]',
+        active ? 'border-accent bg-accent/15 text-text' : 'border-border text-muted hover:text-text',
+      )}
       style={active && color ? { borderColor: color } : undefined}
     >
       {children}

@@ -19,5 +19,4 @@ public record ProductResponse(
         Instant createdAt,
         String createdBy,
         Instant updatedAt,
-        String updatedBy) {
-}
+        String updatedBy) {}

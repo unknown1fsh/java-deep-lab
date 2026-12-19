@@ -34,10 +34,13 @@ class ProductServiceImplTest {
 
     @Mock
     private ProductRepository productRepository;
+
     @Mock
     private CategoryRepository categoryRepository;
+
     @Mock
     private ProductMapper productMapper;
+
     @InjectMocks
     private ProductServiceImpl service;
 
@@ -46,7 +49,8 @@ class ProductServiceImplTest {
         // Sorting by an arbitrary property would let clients sort by internal columns (or fail with a 500).
         assertThatThrownBy(() -> service.findAll(PageRequest.of(0, 20, Sort.by("passwordHash"))))
                 .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_SORT_PROPERTY);
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_SORT_PROPERTY);
         verifyNoInteractions(productRepository);
     }
 
@@ -57,7 +61,8 @@ class ProductServiceImplTest {
 
         assertThatThrownBy(() -> service.patch(7L, patch(BigDecimal.TEN, 2L)))
                 .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.PRODUCT_VERSION_CONFLICT);
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PRODUCT_VERSION_CONFLICT);
         verify(productMapper, never()).patchEntity(any(), any());
         verify(productRepository, never()).flush();
     }

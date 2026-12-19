@@ -32,11 +32,23 @@ public class TraceSanitizer {
     private static final int MAX_COLLECTION_ITEMS = 20;
 
     private static final Set<String> SENSITIVE_KEYS = Set.of(
-            "password", "passwordhash", "newpassword", "oldpassword", "secret", "token", "accesstoken",
-            "refreshtoken", "authorization", "cookie", "set-cookie", "credentials", "apikey", "jwt");
+            "password",
+            "passwordhash",
+            "newpassword",
+            "oldpassword",
+            "secret",
+            "token",
+            "accesstoken",
+            "refreshtoken",
+            "authorization",
+            "cookie",
+            "set-cookie",
+            "credentials",
+            "apikey",
+            "jwt");
 
-    private static final Pattern SENSITIVE_SQL = Pattern.compile(
-            "(app_user|password|refresh_token|secret)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SENSITIVE_SQL =
+            Pattern.compile("(app_user|password|refresh_token|secret)", Pattern.CASE_INSENSITIVE);
 
     private final ObjectMapper objectMapper;
     private final int maxLength;

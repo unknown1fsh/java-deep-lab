@@ -16,10 +16,22 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   )
 }
 
-export function Field({ label, hint, htmlFor, children }: { label: string; hint?: string | null; htmlFor: string; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string
+  hint?: string | null
+  htmlFor: string
+  children: ReactNode
+}) {
   return (
     <div className="space-y-1">
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-muted">{label}</label>
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-muted">
+        {label}
+      </label>
       {children}
       {hint && <p className="text-[11px] text-muted">{hint}</p>}
     </div>

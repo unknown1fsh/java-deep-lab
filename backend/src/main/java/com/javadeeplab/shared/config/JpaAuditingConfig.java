@@ -19,7 +19,8 @@ public class JpaAuditingConfig {
     AuditorAware<String> securityAuditorAware() {
         return () -> {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (authentication == null || !authentication.isAuthenticated()
+            if (authentication == null
+                    || !authentication.isAuthenticated()
                     || authentication instanceof AnonymousAuthenticationToken) {
                 return Optional.of("system");
             }

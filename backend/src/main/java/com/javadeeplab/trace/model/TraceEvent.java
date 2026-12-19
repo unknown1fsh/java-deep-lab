@@ -40,5 +40,4 @@ public record TraceEvent(
         String educationalNote,
         String sourceReference,
         ObservationType observationType,
-        Map<String, Object> data) {
-}
+        Map<String, Object> data) {}

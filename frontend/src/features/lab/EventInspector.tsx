@@ -23,7 +23,9 @@ function Code({ title, text }: { title: string; text: string | null }) {
   return (
     <div>
       <p className="mb-1 text-[11px] font-semibold text-muted uppercase">{title}</p>
-      <pre className="max-h-64 overflow-auto rounded-md border border-border bg-bg p-2 font-mono text-[11px] leading-relaxed scrollbar-thin">{prettyJson(text)}</pre>
+      <pre className="max-h-64 overflow-auto rounded-md border border-border bg-bg p-2 font-mono text-[11px] leading-relaxed scrollbar-thin">
+        {prettyJson(text)}
+      </pre>
     </div>
   )
 }
@@ -56,7 +58,8 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
         <h3 className="text-sm font-semibold">{event.title}</h3>
         {event.observationType === 'INFERRED' && (
           <p className="mt-1 text-[11px] text-warn">
-            Bu event doğrudan ölçülmedi; çevresindeki gözlemlenen event'lerden çıkarıldı (ör. validator veya HandlerAdapter iç adımı).
+            Bu event doğrudan ölçülmedi; çevresindeki gözlemlenen event'lerden çıkarıldı (ör. validator veya HandlerAdapter iç
+            adımı).
           </p>
         )}
       </div>
@@ -66,10 +69,20 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
         {event.methodName && <Row label="Method">{event.methodName}()</Row>}
         {event.annotation && <Row label="Annotation">{event.annotation}</Row>}
         <Row label="Thread">{event.threadName ?? '—'}</Row>
-        <Row label="Zaman">{new Date(event.timestamp).toLocaleTimeString('tr-TR', { hour12: false, fractionalSecondDigits: 3 })}</Row>
+        <Row label="Zaman">
+          {new Date(event.timestamp).toLocaleTimeString('tr-TR', { hour12: false, fractionalSecondDigits: 3 })}
+        </Row>
         {event.durationMicros != null && <Row label="Süre">{formatMicros(event.durationMicros)}</Row>}
-        {event.transactionId && <Row label="Transaction">{event.transactionId}{event.transactionStatus ? ` · ${event.transactionStatus}` : ''}</Row>}
-        <Row label="Span">{event.spanId}{event.parentSpanId ? ` ← ${event.parentSpanId}` : ''}</Row>
+        {event.transactionId && (
+          <Row label="Transaction">
+            {event.transactionId}
+            {event.transactionStatus ? ` · ${event.transactionStatus}` : ''}
+          </Row>
+        )}
+        <Row label="Span">
+          {event.spanId}
+          {event.parentSpanId ? ` ← ${event.parentSpanId}` : ''}
+        </Row>
       </dl>
 
       {event.explanation && (
@@ -80,16 +93,18 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
       )}
 
       {event.sqlStatement && <Code title="SQL" text={event.sqlStatement} />}
-      {event.queryParameters && event.queryParameters.length > 0 && (
-        <Row label="Parametreler">{event.queryParameters}</Row>
-      )}
+      {event.queryParameters && event.queryParameters.length > 0 && <Row label="Parametreler">{event.queryParameters}</Row>}
 
       {changes && Object.keys(changes).length > 0 && (
         <div>
           <p className="mb-1 text-[11px] font-semibold text-muted uppercase">Dirty checking: değişen alanlar</p>
           <table className="w-full border-collapse font-mono text-[11px]">
             <thead>
-              <tr className="text-left text-muted"><th className="py-1 pr-2">alan</th><th className="pr-2">önce</th><th>sonra</th></tr>
+              <tr className="text-left text-muted">
+                <th className="py-1 pr-2">alan</th>
+                <th className="pr-2">önce</th>
+                <th>sonra</th>
+              </tr>
             </thead>
             <tbody>
               {Object.entries(changes).map(([field, change]) => (
@@ -112,12 +127,25 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
       {layerDurations.length > 0 && (
         <div>
           <p className="mb-1 text-[11px] font-semibold text-muted uppercase">Katman başına en uzun süre (bu trace)</p>
-          <p className="mb-2 text-[11px] text-muted">Süreler kapsayıcıdır: controller süresi service süresini içerir, toplanmaz.</p>
+          <p className="mb-2 text-[11px] text-muted">
+            Süreler kapsayıcıdır: controller süresi service süresini içerir, toplanmaz.
+          </p>
           <div style={{ height: Math.max(80, layerDurations.length * 22) }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={layerDurations.map((d) => ({ ...d, name: LAYER_META[d.layer].label, ms: d.micros / 1000 }))} layout="vertical" margin={{ left: 0, right: 16 }}>
+              <BarChart
+                data={layerDurations.map((d) => ({ ...d, name: LAYER_META[d.layer].label, ms: d.micros / 1000 }))}
+                layout="vertical"
+                margin={{ left: 0, right: 16 }}
+              >
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 10, fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={110}
+                  tick={{ fontSize: 10, fill: 'var(--muted)' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <Tooltip
                   cursor={{ fill: 'var(--surface-2)' }}
                   contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11 }}

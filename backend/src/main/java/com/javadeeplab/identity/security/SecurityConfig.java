@@ -38,28 +38,37 @@ import io.micrometer.observation.ObservationRegistry;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http,
-                                               JwtAuthenticationConverter jwtAuthenticationConverter,
-                                               ProblemDetailSecurityHandlers problemHandlers) throws Exception {
-        http
-                .csrf(csrf -> csrf.disable())
-                .cors(cors -> { })
+    SecurityFilterChain apiSecurityFilterChain(
+            HttpSecurity http,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            ProblemDetailSecurityHandlers problemHandlers)
+            throws Exception {
+        http.csrf(csrf -> csrf.disable())
+                .cors(cors -> {})
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login").permitAll()
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
+                                HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login")
+                        .permitAll()
                         .requestMatchers("/api/v1/traces/**", "/api/v1/sources/**", "/api/v1/security/filter-chain")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
-                                "/actuator/health/**", "/actuator/info", "/error").permitAll()
-                        .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-                        .authenticationEntryPoint(problemHandlers)
-                        .accessDeniedHandler(problemHandlers))
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(problemHandlers)
-                        .accessDeniedHandler(problemHandlers));
+                        .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
+                        .permitAll()
+                        .requestMatchers(
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/actuator/health/**",
+                                "/actuator/info",
+                                "/error")
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                                .authenticationEntryPoint(problemHandlers)
+                                .accessDeniedHandler(problemHandlers))
+                .exceptionHandling(exceptions ->
+                        exceptions.authenticationEntryPoint(problemHandlers).accessDeniedHandler(problemHandlers));
         return http.build();
     }
 
@@ -74,8 +83,10 @@ public class SecurityConfig {
      * visible to the Learning Trace Engine like the rest of Spring Security.
      */
     @Bean
-    AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder,
-                                                ObservationRegistry observationRegistry) {
+    AuthenticationManager authenticationManager(
+            UserDetailsService userDetailsService,
+            PasswordEncoder passwordEncoder,
+            ObservationRegistry observationRegistry) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         return new ObservationAuthenticationManager(observationRegistry, new ProviderManager(provider));
@@ -86,8 +97,16 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(properties.corsAllowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Last-Event-ID",
-                "X-Lab-Session", "X-Lab-Id", "X-Lab-Scenario", "If-Match", "If-None-Match"));
+        config.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "Last-Event-ID",
+                "X-Lab-Session",
+                "X-Lab-Id",
+                "X-Lab-Scenario",
+                "If-Match",
+                "If-None-Match"));
         config.setExposedHeaders(List.of("X-Trace-Id", "ETag", "Location"));
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

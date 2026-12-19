@@ -27,8 +27,8 @@ export function HomePage() {
         <section className="space-y-3">
           <h1 className="text-2xl font-semibold tracking-tight">Java Deep Lab</h1>
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            Bir isteğin Servlet Filter'dan PostgreSQL commit'ine kadar gerçekten nereden geçtiğini canlı izle. Ekrandaki her
-            event backend'in o an ürettiği gerçek bir gözlemdir; doğrudan ölçülemeyen adımlar "çıkarım" olarak işaretlenir.
+            Bir isteğin Servlet Filter'dan PostgreSQL commit'ine kadar gerçekten nereden geçtiğini canlı izle. Ekrandaki her event
+            backend'in o an ürettiği gerçek bir gözlemdir; doğrudan ölçülemeyen adımlar "çıkarım" olarak işaretlenir.
           </p>
           <Link
             to="/labs/product-crud"
@@ -55,7 +55,9 @@ export function HomePage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium">{module.title}</span>
-                      <span className="ml-auto"><ModuleStatusBadge status={module.status} /></span>
+                      <span className="ml-auto">
+                        <ModuleStatusBadge status={module.status} />
+                      </span>
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted">{module.description}</p>
                   </div>

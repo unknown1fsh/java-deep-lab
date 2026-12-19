@@ -20,10 +20,13 @@ import jakarta.validation.constraints.Size;
 public record PatchProductRequest(
         @Size(min = 1, max = 200) String name,
         @Size(max = 2000) String description,
+
         @DecimalMin("0.00") @Digits(integer = 17, fraction = 2) BigDecimal price,
+
         @Pattern(regexp = "[A-Z]{3}", message = "must be an ISO-4217 code") String currency,
+
         @PositiveOrZero Integer stockQuantity,
         Long categoryId,
         ProductStatus status,
-        @Schema(description = "GET ile okunan version değeri", example = "0") @NotNull Long version) {
-}
+
+        @Schema(description = "GET ile okunan version değeri", example = "0") @NotNull Long version) {}

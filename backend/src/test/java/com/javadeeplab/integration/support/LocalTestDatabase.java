@@ -20,8 +20,7 @@ public final class LocalTestDatabase {
 
     private static final String DEFAULT_DATABASE = "javadeeplab";
 
-    private LocalTestDatabase() {
-    }
+    private LocalTestDatabase() {}
 
     /** True when the test JVM runs in local-db mode ({@code -Dtest.db=local}, set by the local-db Maven profile). */
     public static boolean enabled() {
@@ -29,8 +28,7 @@ public final class LocalTestDatabase {
     }
 
     /** Connection details for the local test database (guard-checked database name). */
-    public record Jdbc(String url, String username, String password) {
-    }
+    public record Jdbc(String url, String username, String password) {}
 
     /** Resolves the local test database connection, refusing unsafe database names (see class docs). */
     public static Jdbc resolve() {
@@ -55,11 +53,12 @@ public final class LocalTestDatabase {
     static void requireTestDatabase(String testDatabase, String applicationDatabase) {
         if (!testDatabase.endsWith(TEST_DATABASE_SUFFIX) || TEST_DATABASE_SUFFIX.equals(testDatabase)) {
             throw new IllegalStateException(("Local test database '%s' must have a name ending with '%s' "
-                    + "(override with JDL_TEST_DB_NAME).").formatted(testDatabase, TEST_DATABASE_SUFFIX));
+                            + "(override with JDL_TEST_DB_NAME).")
+                    .formatted(testDatabase, TEST_DATABASE_SUFFIX));
         }
         if (testDatabase.equals(applicationDatabase)) {
             throw new IllegalStateException(("Local test database '%s' is the application database; "
-                    + "resetSchema would wipe it. Point JDL_TEST_DB_NAME at a '*%s' database.")
+                            + "resetSchema would wipe it. Point JDL_TEST_DB_NAME at a '*%s' database.")
                     .formatted(testDatabase, TEST_DATABASE_SUFFIX));
         }
     }

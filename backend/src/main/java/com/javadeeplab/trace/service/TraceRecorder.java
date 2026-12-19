@@ -28,8 +28,8 @@ public class TraceRecorder {
     private final TraceSanitizer sanitizer;
     private final boolean enabled;
 
-    public TraceRecorder(TraceStore store, TraceStreamService stream, TraceSanitizer sanitizer,
-                         TraceProperties properties) {
+    public TraceRecorder(
+            TraceStore store, TraceStreamService stream, TraceSanitizer sanitizer, TraceProperties properties) {
         this.store = store;
         this.stream = stream;
         this.sanitizer = sanitizer;
@@ -77,8 +77,10 @@ public class TraceRecorder {
                 .transactionId(draft.transactionId() != null ? draft.transactionId() : context.currentTransactionId())
                 .inputSummary(sanitizer.truncate(draft.inputSummary()))
                 .outputSummary(sanitizer.truncate(draft.outputSummary()))
-                .sourceReference(draft.sourceReference() != null ? draft.sourceReference()
-                        : sourceReference(draft.className(), draft.methodName()))
+                .sourceReference(
+                        draft.sourceReference() != null
+                                ? draft.sourceReference()
+                                : sourceReference(draft.className(), draft.methodName()))
                 .build();
         if (event.eventType() == EventType.SQL) {
             context.getSqlCount().incrementAndGet();

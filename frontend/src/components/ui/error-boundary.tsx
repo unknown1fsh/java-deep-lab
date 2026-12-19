@@ -61,7 +61,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 }
 
-export function PanelErrorFallback({ name, error, onRetry, showDetails }: {
+export function PanelErrorFallback({
+  name,
+  error,
+  onRetry,
+  showDetails,
+}: {
   name: string
   error: Error
   onRetry: () => void

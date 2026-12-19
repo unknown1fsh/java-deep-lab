@@ -62,8 +62,18 @@ export function useScenarioRunner(sessionId: string, laboratoryId: string) {
       let failed = false
       for (const [index, step] of scenario.steps.entries()) {
         const base: StepResult = {
-          index, label: step.label, actor: step.actor, method: step.method, path: step.path, requestBody: null,
-          status: null, expectStatus: step.expectStatus, matched: null, body: null, traceId: null, durationMs: null,
+          index,
+          label: step.label,
+          actor: step.actor,
+          method: step.method,
+          path: step.path,
+          requestBody: null,
+          status: null,
+          expectStatus: step.expectStatus,
+          matched: null,
+          body: null,
+          traceId: null,
+          durationMs: null,
           error: null,
         }
         try {
@@ -79,8 +89,13 @@ export function useScenarioRunner(sessionId: string, laboratoryId: string) {
           })
           context.stepBodies.push(response.body)
           const result: StepResult = {
-            ...base, path, requestBody: body ?? null, status: response.status, body: response.body,
-            traceId: response.traceId, durationMs: response.durationMs,
+            ...base,
+            path,
+            requestBody: body ?? null,
+            status: response.status,
+            body: response.body,
+            traceId: response.traceId,
+            durationMs: response.durationMs,
             matched: step.expectStatus == null ? null : response.status === step.expectStatus,
           }
           setResults((previous) => [...previous, result])

@@ -19,7 +19,12 @@ function renderAt(path: string, showDetails?: boolean) {
   const router = createMemoryRouter(
     [
       {
-        element: <div><nav>Kenar çubuğu</nav><Outlet /></div>,
+        element: (
+          <div>
+            <nav>Kenar çubuğu</nav>
+            <Outlet />
+          </div>
+        ),
         errorElement: <RouteErrorPage showDetails={showDetails} />,
         children: [
           {
@@ -35,7 +40,7 @@ function renderAt(path: string, showDetails?: boolean) {
 }
 
 describe('RouteErrorPage', () => {
-  it('replaces React Router\'s raw error screen and keeps the shell', () => {
+  it("replaces React Router's raw error screen and keeps the shell", () => {
     renderAt('/crash')
     expect(screen.getByRole('heading', { name: 'Beklenmeyen bir hata oluştu' })).toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()

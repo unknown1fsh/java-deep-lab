@@ -26,19 +26,20 @@ import com.javadeeplab.shared.exception.ResourceNotFoundException;
 @Service
 public class SourceCodeServiceImpl implements SourceCodeService {
 
-    private static final Pattern CLASS_NAME = Pattern.compile(
-            "com\\.javadeeplab(\\.[a-z][a-z0-9_]*)*\\.[A-Z][A-Za-z0-9_]*(\\$[A-Za-z0-9_]+)*");
+    private static final Pattern CLASS_NAME =
+            Pattern.compile("com\\.javadeeplab(\\.[a-z][a-z0-9_]*)*\\.[A-Z][A-Za-z0-9_]*(\\$[A-Za-z0-9_]+)*");
     private static final Pattern METHOD_DECLARATION = Pattern.compile(
             "^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:public|protected|private|static|final|default|synchronized|abstract|\\s)*"
-                    + "[\\w<>\\[\\],.?\\s]+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
-    private static final java.util.Set<String> KEYWORDS = java.util.Set.of(
-            "if", "for", "while", "switch", "catch", "return", "new", "throw", "else", "synchronized");
+                    + "[\\w<>\\[\\],.?\\s]+\\s+(\\w+)\\s*\\(",
+            Pattern.MULTILINE);
+    private static final java.util.Set<String> KEYWORDS =
+            java.util.Set.of("if", "for", "while", "switch", "catch", "return", "new", "throw", "else", "synchronized");
 
     @Override
     public SourceFile load(String className) {
         if (className == null || !CLASS_NAME.matcher(className).matches()) {
-            throw new BusinessException(ErrorCode.MALFORMED_REQUEST,
-                    "className must be a fully qualified class inside com.javadeeplab");
+            throw new BusinessException(
+                    ErrorCode.MALFORMED_REQUEST, "className must be a fully qualified class inside com.javadeeplab");
         }
         String outerClass = className.contains("$") ? className.substring(0, className.indexOf('$')) : className;
         String path = "lab-sources/" + outerClass.replace('.', '/') + ".java";
@@ -48,8 +49,8 @@ public class SourceCodeServiceImpl implements SourceCodeService {
         }
         try (InputStream in = resource.getInputStream()) {
             String content = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            return new SourceFile(outerClass, path.substring("lab-sources/".length()), "java", content,
-                    methodLines(content));
+            return new SourceFile(
+                    outerClass, path.substring("lab-sources/".length()), "java", content, methodLines(content));
         } catch (IOException ex) {
             throw new IllegalStateException("Cannot read " + path, ex);
         }
@@ -64,7 +65,11 @@ public class SourceCodeServiceImpl implements SourceCodeService {
             if (KEYWORDS.contains(name)) {
                 continue;
             }
-            int line = 1 + (int) content.substring(0, matcher.start(1)).chars().filter(c -> c == '\n').count();
+            int line = 1
+                    + (int) content.substring(0, matcher.start(1))
+                            .chars()
+                            .filter(c -> c == '\n')
+                            .count();
             lines.putIfAbsent(name, line);
         }
         return lines;

@@ -26,8 +26,14 @@ import net.ttddyy.dsproxy.proxy.ParameterSetOperation;
  */
 public class JdbcTraceListener implements QueryExecutionListener, MethodExecutionListener {
 
-    private static final Set<String> CONNECTION_METHODS = Set.of("commit", "rollback", "setAutoCommit",
-            "setReadOnly", "setTransactionIsolation", "setSavepoint", "releaseSavepoint");
+    private static final Set<String> CONNECTION_METHODS = Set.of(
+            "commit",
+            "rollback",
+            "setAutoCommit",
+            "setReadOnly",
+            "setTransactionIsolation",
+            "setSavepoint",
+            "releaseSavepoint");
 
     private final Supplier<TraceRecorder> recorderSupplier;
 
@@ -69,12 +75,16 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
                     .sqlStatement(sql)
                     .queryParameters(params)
                     .className("java.sql.PreparedStatement")
-                    .methodName(execInfo.getMethod() == null ? "execute" : execInfo.getMethod().getName())
+                    .methodName(
+                            execInfo.getMethod() == null
+                                    ? "execute"
+                                    : execInfo.getMethod().getName())
                     .outputSummary(execInfo.isSuccess() ? null : String.valueOf(execInfo.getThrowable()))
                     .data(data)
-                    .explanation(execInfo.isSuccess()
-                            ? "Hibernate'in ürettiği SQL, HikariCP bağlantısı üzerinden PostgreSQL JDBC driver'ına gitti."
-                            : "Veritabanı bu SQL'i reddetti: " + rootMessage(execInfo.getThrowable()))
+                    .explanation(
+                            execInfo.isSuccess()
+                                    ? "Hibernate'in ürettiği SQL, HikariCP bağlantısı üzerinden PostgreSQL JDBC driver'ına gitti."
+                                    : "Veritabanı bu SQL'i reddetti: " + rootMessage(execInfo.getThrowable()))
                     .educationalNote(note(sql)));
         }
     }
@@ -88,7 +98,8 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
     public void afterMethod(MethodExecutionContext context) {
         String method = context.getMethod().getName();
         TraceRecorder recorder = recorderSupplier.get();
-        if (!recorder.isActive() || !CONNECTION_METHODS.contains(method)
+        if (!recorder.isActive()
+                || !CONNECTION_METHODS.contains(method)
                 || !(context.getTarget() instanceof java.sql.Connection)) {
             return;
         }
@@ -100,13 +111,16 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
                 .className("java.sql.Connection")
                 .methodName(method)
                 .data(Map.of("method", method, "arguments", args))
-                .explanation(switch (method) {
-                    case "commit" -> "JDBC COMMIT veritabanına gönderildi. PostgreSQL değişiklikleri kalıcı yaptı.";
-                    case "rollback" -> "JDBC ROLLBACK veritabanına gönderildi. PostgreSQL değişiklikleri attı.";
-                    case "setAutoCommit" -> "autoCommit değiştirildi; false = transaction'ı uygulama yönetiyor.";
-                    case "setReadOnly" -> "Bağlantı read-only işaretlendi/işareti kaldırıldı.";
-                    default -> "JDBC connection çağrısı: " + method;
-                }));
+                .explanation(
+                        switch (method) {
+                            case "commit" ->
+                                "JDBC COMMIT veritabanına gönderildi. PostgreSQL değişiklikleri kalıcı yaptı.";
+                            case "rollback" -> "JDBC ROLLBACK veritabanına gönderildi. PostgreSQL değişiklikleri attı.";
+                            case "setAutoCommit" ->
+                                "autoCommit değiştirildi; false = transaction'ı uygulama yönetiyor.";
+                            case "setReadOnly" -> "Bağlantı read-only işaretlendi/işareti kaldırıldı.";
+                            default -> "JDBC connection çağrısı: " + method;
+                        }));
     }
 
     private static String formatParameters(QueryInfo query) {
@@ -137,7 +151,7 @@ public class JdbcTraceListener implements QueryExecutionListener, MethodExecutio
 
     private static String tableHint(String sql) {
         String lower = sql.toLowerCase(Locale.ROOT);
-        for (String keyword : new String[]{" from ", "insert into ", "update ", "delete from ", "truncate "}) {
+        for (String keyword : new String[] {" from ", "insert into ", "update ", "delete from ", "truncate "}) {
             int i = lower.indexOf(keyword);
             if (i >= 0) {
                 String rest = lower.substring(i + keyword.length()).trim();

@@ -1,7 +1,6 @@
 package com.javadeeplab.ecommerce.product.lab;
 
 import java.sql.Connection;
-
 import javax.sql.DataSource;
 
 import org.springframework.boot.ApplicationArguments;
@@ -31,8 +30,8 @@ public class ProductCrudLabResetHandler implements LaboratoryResetHandler, Appli
     private final ProductRepository productRepository;
     private final TransactionTemplate transactionTemplate;
 
-    public ProductCrudLabResetHandler(DataSource dataSource, ProductRepository productRepository,
-                                      PlatformTransactionManager transactionManager) {
+    public ProductCrudLabResetHandler(
+            DataSource dataSource, ProductRepository productRepository, PlatformTransactionManager transactionManager) {
         this.dataSource = dataSource;
         this.productRepository = productRepository;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -48,8 +47,9 @@ public class ProductCrudLabResetHandler implements LaboratoryResetHandler, Appli
     public ResetResult reset() {
         Connection connection = DataSourceUtils.getConnection(dataSource);
         new ResourceDatabasePopulator(SEED).populate(connection);
-        return new ResetResult(LABORATORY_ID, "product table truncated and re-seeded with "
-                + productRepository.count() + " synthetic products");
+        return new ResetResult(
+                LABORATORY_ID,
+                "product table truncated and re-seeded with " + productRepository.count() + " synthetic products");
     }
 
     /** First start: seed only when the table is empty, never overwrite user experiments. */

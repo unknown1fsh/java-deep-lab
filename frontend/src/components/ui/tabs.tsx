@@ -8,7 +8,12 @@ export interface TabItem {
 }
 
 /** Accessible tabs (WAI-ARIA pattern: roving arrow keys). */
-export function Tabs({ items, value, onChange, className }: {
+export function Tabs({
+  items,
+  value,
+  onChange,
+  className,
+}: {
   items: TabItem[]
   value: string
   onChange: (id: string) => void
@@ -27,7 +32,11 @@ export function Tabs({ items, value, onChange, className }: {
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      <div role="tablist" onKeyDown={onKeyDown} className="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-border bg-surface-2/60 px-2 scrollbar-thin">
+      <div
+        role="tablist"
+        onKeyDown={onKeyDown}
+        className="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-border bg-surface-2/60 px-2 scrollbar-thin"
+      >
         {items.map((item) => {
           const selected = item.id === active.id
           return (

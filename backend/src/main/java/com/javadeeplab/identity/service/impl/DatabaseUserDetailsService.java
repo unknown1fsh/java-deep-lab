@@ -29,7 +29,8 @@ public class DatabaseUserDetailsService implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) {
-        User user = userRepository.findWithAuthoritiesByUsername(username)
+        User user = userRepository
+                .findWithAuthoritiesByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Bad credentials"));
         Set<String> authorities = new TreeSet<>();
         user.getRoles().forEach(role -> {
@@ -40,7 +41,8 @@ public class DatabaseUserDetailsService implements UserDetailsService {
                 .password(user.getPasswordHash())
                 .disabled(!user.isEnabled())
                 .accountLocked(user.isLocked())
-                .authorities(authorities.stream().map(SimpleGrantedAuthority::new).toList())
+                .authorities(
+                        authorities.stream().map(SimpleGrantedAuthority::new).toList())
                 .build();
     }
 }

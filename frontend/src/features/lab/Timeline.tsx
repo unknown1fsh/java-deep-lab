@@ -48,13 +48,21 @@ export function Timeline({ events, index }: { events: TraceEvent[]; index: numbe
           >
             <span className="text-right text-muted">#{event.sequence}</span>
             <span className="text-muted">+{Math.max(0, Date.parse(event.timestamp) - start)} ms</span>
-            <span className="truncate" style={{ color: meta.color }}>{meta.label}</span>
+            <span className="truncate" style={{ color: meta.color }}>
+              {meta.label}
+            </span>
             <span className="flex min-w-0 items-center gap-1.5 font-sans">
-              <span className="size-1.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[event.status] }} aria-label={event.status} />
+              <span
+                className="size-1.5 shrink-0 rounded-full"
+                style={{ background: STATUS_COLOR[event.status] }}
+                aria-label={event.status}
+              />
               <span className="truncate">{event.title}</span>
             </span>
             {event.observationType === 'OBSERVED' ? <span /> : <ObservationBadge type={event.observationType} />}
-            <span className="text-right text-muted">{event.durationMicros != null ? formatMicros(event.durationMicros) : ''}</span>
+            <span className="text-right text-muted">
+              {event.durationMicros != null ? formatMicros(event.durationMicros) : ''}
+            </span>
           </li>
         )
       })}

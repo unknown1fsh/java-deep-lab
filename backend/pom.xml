@@ -185,6 +185,31 @@
                     </excludes>
                 </configuration>
             </plugin>
+            <!-- Issue #8: format gate. palantir-java-format is the closest full formatter to the
+                 existing style (4-space indent). CI runs spotless:check; apply changes with
+                 ./mvnw spotless:apply. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>3.12.0</version>
+                <configuration>
+                    <java>
+                        <includes>
+                            <include>src/main/java/**/*.java</include>
+                            <include>src/test/java/**/*.java</include>
+                        </includes>
+                        <palantirJavaFormat>
+                            <version>2.103.0</version>
+                        </palantirJavaFormat>
+                        <importOrder>
+                            <!-- static, java, org, com — IntelliJ default order the codebase already uses. -->
+                            <order>\#,java,org,com</order>
+                        </importOrder>
+                        <removeUnusedImports/>
+                        <formatAnnotations/>
+                    </java>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 

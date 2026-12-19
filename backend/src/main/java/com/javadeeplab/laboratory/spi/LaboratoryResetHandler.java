@@ -11,6 +11,5 @@ public interface LaboratoryResetHandler {
     /** Restores the laboratory data to its seed state. Must be transactional and idempotent. */
     ResetResult reset();
 
-    record ResetResult(String laboratoryId, String summary) {
-    }
+    record ResetResult(String laboratoryId, String summary) {}
 }

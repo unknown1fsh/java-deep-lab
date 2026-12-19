@@ -21,6 +21,7 @@ public record IdentityProperties(
     public record Demo(
             @DefaultValue("false") boolean enabled,
             String password,
-            @DefaultValue({"admin", "manager", "customer", "auditor", "locked.user"}) List<String> usernames) {
-    }
+
+            @DefaultValue({"admin", "manager", "customer", "auditor", "locked.user"})
+            List<String> usernames) {}
 }

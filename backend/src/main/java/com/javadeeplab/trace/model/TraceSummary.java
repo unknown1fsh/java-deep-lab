@@ -15,5 +15,4 @@ public record TraceSummary(
         int eventCount,
         int sqlCount,
         Instant startedAt,
-        boolean completed) {
-}
+        boolean completed) {}

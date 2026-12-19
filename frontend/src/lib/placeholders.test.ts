@@ -25,8 +25,9 @@ describe('placeholders', () => {
   })
 
   it('url-encodes values inserted into paths', () => {
-    expect(resolvePath('/api/v1/products?sort={{param.sku}},desc&x={{random}}', { ...context, params: { sku: 'a b' } }))
-      .toBe('/api/v1/products?sort=a%20b,desc&x=R4ND0M')
+    expect(resolvePath('/api/v1/products?sort={{param.sku}},desc&x={{random}}', { ...context, params: { sku: 'a b' } })).toBe(
+      '/api/v1/products?sort=a%20b,desc&x=R4ND0M',
+    )
   })
 
   it('fails loudly for unknown parameters and steps that have not run', () => {

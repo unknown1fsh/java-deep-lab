@@ -36,8 +36,9 @@ public class ProblemDetailSecurityHandlers implements AuthenticationEntryPoint, 
     }
 
     @Override
-    public void commence(HttpServletRequest request, HttpServletResponse response,
-                         AuthenticationException authException) throws IOException {
+    public void commence(
+            HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
+            throws IOException {
         bearerEntryPoint.commence(request, response, authException);
         String detail = request.getHeader("Authorization") == null
                 ? "Authentication is required: send 'Authorization: Bearer <token>'"
@@ -46,11 +47,16 @@ public class ProblemDetailSecurityHandlers implements AuthenticationEntryPoint, 
     }
 
     @Override
-    public void handle(HttpServletRequest request, HttpServletResponse response,
-                       AccessDeniedException accessDeniedException) throws IOException {
+    public void handle(
+            HttpServletRequest request, HttpServletResponse response, AccessDeniedException accessDeniedException)
+            throws IOException {
         bearerDeniedHandler.handle(request, response, accessDeniedException);
-        write(response, ProblemDetailFactory.create(ErrorCode.ACCESS_DENIED,
-                "You do not have permission to access this resource", request.getRequestURI()));
+        write(
+                response,
+                ProblemDetailFactory.create(
+                        ErrorCode.ACCESS_DENIED,
+                        "You do not have permission to access this resource",
+                        request.getRequestURI()));
     }
 
     private void write(HttpServletResponse response, ProblemDetail problem) throws IOException {
