@@ -36,18 +36,18 @@ describe('ErrorBoundary', () => {
         </ErrorBoundary>
       </>,
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('SQL paneli görüntülenemedi')
+    expect(screen.getByRole('alert')).toHaveTextContent('The SQL panel could not be rendered')
     expect(screen.getByText('Inspector içeriği')).toBeInTheDocument()
   })
 
-  it('retries when the user clicks "Tekrar dene"', async () => {
+  it('retries when the user clicks "Try again"', async () => {
     render(
       <ErrorBoundary name="SQL">
         <Bomb />
       </ErrorBoundary>,
     )
     shouldThrow = false
-    await userEvent.click(screen.getByRole('button', { name: /Tekrar dene/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
     expect(screen.getByText('SQL içeriği')).toBeInTheDocument()
   })
 

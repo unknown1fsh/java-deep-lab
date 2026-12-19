@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { FlaskConical } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useCatalog } from '@/hooks/queries'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/uiStore'
@@ -17,12 +18,13 @@ const STATUS_DOT: Record<string, string> = {
 }
 
 export function Sidebar() {
+  const { t } = useTranslation()
   const collapsed = useUiStore((s) => s.sidebarCollapsed)
   const { data, isError } = useCatalog()
 
   return (
     <nav
-      aria-label="Laboratuvar modülleri"
+      aria-label={t('nav.modules')}
       className={cn(
         'flex h-full shrink-0 flex-col border-r border-border bg-surface transition-[width]',
         collapsed ? 'w-14' : 'w-64',
@@ -33,7 +35,7 @@ export function Sidebar() {
         {!collapsed && <span className="text-sm font-semibold tracking-tight">Java Deep Lab</span>}
       </NavLink>
       <div className="min-h-0 flex-1 overflow-y-auto py-2 scrollbar-thin">
-        {isError && !collapsed && <p className="px-4 text-xs text-err">Katalog yüklenemedi. Backend çalışıyor mu?</p>}
+        {isError && !collapsed && <p className="px-4 text-xs text-err">{t('errors.catalogLoadFailed')}</p>}
         {data?.groups.map((group) => (
           <div key={group.id} className="mb-2">
             {!collapsed && (
@@ -72,15 +74,15 @@ export function Sidebar() {
         <div className="flex shrink-0 gap-3 border-t border-border px-4 py-2 text-[10px] text-muted">
           <span className="flex items-center gap-1">
             <span className="size-1.5 rounded-full bg-ok" />
-            Hazır
+            {t('status.available')}
           </span>
           <span className="flex items-center gap-1">
             <span className="size-1.5 rounded-full bg-warn" />
-            Kısmi
+            {t('status.partial')}
           </span>
           <span className="flex items-center gap-1">
             <span className="size-1.5 rounded-full bg-border" />
-            Planlandı
+            {t('status.planned')}
           </span>
         </div>
       )}

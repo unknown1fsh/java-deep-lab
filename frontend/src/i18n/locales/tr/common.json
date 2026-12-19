@@ -1,0 +1,47 @@
+{
+  "nav": {
+    "modules": "Laboratuvar modülleri"
+  },
+  "actions": {
+    "reload": "Yeniden yükle",
+    "home": "Ana sayfa",
+    "tryAgain": "Tekrar dene"
+  },
+  "status": {
+    "available": "Hazır",
+    "partial": "Kısmi",
+    "planned": "Planlandı"
+  },
+  "errors": {
+    "unexpectedTitle": "Beklenmeyen bir hata oluştu",
+    "routeBody": "Bu sayfa görüntülenirken bir sorun çıktı. Sayfayı yeniden yüklemeyi dene; sorun sürerse ana sayfaya dön.",
+    "panelTitle": "{{name}} paneli görüntülenemedi",
+    "panelBody": "Diğer paneller ve canlı trace akışı çalışmaya devam ediyor. Başka bir event seçmek de paneli yeniden dener.",
+    "catalogLoadFailed": "Katalog yüklenemedi. Backend çalışıyor mu?"
+  },
+  "pageNotFound": "Sayfa bulunamadı",
+  "topbar": {
+    "toggleSidebar": "Kenar çubuğunu daralt/genişlet ( [ )",
+    "searchPlaceholder": "Laboratuvar, senaryo ara…",
+    "sessionTitle": "Bu sekmenin lab oturumu: trace akışı sadece bu oturumun isteklerini gösterir",
+    "eventCount": "· {{count}} event",
+    "toLightTheme": "Açık temaya geç",
+    "toDarkTheme": "Koyu temaya geç",
+    "languageAria": "Dil",
+    "stream": {
+      "connecting": "Bağlanıyor",
+      "live": "Canlı trace akışı",
+      "reconnecting": "Yeniden bağlanıyor",
+      "offline": "Bağlantı yok"
+    }
+  },
+  "palette": {
+    "ariaLabel": "Komut paleti",
+    "placeholder": "Modül veya senaryo ara…",
+    "searchAria": "Ara",
+    "noResults": "Sonuç yok",
+    "scenarioSuffix": "senaryo",
+    "changeLanguage": "Dili değiştir",
+    "languageEntrySubtitle": "English · Türkçe"
+  }
+}

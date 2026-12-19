@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { OBSERVATION_META } from '@/lib/trace'
 import type { ObservationType } from '@/types/trace'
@@ -46,15 +47,25 @@ export function ObservationBadge({ type, compact = false }: { type: ObservationT
   )
 }
 
-const MODULE_STATUS: Record<string, { label: string; color: string }> = {
-  AVAILABLE: { label: 'Hazır', color: 'var(--ok)' },
-  PARTIAL: { label: 'Kısmi', color: 'var(--warn)' },
-  PLANNED: { label: 'Planlandı', color: 'var(--muted)' },
+const MODULE_STATUS_COLOR: Record<string, string> = {
+  AVAILABLE: 'var(--ok)',
+  PARTIAL: 'var(--warn)',
+  PLANNED: 'var(--muted)',
+}
+
+const MODULE_STATUS_KEY: Record<string, 'available' | 'partial' | 'planned'> = {
+  AVAILABLE: 'available',
+  PARTIAL: 'partial',
+  PLANNED: 'planned',
 }
 
 export function ModuleStatusBadge({ status }: { status: string }) {
-  const meta = MODULE_STATUS[status] ?? MODULE_STATUS.PLANNED
-  return <Badge color={meta.color}>{meta.label}</Badge>
+  const { t } = useTranslation()
+  return (
+    <Badge color={MODULE_STATUS_COLOR[status] ?? MODULE_STATUS_COLOR.PLANNED}>
+      {t(`status.${MODULE_STATUS_KEY[status] ?? 'planned'}`)}
+    </Badge>
+  )
 }
 
 export function HttpStatusBadge({ status }: { status: number | null }) {

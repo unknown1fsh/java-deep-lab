@@ -42,11 +42,23 @@ function renderAt(path: string, showDetails?: boolean) {
 describe('RouteErrorPage', () => {
   it("replaces React Router's raw error screen and keeps the shell", () => {
     renderAt('/crash')
-    expect(screen.getByRole('heading', { name: 'Beklenmeyen bir hata oluştu' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'An unexpected error occurred' })).toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
     expect(screen.getByText('Kenar çubuğu')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Ana sayfa/ })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('href', '/')
     expect(consoleError).toHaveBeenCalled()
+  })
+
+  it('renders in Turkish when the language is switched', async () => {
+    const { i18n } = await import('@/i18n')
+    await i18n.changeLanguage('tr')
+    try {
+      renderAt('/crash')
+      expect(screen.getByRole('heading', { name: 'Beklenmeyen bir hata oluştu' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Ana sayfa/ })).toHaveAttribute('href', '/')
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('hides error details unless enabled', () => {
