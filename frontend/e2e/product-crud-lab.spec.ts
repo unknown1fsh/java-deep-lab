@@ -106,12 +106,14 @@ test('language: English by default, one click to Turkish, choice survives a relo
   await expect(page.getByRole('heading', { level: 1, name: 'Java Deep Lab' })).toBeVisible()
   await expect(page.getByText(/Watch where a request really goes/)).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await page.screenshot({ path: 'test-results/language-en.png' })
 
   // One click switches the whole UI without a reload.
   await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'tr' }).click()
   await expect(page.getByText(/Servlet Filter'dan PostgreSQL commit'ine kadar/)).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
   await expect(page.getByText(/Watch where a request really goes/)).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/language-tr.png' })
 
   // The choice is remembered across reloads (localStorage).
   await page.reload()
