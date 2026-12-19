@@ -79,6 +79,30 @@ class ProductCrudLabIntegrationTest {
     private TraceStore traceStore;
 
     @Test
+    void problemDetailsUseTheRequestedLanguage() throws Exception {
+        String session = newSession();
+        mvc.perform(get("/api/v1/products")
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "tr")
+                        .header("X-Lab-Session", session))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Kimlik doğrulama gerekli"))
+                .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+        assertThat(singleTrace(session))
+                .filteredOn(event -> event.eventType() == EventType.HTTP_REQUEST)
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.title()).isEqualTo("GET /api/v1/products");
+                    assertThat(event.explanation()).startsWith("Servlet container (Tomcat) isteği kabul etti");
+                });
+        mvc.perform(get("/api/v1/products").header(HttpHeaders.ACCEPT_LANGUAGE, "de"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Authentication required"));
+        mvc.perform(get("/api/v1/laboratories/missing").param("lang", "tr").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Kaynak bulunamadı"));
+    }
+
+    @Test
     void listingProductsProducesAnObservedTraceDownToSql() throws Exception {
         String session = newSession();
 
@@ -90,6 +114,10 @@ class ProductCrudLabIntegrationTest {
                 .andExpect(jsonPath("$.content.length()").value(greaterThanOrEqualTo(12)));
 
         List<TraceEvent> events = singleTrace(session);
+        assertThat(events)
+                .filteredOn(event -> event.eventType() == EventType.HTTP_REQUEST)
+                .singleElement()
+                .satisfies(event -> assertThat(event.explanation()).startsWith("Tomcat accepted the request"));
         assertThat(events)
                 .extracting(TraceEvent::eventType)
                 .contains(

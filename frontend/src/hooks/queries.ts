@@ -1,19 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { getJson } from '@/lib/api'
 import type { LaboratoryCatalog, LaboratoryDefinition, SourceFile } from '@/types/laboratory'
 
 export function useCatalog() {
+  const { i18n } = useTranslation()
+  const language = i18n.language
   return useQuery({
-    queryKey: ['catalog'],
-    queryFn: () => getJson<LaboratoryCatalog>('/api/v1/laboratories/catalog'),
+    queryKey: ['catalog', language],
+    queryFn: () => getJson<LaboratoryCatalog>('/api/v1/laboratories/catalog', { headers: { 'Accept-Language': language } }),
     staleTime: 5 * 60_000,
   })
 }
 
 export function useLaboratory(id: string | undefined) {
+  const { i18n } = useTranslation()
+  const language = i18n.language
   return useQuery({
-    queryKey: ['laboratory', id],
-    queryFn: () => getJson<LaboratoryDefinition>(`/api/v1/laboratories/${encodeURIComponent(id ?? '')}`),
+    queryKey: ['laboratory', id, language],
+    queryFn: () =>
+      getJson<LaboratoryDefinition>(`/api/v1/laboratories/${encodeURIComponent(id ?? '')}`, {
+        headers: { 'Accept-Language': language },
+      }),
     enabled: Boolean(id),
     staleTime: 5 * 60_000,
   })

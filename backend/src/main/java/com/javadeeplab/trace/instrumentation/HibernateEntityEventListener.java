@@ -20,6 +20,7 @@ import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManagerFactory;
@@ -72,10 +73,8 @@ public class HibernateEntityEventListener
                 .className(event.getEntity().getClass().getName())
                 .methodName("persist")
                 .data(data)
-                .explanation(
-                        "Entity veritabanına eklendi ve persistence context'te MANAGED durumda. "
-                                + "Bu transaction içinde aynı id ile yapılan find() SQL çalıştırmadan buradan döner (1st level cache).")
-                .educationalNote("Transient → Managed geçişi persist() ile olur."));
+                .explanation(TraceText.get("entity.inserted"))
+                .educationalNote(TraceText.get("entity.persist")));
     }
 
     @Override
@@ -108,22 +107,17 @@ public class HibernateEntityEventListener
         data.put("changes", recorder.sanitizer().maskMap(changed));
         data.put("before", before);
         data.put("after", after);
-        recorder.record(
-                TraceRecorder.event(
-                                EventType.ENTITY_EVENT,
-                                Layer.HIBERNATE,
-                                "PostUpdate " + entityName(event.getPersister()) + "#" + event.getId() + " dirty="
-                                        + changed.keySet())
-                        .status(TraceStatus.SUCCESS)
-                        .className(event.getEntity().getClass().getName())
-                        .methodName("flush")
-                        .data(data)
-                        .explanation(
-                                "Dirty checking: Hibernate flush anında entity'nin snapshot'ını mevcut değerlerle karşılaştırdı "
-                                        + "ve değişen alanlar için UPDATE çalıştırdı: " + changed.keySet())
-                        .educationalNote(
-                                "@DynamicUpdate yoksa Hibernate sadece değişen alanları değil TÜM kolonları UPDATE eder "
-                                        + "(SQL console'da kontrol et). Bu, prepared statement cache'i için bilinçli bir tercihtir."));
+        recorder.record(TraceRecorder.event(
+                        EventType.ENTITY_EVENT,
+                        Layer.HIBERNATE,
+                        "PostUpdate " + entityName(event.getPersister()) + "#" + event.getId() + " dirty="
+                                + changed.keySet())
+                .status(TraceStatus.SUCCESS)
+                .className(event.getEntity().getClass().getName())
+                .methodName("flush")
+                .data(data)
+                .explanation(TraceText.get("entity.dirtyCheck", changed.keySet()))
+                .educationalNote(TraceText.get("entity.updateColumns")));
     }
 
     @Override
@@ -146,7 +140,7 @@ public class HibernateEntityEventListener
                 .className(event.getEntity().getClass().getName())
                 .methodName("remove")
                 .data(data)
-                .explanation("Entity silindi (REMOVED). DELETE SQL'i flush anında çalıştı."));
+                .explanation(TraceText.get("entity.removed")));
     }
 
     @Override
@@ -167,10 +161,8 @@ public class HibernateEntityEventListener
                                 event.getNumberOfEntitiesProcessed(),
                                 "collectionUpdates",
                                 event.getNumberOfCollectionsProcessed()))
-                        .explanation("Hibernate persistence context'i veritabanıyla senkronize etti (flush). "
-                                + "İşlenen entity sayısı: " + event.getNumberOfEntitiesProcessed())
-                        .educationalNote("Flush ≠ commit. Flush SQL'i gönderir; commit transaction'ı kalıcı yapar. "
-                                + "Flush'tan sonra rollback hâlâ mümkündür."));
+                        .explanation(TraceText.get("entity.flush", event.getNumberOfEntitiesProcessed()))
+                        .educationalNote(TraceText.get("entity.flushNote")));
     }
 
     @Override

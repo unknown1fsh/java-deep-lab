@@ -23,7 +23,7 @@ public record PatchProductRequest(
 
         @DecimalMin("0.00") @Digits(integer = 17, fraction = 2) BigDecimal price,
 
-        @Pattern(regexp = "[A-Z]{3}", message = "must be an ISO-4217 code") String currency,
+        @Pattern(regexp = "[A-Z]{3}", message = "{validation.currency}") String currency,
 
         @PositiveOrZero Integer stockQuantity,
         Long categoryId,

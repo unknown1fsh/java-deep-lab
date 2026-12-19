@@ -10,6 +10,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.LocaleResolver;
 
 import com.javadeeplab.trace.config.TraceProperties;
 import com.javadeeplab.trace.context.TraceContext;
@@ -19,6 +20,7 @@ import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
 import com.javadeeplab.trace.service.TraceStore;
+import com.javadeeplab.trace.service.TraceText;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -44,11 +46,14 @@ public class TraceFilter extends OncePerRequestFilter {
     private final TraceRecorder recorder;
     private final TraceStore store;
     private final TraceProperties properties;
+    private final LocaleResolver localeResolver;
 
-    public TraceFilter(TraceRecorder recorder, TraceStore store, TraceProperties properties) {
+    public TraceFilter(
+            TraceRecorder recorder, TraceStore store, TraceProperties properties, LocaleResolver localeResolver) {
         this.recorder = recorder;
         this.store = store;
         this.properties = properties;
+        this.localeResolver = localeResolver;
     }
 
     @Override
@@ -77,6 +82,7 @@ public class TraceFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         context.setHttpMethod(request.getMethod());
         context.setPath(path);
+        context.setLocale(localeResolver.resolveLocale(request));
         TraceContextHolder.set(context);
         MDC.put("traceId", context.getTraceId());
         store.start(
@@ -102,11 +108,8 @@ public class TraceFilter extends OncePerRequestFilter {
                         path,
                         "query",
                         request.getQueryString() == null ? "" : request.getQueryString()))
-                .explanation("Servlet container (Tomcat) isteği kabul etti ve filter zincirine verdi. "
-                        + "TraceFilter, Spring Security'den önce çalışan bir Servlet Filter'dır.")
-                .educationalNote(
-                        "Filter'lar DispatcherServlet'ten ÖNCE çalışır; Spring MVC'nin handler bilgisine erişemez. "
-                                + "Interceptor ise DispatcherServlet içinde, handler belirlendikten sonra çalışır."));
+                .explanation(TraceText.get("servlet.request"))
+                .educationalNote(TraceText.get("servlet.filterNote")));
         context.pushSpan(rootSpan);
 
         long start = System.nanoTime();
@@ -132,7 +135,7 @@ public class TraceFilter extends OncePerRequestFilter {
                             context.getSqlCount().get(),
                             "contentType",
                             response.getContentType() == null ? "" : response.getContentType()))
-                    .explanation("Yanıt filter zincirinden geri döndü. Toplam süre: " + micros / 1000.0 + " ms."));
+                    .explanation(TraceText.get("servlet.response", micros / 1000.0)));
             store.complete(context.getTraceId(), status, micros);
             TraceContextHolder.clear();
             MDC.remove("traceId");

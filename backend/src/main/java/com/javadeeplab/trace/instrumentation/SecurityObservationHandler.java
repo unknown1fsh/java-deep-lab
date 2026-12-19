@@ -15,6 +15,7 @@ import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
+import com.javadeeplab.trace.service.TraceText;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -62,7 +63,7 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
                 .className(filter)
                 .methodName("doFilter")
                 .data(Map.of("filter", filter, "observationEvent", event.getName()))
-                .explanation("Spring Security filtresi çalıştı: " + filter + ".")
+                .explanation(TraceText.get("security.filter", filter))
                 .educationalNote(filterNote(filter)));
     }
 
@@ -105,10 +106,9 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
                 .data(data)
                 .explanation(
                         success
-                                ? "AuthenticationManager kimliği doğruladı; SecurityContext'e Authentication yerleşti."
-                                : "Kimlik doğrulanamadı → bu istek 401 ile sonuçlanacak.")
-                .educationalNote("Authentication = 'Sen kimsin?'. Başarısızlık 401 Unauthorized üretir; "
-                        + "credential'lar asla trace'e yazılmaz."));
+                                ? TraceText.get("security.authentication.yes")
+                                : TraceText.get("security.authentication.no"))
+                .educationalNote(TraceText.get("security.authenticationNote")));
     }
 
     private void recordAuthorization(AuthorizationObservationContext<?> context) {
@@ -136,10 +136,9 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
                 .data(data)
                 .explanation(
                         granted
-                                ? "AuthorizationManager erişime izin verdi."
-                                : "Kimlik doğrulanmış olabilir ama gerekli yetki yok → 403 Forbidden (anonimse 401).")
-                .educationalNote("Authorization = 'Bunu yapmaya iznin var mı?'. URL seviyesinde AuthorizationFilter, "
-                        + "method seviyesinde @PreAuthorize proxy'si karar verir."));
+                                ? TraceText.get("security.authorization.yes")
+                                : TraceText.get("security.authorization.no"))
+                .educationalNote(TraceText.get("security.authorizationNote")));
     }
 
     private static String typeName(Object value) {
@@ -155,30 +154,23 @@ public class SecurityObservationHandler implements ObservationHandler<Observatio
 
     private static String filterNote(String filter) {
         return switch (filter) {
-            case "BearerTokenAuthenticationFilter" ->
-                "Authorization: Bearer header'ını okur, JwtDecoder ile imza/süre doğrular, Authentication üretir.";
-            case "AnonymousAuthenticationFilter" ->
-                "SecurityContext hâlâ boşsa AnonymousAuthenticationToken koyar; böylece 'anonim' de bir kimliktir.";
-            case "ExceptionTranslationFilter" ->
-                "Sonraki filtrelerden gelen AuthenticationException → 401, AccessDeniedException → 403'e çevirir.";
-            case "AuthorizationFilter" -> "URL tabanlı kuralları (authorizeHttpRequests) uygular.";
-            case "SecurityContextHolderFilter" -> "SecurityContext'i request başında yükler, sonunda temizler.";
-            case "CorsFilter" -> "Cross-origin isteklerde preflight ve izinli origin kontrolü yapar.";
-            case "DisableEncodeUrlFilter" -> "Session id'nin URL'e (;jsessionid=) yazılmasını engeller.";
-            case "WebAsyncManagerIntegrationFilter" ->
-                "SecurityContext'i Spring MVC async işlemlerine (Callable, SSE) taşır.";
-            case "HeaderWriterFilter" ->
-                "Güvenlik header'larını ekler: X-Content-Type-Options, X-Frame-Options, Cache-Control…";
-            case "LogoutFilter" -> "Logout URL'i ile eşleşirse oturumu sonlandırır; diğer isteklerde geçer.";
+            case "BearerTokenAuthenticationFilter" -> TraceText.get("security.note.BearerTokenAuthenticationFilter");
+            case "AnonymousAuthenticationFilter" -> TraceText.get("security.note.AnonymousAuthenticationFilter");
+            case "ExceptionTranslationFilter" -> TraceText.get("security.note.ExceptionTranslationFilter");
+            case "AuthorizationFilter" -> TraceText.get("security.note.AuthorizationFilter");
+            case "SecurityContextHolderFilter" -> TraceText.get("security.note.SecurityContextHolderFilter");
+            case "CorsFilter" -> TraceText.get("security.note.CorsFilter");
+            case "DisableEncodeUrlFilter" -> TraceText.get("security.note.DisableEncodeUrlFilter");
+            case "WebAsyncManagerIntegrationFilter" -> TraceText.get("security.note.WebAsyncManagerIntegrationFilter");
+            case "HeaderWriterFilter" -> TraceText.get("security.note.HeaderWriterFilter");
+            case "LogoutFilter" -> TraceText.get("security.note.LogoutFilter");
             case "OAuth2ProtectedResourceMetadataFilter" ->
-                "RFC 9728 korumalı kaynak metadata endpoint'ini sunar; diğer isteklerde geçer.";
-            case "RequestCacheAwareFilter" ->
-                "Login sonrası yönlendirme için kaydedilmiş isteği geri yükler (stateless API'de etkisiz).";
+                TraceText.get("security.note.OAuth2ProtectedResourceMetadataFilter");
+            case "RequestCacheAwareFilter" -> TraceText.get("security.note.RequestCacheAwareFilter");
             case "SecurityContextHolderAwareRequestFilter" ->
-                "HttpServletRequest'i sarar: request.isUserInRole(), getRemoteUser() Spring Security'ye bağlanır.";
-            case "SessionManagementFilter" ->
-                "Session fixation ve eşzamanlı oturum kurallarını uygular (STATELESS'ta minimal).";
-            default -> "Spring Security filter zincirinin bir halkası.";
+                TraceText.get("security.note.SecurityContextHolderAwareRequestFilter");
+            case "SessionManagementFilter" -> TraceText.get("security.note.SessionManagementFilter");
+            default -> TraceText.get("security.note.other");
         };
     }
 }
