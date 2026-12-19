@@ -162,6 +162,12 @@ jobs:
           bash scripts/setup-db.sh --superuser javadeeplab
           bash scripts/doctor.sh
 
+      # Issue #5: prove the Dockerless test path — same suite as the backend job, but with -Plocal-db
+      # against the javadeeplab_test database the setup script just created (no container is started).
+      - name: Backend tests without Docker (local test database)
+        working-directory: backend
+        run: ./mvnw -B -ntp test -Plocal-db
+
       - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium

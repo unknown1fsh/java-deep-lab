@@ -10,12 +10,16 @@ function Get-EnvOrDefault([string]$Name, [string]$Default) {
     return $value
 }
 
-# Same variables and defaults as backend/src/main/resources/application.yml
+# Same variables and defaults as backend/src/main/resources/application.yml.
+# TestName is the database for Dockerless backend tests (./mvnw test -Plocal-db, issue #5); it must differ
+# from Name — the backend's LocalTestDatabase guard enforces the same rule.
 function Get-JdlDbConfig {
+    $name = Get-EnvOrDefault 'JDL_DB_NAME' 'javadeeplab'
     [pscustomobject]@{
         Host     = Get-EnvOrDefault 'JDL_DB_HOST' 'localhost'
         Port     = [int](Get-EnvOrDefault 'JDL_DB_PORT' '5432')
-        Name     = Get-EnvOrDefault 'JDL_DB_NAME' 'javadeeplab'
+        Name     = $name
+        TestName = Get-EnvOrDefault 'JDL_TEST_DB_NAME' ($name + '_test')
         User     = Get-EnvOrDefault 'JDL_DB_USER' 'javadeeplab'
         Password = Get-EnvOrDefault 'JDL_DB_PASSWORD' 'javadeeplab'
     }

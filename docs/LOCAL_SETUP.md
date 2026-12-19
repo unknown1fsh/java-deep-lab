@@ -73,6 +73,7 @@ için `JDL_DB_HOST`, `JDL_DB_PORT`, `JDL_DB_NAME`, `JDL_DB_USER`, `JDL_DB_PASSWO
 |---|---|
 | **Backend (education)** | `JavaDeepLabApplication`'ı `education` profiliyle yerel PostgreSQL'e (`localhost:5432`) bağlanarak başlatır. Debug (🐞) ile de çalışır. |
 | **Backend tests** | `com.javadeeplab` paketindeki tüm testler (unit + ArchUnit + Testcontainers entegrasyon). Docker açık olmalı. |
+| **Backend tests (local DB)** | Aynı testler `-Dtest.db=local` ile: Testcontainers yerine `javadeeplab_test` veritabanı, Docker gerekmez (issue #5). |
 
 5. **Backend (education)** → Run. Log'da `Started JavaDeepLabApplication` görünce hazırdır.
    - Swagger UI: http://localhost:8080/swagger-ui.html

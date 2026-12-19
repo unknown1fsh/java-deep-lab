@@ -104,6 +104,15 @@ if ($pgUp -and $psql) {
         } else {
             Write-Warn 'Flyway tabloları henüz yok: ilk backend açılışında kurulur.'
         }
+        # Informational (issue #5): Docker'sız backend testleri bu veritabanını kullanır.
+        $testDb = Invoke-Psql -Psql $psql -HostName $db.Host -Port $db.Port -User $db.User -Password $db.Password -Database $db.Name `
+            -Sql "SELECT count(*) FROM pg_database WHERE datname = $(ConvertTo-SqlLiteral $db.TestName)"
+        if ($testDb.ExitCode -eq 0 -and $testDb.Output -eq '1') {
+            Write-Ok "Test veritabanı '$($db.TestName)' mevcut (./mvnw test -Plocal-db için)."
+        } else {
+            Write-Warn "Test veritabanı '$($db.TestName)' yok: Docker'sız testler (./mvnw test -Plocal-db) çalışmaz."
+            Write-Hint '.\scripts\setup-db.ps1 çalıştır; test veritabanını da oluşturur.'
+        }
     } elseif ($login.Output -match 'password authentication failed|parola doğrulaması|does not exist|mevcut değil') {
         Fail "'$($db.User)' girişi başarısız: $($login.Output)" '.\scripts\setup-db.ps1 çalıştır (rol varsa parolayı eşitlemek için: -ResetPassword).'
     } else {

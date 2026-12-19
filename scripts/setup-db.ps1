@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Connects as a PostgreSQL superuser, creates the role and the database if they are missing and leaves them
-    untouched if they already exist. Safe to run any number of times.
+    untouched if they already exist. Safe to run any number of times. Also creates <JDL_DB_NAME>_test for
+    Dockerless backend tests (.\mvnw test -Plocal-db, issue #5; JDL_TEST_DB_NAME overrides, but it must differ from JDL_DB_NAME).
 
     Names and the application password come from the same variables the backend reads (JDL_DB_HOST, JDL_DB_PORT,
     JDL_DB_NAME, JDL_DB_USER, JDL_DB_PASSWORD) with the same defaults (localhost, 5432, javadeeplab x3).
@@ -73,6 +74,13 @@ $dbLiteral = ConvertTo-SqlLiteral $db.Name
 $dbIdent = ConvertTo-SqlIdentifier $db.Name
 $passwordLiteral = ConvertTo-SqlLiteral $db.Password
 
+# Issue #5: separate database for Dockerless backend tests (./mvnw test -Plocal-db).
+if ($db.TestName -eq $db.Name) {
+    Write-Fail "Test veritabanı adı ('$($db.TestName)') uygulama veritabanıyla aynı olamaz."
+    Write-Hint 'JDL_TEST_DB_NAME farklı bir ad vermelidir (varsayılan: <JDL_DB_NAME>_test).'
+    exit 1
+}
+
 try {
     $null = Invoke-Admin 'SELECT 1'
     Write-Ok "'$SuperUser' ile bağlanıldı."
@@ -101,6 +109,16 @@ try {
             Write-Hint "Gerekirse: ALTER DATABASE $dbIdent OWNER TO $roleIdent;"
         }
     }
+    # Issue #5: separate database for Dockerless backend tests (./mvnw test -Plocal-db).
+    $testDbLiteral = ConvertTo-SqlLiteral $db.TestName
+    $testDbIdent = ConvertTo-SqlIdentifier $db.TestName
+    $testDbExists = (Invoke-Admin "SELECT count(*) FROM pg_database WHERE datname = $testDbLiteral") -eq '1'
+    if (-not $testDbExists) {
+        $null = Invoke-Admin "CREATE DATABASE $testDbIdent OWNER $roleIdent ENCODING 'UTF8' TEMPLATE template0"
+        Write-Ok "Test veritabanı '$($db.TestName)' oluşturuldu (sahibi '$($db.User)')."
+    } else {
+        Write-Ok "Test veritabanı '$($db.TestName)' zaten var, dokunulmadı."
+    }
 } finally {
     $superPassword = $null
 }
@@ -109,7 +127,8 @@ $check = Invoke-Psql -Psql $psql -HostName $db.Host -Port $db.Port -User $db.Use
 if ($check.ExitCode -eq 0) {
     Write-Ok "'$($db.User)' ile '$($db.Name)' veritabanına giriş çalışıyor."
     Write-Host ''
-    Write-Host 'Hazır. Tabloları backend açılışında Flyway kurar. Kontrol için: .\scripts\doctor.ps1' -ForegroundColor Cyan
+    Write-Host 'Hazır. Tabloları backend açılışında Flyway kurar. Docker olmadan test için: .\mvnw test -Plocal-db' -ForegroundColor Cyan
+    Write-Host 'Kontrol için: .\scripts\doctor.ps1' -ForegroundColor Cyan
     exit 0
 }
 Write-Fail "'$($db.User)' ile giriş başarısız: $($check.Output)"

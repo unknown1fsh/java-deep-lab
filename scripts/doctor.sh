@@ -70,6 +70,13 @@ if tcp_open "$DB_HOST_" "$DB_PORT_"; then
       else
         warn 'Flyway tabloları henüz yok: ilk backend açılışında kurulur.'
       fi
+      # Informational (issue #5): Docker'sız backend testleri bu veritabanını kullanır.
+      if [ "$(run_psql "$DB_USER_" "$DB_PASSWORD_" "$DB_NAME_" "SELECT count(*) FROM pg_database WHERE datname = $(sql_literal "$TEST_DB_NAME_")")" = 1 ]; then
+        ok "Test veritabanı '$TEST_DB_NAME_' mevcut (./mvnw test -Plocal-db için)."
+      else
+        warn "Test veritabanı '$TEST_DB_NAME_' yok: Docker'sız testler (./mvnw test -Plocal-db) çalışmaz."
+        hint 'scripts/setup-db.sh çalıştır; test veritabanını da oluşturur.'
+      fi
     else
       case "$out" in
         *"password authentication failed"*|*"parola doğrulaması"*|*"does not exist"*|*"mevcut değil"*)

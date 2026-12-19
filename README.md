@@ -254,6 +254,7 @@ Tam plan: [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) · Senaryo kataloğ
 
 ```bash
 cd backend && ./mvnw test        # unit + ArchUnit + Testcontainers entegrasyon (Docker gerekir)
+cd backend && ./mvnw test -Plocal-db  # Docker'sız: yerel javadeeplab_test veritabanıyla (setup-db.sh bir kez)
 cd backend && ./mvnw spotless:check   # Java format denetimi (Spotless + palantir-java-format)
 cd frontend && npm test          # Vitest
 cd frontend && npm run lint      # ESLint (typescript-eslint, react-hooks, jsx-a11y)
@@ -262,7 +263,10 @@ cd frontend && npm run typecheck # TypeScript
 cd frontend && npm run e2e       # Playwright: gerçek backend + PostgreSQL ile uçtan uca akış
 ```
 
-> Uygulamayı çalıştırmak için Docker gerekmez; yalnızca Testcontainers kullanan backend entegrasyon testleri Docker ister.
+> Uygulamayı çalıştırmak için Docker gerekmez. Docker olmadan backend testlerini de çalıştırabilirsin:
+> `scripts/setup-db.sh` (ya da `.ps1`) bir kez çalıştırdıktan sonra `./mvnw test -Plocal-db` aynı testleri
+> yerel PostgreSQL'deki `javadeeplab_test` veritabanında çalıştırır — bu veritabanı her test çalışmasında
+> sıfırlanır, geliştirme veritabanına (`javadeeplab`) asla dokunulmaz.
 
 ## 📚 Dokümanlar
 
