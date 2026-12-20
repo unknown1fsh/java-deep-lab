@@ -38,3 +38,7 @@ Trace contract changes must update Java and TypeScript models and the exported f
 Follow the [architecture](docs/ARCHITECTURE.md) and use controller → service/impl → repository boundaries. Mark evidence according to its provenance. Use `OBSERVED` for runtime hooks, `INFERRED` for deductions from observed events, and `SIMULATED` for teaching illustrations.
 
 Contributions are published under the [MIT license](LICENSE).
+
+## Refresh the README visuals
+
+Start the local education backend and Vite with the development database. The capture resets the synthetic Product CRUD Lab data. Install Chromium (`npx playwright install chromium`) and make FFmpeg available on PATH. From `frontend`, set `JDL_CAPTURE_README=1` and run `npx playwright test readme-capture --retries=0`. This produces the English and Turkish GIFs and screenshots in `docs/images/`. Run `python scripts/check-readme.py` from the repository root to verify the bilingual outline and asset budget.
