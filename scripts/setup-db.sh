@@ -19,35 +19,35 @@ while [ $# -gt 0 ]; do
     --superuser) SUPERUSER="$2"; shift 2 ;;
     --reset-password) RESET_PASSWORD=true; shift ;;
     -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
-    *) echo "Bilinmeyen seçenek: $1" >&2; exit 2 ;;
+    *) echo "$(jdl_message "Unknown option: $1" "Bilinmeyen seçenek: $1")" >&2; exit 2 ;;
   esac
 done
 
-head_ "Java Deep Lab · veritabanı kurulumu ($DB_HOST_:$DB_PORT_)"
+head_ "$(jdl_message "Java Deep Lab · database setup ($DB_HOST_:$DB_PORT_)" "Java Deep Lab · veritabanı kurulumu ($DB_HOST_:$DB_PORT_)")"
 
 if [ "$TEST_DB_NAME_" = "$DB_NAME_" ]; then
-  fail "Test veritabanı adı ('$TEST_DB_NAME_') uygulama veritabanıyla aynı olamaz."
-  hint 'JDL_TEST_DB_NAME farklı bir ad vermelidir (varsayılan: <JDL_DB_NAME>_test).'
+  fail "$(jdl_message "Test database name ('$TEST_DB_NAME_') must differ from the application database name." "Test veritabanı adı ('$TEST_DB_NAME_') uygulama veritabanıyla aynı olamaz.")"
+  hint "$(jdl_message 'JDL_TEST_DB_NAME must specify a different name (default: <JDL_DB_NAME>_test).' 'JDL_TEST_DB_NAME farklı bir ad vermelidir (varsayılan: <JDL_DB_NAME>_test).')"
   exit 1
 fi
 
 if ! PSQL="$(find_psql)"; then
-  fail 'psql bulunamadı.'
-  hint 'PostgreSQL istemcisini kur ve psql komutunu PATH içine ekle.'
+  fail "$(jdl_message 'psql was not found.' 'psql bulunamadı.')"
+  hint "$(jdl_message 'Install the PostgreSQL client and add psql to PATH.' 'PostgreSQL istemcisini kur ve psql komutunu PATH içine ekle.')"
   exit 1
 fi
 
 if ! tcp_open "$DB_HOST_" "$DB_PORT_"; then
-  fail "PostgreSQL $DB_HOST_:$DB_PORT_ adresinde cevap vermiyor."
+  fail "$(jdl_message "PostgreSQL is unreachable at $DB_HOST_:$DB_PORT_." "PostgreSQL $DB_HOST_:$DB_PORT_ adresinde cevap vermiyor.")"
   hint "$(postgres_start_hint)"
   exit 1
 fi
 
 if [ -z "${PGPASSWORD:-}" ]; then
-  read -rsp "  '$SUPERUSER' süper kullanıcı parolası: " SUPER_PASSWORD
+  read -rsp "$(jdl_message "  '$SUPERUSER' superuser password: " "  '$SUPERUSER' süper kullanıcı parolası: ")" SUPER_PASSWORD
   echo
 else
-  printf '  %sPGPASSWORD ortam değişkeni kullanılıyor.%s\n' "$C_DIM" "$C_END"
+  printf "$(jdl_message '  %sUsing PGPASSWORD from the environment.%s\n' '  %sPGPASSWORD ortam değişkeni kullanılıyor.%s\n')" "$C_DIM" "$C_END"
   SUPER_PASSWORD="$PGPASSWORD"
 fi
 trap 'SUPER_PASSWORD=' EXIT
@@ -56,9 +56,9 @@ admin() {
   local out
   if ! out="$(run_psql "$SUPERUSER" "$SUPER_PASSWORD" "${2:-postgres}" "$1")"; then
     # stderr: callers capture or discard stdout, the error must still reach the terminal
-    fail "psql hatası: $out" >&2
+    fail "$(jdl_message "psql error: $out" "psql hatası: $out")" >&2
     case "$out" in
-      *"password authentication failed"*|*"parola doğrulaması"*) hint "'$SUPERUSER' parolası yanlış. Tekrar çalıştır ve doğru parolayı gir." >&2 ;;
+      *"password authentication failed"*|*"parola doğrulaması"*) hint "$(jdl_message "'$SUPERUSER' password was rejected. Run again with the correct password." "'$SUPERUSER' parolası yanlış. Tekrar çalıştır ve doğru parolayı gir.")" >&2 ;;
     esac
     exit 1
   fi
@@ -70,29 +70,29 @@ DB_LIT="$(sql_literal "$DB_NAME_")";   DB_ID="$(sql_ident "$DB_NAME_")"
 PASS_LIT="$(sql_literal "$DB_PASSWORD_")"
 
 admin 'SELECT 1' >/dev/null
-ok "'$SUPERUSER' ile bağlanıldı."
+ok "$(jdl_message "'$SUPERUSER' connected successfully." "'$SUPERUSER' ile bağlanıldı.")"
 
 ROLE_COUNT="$(admin "SELECT count(*) FROM pg_roles WHERE rolname = $ROLE_LIT")"
 if [ "$ROLE_COUNT" != 1 ]; then
   admin "CREATE ROLE $ROLE_ID LOGIN PASSWORD $PASS_LIT" >/dev/null
-  ok "Rol '$DB_USER_' oluşturuldu."
+  ok "$(jdl_message "Role '$DB_USER_' was created." "Rol '$DB_USER_' oluşturuldu.")"
 elif [ "$RESET_PASSWORD" = true ]; then
   admin "ALTER ROLE $ROLE_ID WITH LOGIN PASSWORD $PASS_LIT" >/dev/null
-  ok "Rol '$DB_USER_' zaten vardı; parolası JDL_DB_PASSWORD ile güncellendi."
+  ok "$(jdl_message "Role '$DB_USER_' already existed. Updated its password from JDL_DB_PASSWORD." "Rol '$DB_USER_' zaten vardı; parolası JDL_DB_PASSWORD ile güncellendi.")"
 else
-  ok "Rol '$DB_USER_' zaten var, dokunulmadı."
+  ok "$(jdl_message "Role '$DB_USER_' already exists." "Rol '$DB_USER_' zaten var, dokunulmadı.")"
 fi
 
 DB_COUNT="$(admin "SELECT count(*) FROM pg_database WHERE datname = $DB_LIT")"
 if [ "$DB_COUNT" != 1 ]; then
   admin "CREATE DATABASE $DB_ID OWNER $ROLE_ID ENCODING 'UTF8' TEMPLATE template0" >/dev/null
-  ok "Veritabanı '$DB_NAME_' oluşturuldu (sahibi '$DB_USER_')."
+  ok "$(jdl_message "Database '$DB_NAME_' was created (owner '$DB_USER_')." "Veritabanı '$DB_NAME_' oluşturuldu (sahibi '$DB_USER_').")"
 else
   OWNER="$(admin "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = $DB_LIT")"
   if [ "$OWNER" = "$DB_USER_" ]; then
-    ok "Veritabanı '$DB_NAME_' zaten var, dokunulmadı."
+    ok "$(jdl_message "Database '$DB_NAME_' already exists." "Veritabanı '$DB_NAME_' zaten var, dokunulmadı.")"
   else
-    warn "Veritabanı '$DB_NAME_' var ama sahibi '$OWNER'. Flyway tablo oluşturamayabilir."
+    warn "$(jdl_message "Database '$DB_NAME_' exists but is owned by '$OWNER'. Flyway may be unable to create tables." "Veritabanı '$DB_NAME_' var ama sahibi '$OWNER'. Flyway tablo oluşturamayabilir.")"
     hint "Gerekirse: ALTER DATABASE $DB_ID OWNER TO $ROLE_ID;"
   fi
 fi
@@ -102,19 +102,19 @@ TEST_DB_LIT="$(sql_literal "$TEST_DB_NAME_")"; TEST_DB_ID="$(sql_ident "$TEST_DB
 TEST_DB_COUNT="$(admin "SELECT count(*) FROM pg_database WHERE datname = $TEST_DB_LIT")"
 if [ "$TEST_DB_COUNT" != 1 ]; then
   admin "CREATE DATABASE $TEST_DB_ID OWNER $ROLE_ID ENCODING 'UTF8' TEMPLATE template0" >/dev/null
-  ok "Test veritabanı '$TEST_DB_NAME_' oluşturuldu (sahibi '$DB_USER_')."
+  ok "$(jdl_message "Test database '$TEST_DB_NAME_' was created (owner '$DB_USER_')." "Test veritabanı '$TEST_DB_NAME_' oluşturuldu (sahibi '$DB_USER_').")"
 else
-  ok "Test veritabanı '$TEST_DB_NAME_' zaten var, dokunulmadı."
+  ok "$(jdl_message "Test database '$TEST_DB_NAME_' already exists." "Test veritabanı '$TEST_DB_NAME_' zaten var, dokunulmadı.")"
 fi
 
 SUPER_PASSWORD=
 
 if out="$(run_psql "$DB_USER_" "$DB_PASSWORD_" "$DB_NAME_" 'SELECT current_user')"; then
-  ok "'$DB_USER_' ile '$DB_NAME_' veritabanına giriş çalışıyor."
-  printf '\n%sHazır. Tabloları backend açılışında Flyway kurar. Docker olmadan test için: ./mvnw test -Plocal-db%s\n' "$C_HEAD" "$C_END"
-  printf '%sKontrol için: scripts/doctor.sh%s\n' "$C_HEAD" "$C_END"
+  ok "$(jdl_message "'$DB_USER_' → '$DB_NAME_' login succeeded." "'$DB_USER_' ile '$DB_NAME_' veritabanına giriş çalışıyor.")"
+  printf "$(jdl_message '\n%sReady. Flyway creates tables on backend startup. To test without Docker: ./mvnw test -Plocal-db%s\n' '\n%sHazır. Tabloları backend açılışında Flyway kurar. Docker olmadan test için: ./mvnw test -Plocal-db%s\n')" "$C_HEAD" "$C_END"
+  printf "$(jdl_message '%sTo check: scripts/doctor.sh%s\n' '%sKontrol için: scripts/doctor.sh%s\n')" "$C_HEAD" "$C_END"
   exit 0
 fi
-fail "'$DB_USER_' ile giriş başarısız: $out"
-hint 'Rol önceden farklı bir parolayla oluşturulmuş olabilir: scripts/setup-db.sh --reset-password'
+fail "$(jdl_message "'$DB_USER_' login failed: $out" "'$DB_USER_' ile giriş başarısız: $out")"
+hint "$(jdl_message 'The role may have been created with another password: scripts/setup-db.sh --reset-password' 'Rol önceden farklı bir parolayla oluşturulmuş olabilir: scripts/setup-db.sh --reset-password')"
 exit 1

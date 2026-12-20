@@ -36,7 +36,7 @@ Lead/Architect mülakatlarına hazırlanmak ve production problemlerini güvenli
 2. **Önce bir dikey dilim tamamen çalışsın**, sonra aynı altyapı genişletilsin.
 3. **Dürüst ilerleme.** Planlanan özellik "planlandı" olarak görünür; placeholder başarı mesajı yoktur.
 4. **Local-first, düşük kaynak.** Temel laboratuvarlar sadece PostgreSQL ile çalışır; Redis/Kafka/observability Compose profilleriyle eklenir.
-5. **Türkçe öğretim, İngilizce kod.**
+5. **İngilizce varsayılan, Türkçe birinci sınıf.**
 6. **Güvenli deney.** Kasıtlı olarak hatalı implementasyonlar izole profillerde ve sentetik veriyle çalışır.
 
 ## Başarı ölçütleri (nihai)

@@ -55,8 +55,15 @@ sql_ident()   { printf '"%s"' "${1//\"/\"\"}"; }
 
 postgres_start_hint() {
   case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) echo "Yönetici PowerShell'de: Start-Service postgresql-x64-18   (ayrıntı: backend/LOCAL_POSTGRES.md)" ;;
-    Darwin) echo 'brew services start postgresql@18   (ya da Postgres.app)' ;;
-    *) echo 'sudo systemctl start postgresql   (ayrıntı: backend/LOCAL_POSTGRES.md)' ;;
+    MINGW*|MSYS*|CYGWIN*) echo "$(jdl_message "In an administrator PowerShell: Start-Service postgresql-x64-18   (see backend/LOCAL_POSTGRES.md)" "Yönetici PowerShell'de: Start-Service postgresql-x64-18   (ayrıntı: backend/LOCAL_POSTGRES.md)")" ;;
+    Darwin) echo "$(jdl_message 'brew services start postgresql@18   (or use Postgres.app)' 'brew services start postgresql@18   (ya da Postgres.app)')" ;;
+    *) echo "$(jdl_message 'sudo systemctl start postgresql   (see backend/LOCAL_POSTGRES.md)' 'sudo systemctl start postgresql   (ayrıntı: backend/LOCAL_POSTGRES.md)')" ;;
+  esac
+}
+
+jdl_message() {
+  case "${JDL_LANG:-en}" in
+    [Tt][Rr]) printf '%s' "$2" ;;
+    *) printf '%s' "$1" ;;
   esac
 }

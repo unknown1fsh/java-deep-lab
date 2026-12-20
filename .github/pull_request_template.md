@@ -1,33 +1,23 @@
-## Ne değişti?
+## What changed and why?
 
-<!-- Kısa özet. İlgili issue: Refs #<no> -->
+<!-- Summarize the change and the problem it solves. (Değişikliği ve gerekçesini özetleyin.) -->
 
 Refs #
 
-## Neden?
+## Verification
 
-<!-- Hangi problemi çözüyor, hangi öğrenme hedefine hizmet ediyor? -->
+<!-- List commands and results. Include screenshots or a trace export when relevant. (Test sonuçlarını ve varsa ekran görüntülerini ekleyin.) -->
 
-## Nasıl test edildi?
+- [ ] Relevant backend and frontend tests passed
+- [ ] Relevant end-to-end flows passed
+- [ ] A regression test covers the fix when applicable
 
-<!-- Çalıştırdığın komutlar ve sonuçları. UI değişikliğinde ekran görüntüsü ekle. -->
+## Checklist
 
-- [ ] `cd backend && ./mvnw verify`
-- [ ] `cd frontend && npm run typecheck && npm test`
-- [ ] `cd frontend && npm run e2e` (akışı etkileyen değişikliklerde)
-- [ ] Hata düzeltmesiyse: düzeltmeden önce kırmızı olan bir test eklendi
-
-## Kontrol listesi
-
-- [ ] Issue'daki kabul kriterlerinin hepsi karşılandı
-- [ ] Mevcut iş mantığı korundu; kapsam dışı değişiklik yok
-- [ ] Katman ayrımına uyuldu (controller'da iş mantığı yok)
-- [ ] Trace event'i değiştiyse: Java, TypeScript ve `contract/trace` fixture'ları birlikte güncellendi
-- [ ] Ekran metinleri Türkçe, kod İngilizce
-- [ ] Satır sonu (LF) ve UTF-8 korundu
-- [ ] Secret, `.env` veya kişisel veri eklenmedi
-- [ ] Gerekiyorsa doküman güncellendi (README, `docs/`)
-
-## Ekran görüntüsü / trace
-
-<!-- UI veya trace değişikliği varsa önce/sonra görüntüsü ya da export edilmiş trace JSON'u -->
+- [ ] The issue's acceptance criteria are met
+- [ ] Layer boundaries and existing business behavior are preserved
+- [ ] Trace changes update Java and TypeScript contracts and their fixtures
+- [ ] User-facing content defaults to English and includes Turkish translations
+- [ ] UTF-8 and existing line endings are preserved
+- [ ] Credentials and personal data are excluded
+- [ ] Relevant documentation is current

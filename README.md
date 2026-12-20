@@ -125,7 +125,7 @@ sequenceDiagram
 ```
 
 Her event `traceId`, `spanId`, thread adı, süre, katman, gerçek sınıf/method ve Türkçe açıklama taşır.
-Ayrıntılar: [docs/LEARNING_TRACE_ENGINE.md](docs/LEARNING_TRACE_ENGINE.md).
+Ayrıntılar: [docs/LEARNING_TRACE_ENGINE.md](docs/LEARNING_TRACE_ENGINE.tr.md).
 
 ## 🧪 Product CRUD Lab
 
@@ -155,7 +155,7 @@ Ayrıntılar: [docs/LEARNING_TRACE_ENGINE.md](docs/LEARNING_TRACE_ENGINE.md).
 
 **Gereksinimler:** JDK 25+ (JDK 21 de çalışır) · Node.js 24 · PostgreSQL 18 (yerel kurulum)
 
-**1. Veritabanı** — PostgreSQL servisini başlat ([backend/LOCAL_POSTGRES.md](backend/LOCAL_POSTGRES.md)), sonra bir kez:
+**1. Veritabanı** — PostgreSQL servisini başlat ([backend/LOCAL_POSTGRES.md](backend/LOCAL_POSTGRES.tr.md)), sonra bir kez:
 
 ```powershell
 .\scripts\setup-db.ps1     # Git Bash / Linux / macOS: scripts/setup-db.sh
@@ -194,7 +194,7 @@ npm run dev
 | PostgreSQL | `localhost:5432` · db/kullanıcı/parola `javadeeplab` (sadece yerel) |
 | Demo kullanıcılar | `admin`, `manager`, `customer`, `auditor` — parola `DeepLab!2026` (sentetik) |
 
-Ayrıntılı kurulum ve sorun giderme: [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
+Ayrıntılı kurulum ve sorun giderme: [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.tr.md).
 
 ## 🧰 Teknoloji
 
@@ -249,7 +249,7 @@ timeline
 | Design Patterns · Multi-Tenancy · Testing · Observability · Production Incidents | ⬜ Planlandı |
 | Learning Paths · Interview Center · Code Playground · Personal Progress | ⬜ Planlandı |
 
-Tam plan: [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) · Senaryo kataloğu: [docs/LABORATORY_CATALOG.md](docs/LABORATORY_CATALOG.md)
+Tam plan: [docs/PRODUCT_ROADMAP.md](docs/tr/PRODUCT_ROADMAP.md) · Senaryo kataloğu: [docs/LABORATORY_CATALOG.md](docs/LABORATORY_CATALOG.tr.md)
 
 ## ✅ Testler
 
@@ -271,14 +271,16 @@ cd frontend && npm run e2e       # Playwright: gerçek backend + PostgreSQL ile 
 
 ## 📚 Dokümanlar
 
+[İngilizce ve Türkçe doküman dizini](docs/README.md)
+
 | | |
 |---|---|
-| Ürün | [Vizyon](docs/PRODUCT_VISION.md) · [PRD](docs/PRD.md) · [Yol haritası](docs/PRODUCT_ROADMAP.md) · [Backlog](docs/BACKLOG.md) |
-| Mimari | [Mimari](docs/ARCHITECTURE.md) · [ADR'ler](docs/ARCHITECTURE_DECISIONS.md) · [Learning Trace Engine](docs/LEARNING_TRACE_ENGINE.md) |
-| Veri | [Veritabanı tasarımı](docs/DATABASE_DESIGN.md) · [ERD](docs/ERD.md) |
-| Geliştirme | [Yerel kurulum](docs/LOCAL_SETUP.md) · [API kuralları](docs/API_GUIDELINES.md) · [Geliştirme kuralları](docs/DEVELOPMENT_GUIDELINES.md) · [Test stratejisi](docs/TEST_STRATEGY.md) |
-| Güvenlik | [Güvenlik mimarisi](docs/SECURITY_ARCHITECTURE.md) |
-| İçerik | [Lab kataloğu](docs/LABORATORY_CATALOG.md) · [Öğrenme yolları](docs/LEARNING_PATHS.md) · [Mülakat müfredatı](docs/INTERVIEW_CURRICULUM.md) · [Incident kataloğu](docs/PRODUCTION_INCIDENT_CATALOG.md) · [Tasarım sistemi](docs/FRONTEND_DESIGN_SYSTEM.md) |
+| Ürün | [Vizyon](docs/tr/PRODUCT_VISION.md) · [PRD](docs/tr/PRD.md) · [Yol haritası](docs/tr/PRODUCT_ROADMAP.md) · [Backlog](docs/tr/BACKLOG.md) |
+| Mimari | [Mimari](docs/ARCHITECTURE.tr.md) · [ADR'ler](docs/tr/ARCHITECTURE_DECISIONS.md) · [Learning Trace Engine](docs/LEARNING_TRACE_ENGINE.tr.md) |
+| Veri | [Veritabanı tasarımı](docs/tr/DATABASE_DESIGN.md) · [ERD](docs/tr/ERD.md) |
+| Geliştirme | [Yerel kurulum](docs/LOCAL_SETUP.tr.md) · [API kuralları](docs/tr/API_GUIDELINES.md) · [Geliştirme kuralları](docs/tr/DEVELOPMENT_GUIDELINES.md) · [Test stratejisi](docs/tr/TEST_STRATEGY.md) |
+| Güvenlik | [Güvenlik mimarisi](docs/tr/SECURITY_ARCHITECTURE.md) |
+| İçerik | [Lab kataloğu](docs/LABORATORY_CATALOG.tr.md) · [Öğrenme yolları](docs/tr/LEARNING_PATHS.md) · [Mülakat müfredatı](docs/tr/INTERVIEW_CURRICULUM.md) · [Incident kataloğu](docs/tr/PRODUCTION_INCIDENT_CATALOG.md) · [Tasarım sistemi](docs/tr/FRONTEND_DESIGN_SYSTEM.md) |
 
 ## 🧭 İlkeler
 
@@ -286,15 +288,15 @@ cd frontend && npm run e2e       # Playwright: gerçek backend + PostgreSQL ile 
 2. **Önce bir dikey dilim tamamen çalışsın**, sonra aynı altyapı genişlesin.
 3. **Dürüst ilerleme.** Planlanan özellik "planlandı" görünür; sahte başarı mesajı yoktur.
 4. **Local-first, düşük kaynak.** Temel lab'lar yalnızca PostgreSQL ile çalışır.
-5. **Türkçe öğretim, İngilizce kod.**
+5. **İngilizce varsayılan, Türkçe birinci sınıf.**
 6. **Güvenli deney.** Bilerek bozulan senaryolar sentetik veriyle, izole çalışır.
 
 ## 🤝 Katkı
 
-Katkılar açık! Başlamadan önce [CONTRIBUTING.md](CONTRIBUTING.md) dosyasını oku: kurulum, Conventional Commits,
+Katkılar açık! Başlamadan önce [CONTRIBUTING.md](CONTRIBUTING.tr.md) dosyasını oku: kurulum, Conventional Commits,
 test beklentisi ve **JSON ile yeni laboratuvar ekleme** rehberi orada. Yeni issue açarken hata, özellik veya yeni lab
 şablonunu seç. Topluluk [davranış kurallarına](CODE_OF_CONDUCT.md) uyar; güvenlik açıkları için
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](SECURITY.tr.md).
 
 ## 📄 Lisans
 

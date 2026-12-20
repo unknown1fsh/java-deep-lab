@@ -1,53 +1,21 @@
-# Güvenlik politikası
+English · [Türkçe](SECURITY.tr.md)
 
-## Desteklenen sürümler
+# Security policy
 
-Java Deep Lab bir eğitim projesidir. Güvenlik düzeltmeleri yalnızca `main` dalına ve en son sürüme yapılır.
+## Supported versions
 
-| Sürüm | Destek |
-|---|---|
-| `main` / en son sürüm | ✅ |
-| Eski sürümler | ❌ |
+We provide security fixes for `main` and the latest release.
 
-## Bir güvenlik açığı bildirmek
+## Report a vulnerability
 
-**Güvenlik açıklarını herkese açık issue, tartışma veya PR olarak bildirme.**
+Use [GitHub private vulnerability reporting](https://github.com/unknown1fsh/java-deep-lab/security/advisories/new). Describe the affected version, behavior, and impact without including credentials or personal data. Keep the report private while it is being assessed.
 
-GitHub'ın özel bildirim kanalını kullan:
+We aim to acknowledge reports within three business days and provide an initial assessment within seven business days. Remediation timing depends on severity. When a fix ships, we can credit you in the advisory with your permission.
 
-1. Repo sayfasında **Security** sekmesini aç.
-2. **Report a vulnerability** düğmesine bas.
-3. Açığı, etkisini ve yeniden üretme adımlarını yaz. Bir kavram kanıtı (proof of concept) varsa ekle.
+## Scope
 
-Bildirim yalnızca proje sahibine görünür.
+Reports may cover backend authentication, authorization and validation, exposure of sensitive data in traces or exports, frontend content handling, and vulnerable dependencies.
 
-### Ne bekleyebilirsin?
+Demo accounts and demo login are designed for the local `education` profile. Intentionally demonstrated lab failures and attacks requiring physical or administrative access to a user's machine are outside this policy's scope.
 
-| Adım | Hedef süre |
-|---|---|
-| Bildirimin alındığının teyidi | 3 iş günü |
-| İlk değerlendirme ve önem derecesi | 7 iş günü |
-| Düzeltme veya azaltma planı | Önem derecesine göre |
-
-Düzeltme yayınlanınca, istersen adınla teşekkür edilerek bir GitHub Security Advisory yayımlanır.
-
-## Kapsam
-
-Kapsamda:
-
-- Backend API: kimlik doğrulama (JWT), yetkilendirme, girdi doğrulama, SQL injection
-- Trace motoru: token, parola veya kişisel verinin trace/export içinde maskelenmeden görünmesi
-- Frontend: XSS, güvensiz içerik çizimi
-- Bağımlılıklardaki bilinen açıklar
-
-Kapsam dışı:
-
-- `education` profilindeki **bilerek zayıf** demo hesaplar ve demo-login. Bunlar yalnızca yerel öğrenme
-  ortamı içindir; production profilinde kapalıdır.
-- Laboratuvarlarda öğretim amacıyla **kasıtlı olarak** gösterilen hatalı davranışlar (ör. "kır" senaryoları).
-- Kullanıcının kendi makinesine fiziksel veya yönetici erişimi gerektiren saldırılar.
-
-## Güvenli kullanım notları
-
-- `.env`, gerçek parola ve `LAB_JWT_SECRET` değerini commit etme; `.env.example` yalnızca yer tutucu içerir.
-- Uygulamayı internete açık bir sunucuda `education` profiliyle çalıştırma.
+Use the `education` profile on a local machine. Keep `.env`, real credentials, and `LAB_JWT_SECRET` out of version control.

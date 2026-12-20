@@ -10,7 +10,7 @@
 - Konfigürasyon `@ConfigurationProperties` record'ları (`lab.*`); hardcoded değer yok.
 - Utility class'lar business logic barındırmaz; stateless ve küçük.
 - Yeni lab: `laboratories/labs/<id>.json` + gerekiyorsa feature modülünde senaryo endpoint'i + test + catalog'da durum.
-- Her yeni instrumentation noktası `observationType` doğru etiketlenmeli ve [LEARNING_TRACE_ENGINE.md](LEARNING_TRACE_ENGINE.md)'ye eklenmeli.
+- Her yeni instrumentation noktası `observationType` doğru etiketlenmeli ve [LEARNING_TRACE_ENGINE.md](../LEARNING_TRACE_ENGINE.tr.md)'ye eklenmeli.
 
 ## Frontend
 

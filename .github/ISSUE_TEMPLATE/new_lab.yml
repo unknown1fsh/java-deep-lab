@@ -1,82 +1,72 @@
-name: Yeni laboratuvar önerisi
-description: Yeni bir öğrenme laboratuvarı (lab) veya senaryo öner
+name: New laboratory proposal
+description: Suggest a new lab or scenario
 title: "lab: "
 labels: ["type: feature", "area: curriculum"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Alanlar docs/BACKLOG.md içindeki issue şablonunu izler. Lab'lar JSON tanımıyla eklenir; rehber için CONTRIBUTING.md → "Yeni laboratuvar ekleme".
   - type: input
     id: title
     attributes:
-      label: Lab adı
-      placeholder: "ör. N+1 Query Lab"
+      label: Lab name
+      placeholder: "e.g. N+1 Query Lab"
     validations:
       required: true
   - type: textarea
     id: summary
     attributes:
-      label: Özet (Summary)
+      label: Summary
     validations:
       required: true
   - type: textarea
     id: learning-objective
     attributes:
-      label: Öğrenme hedefi (Learning objective)
-      description: Lab'ı bitiren kişi neyi açıklayabilir ve gösterebilir hale gelir?
+      label: Learning objective
+      description: What should learners be able to explain or demonstrate? (Öğrenme hedefini yazın.)
     validations:
       required: true
   - type: textarea
     id: scenarios
     attributes:
-      label: Senaryolar
-      description: Her senaryo için tür (HAPPY / BREAK / FIX / COMPARE), istek ve beklenen HTTP durumu.
-      placeholder: |
-        - HAPPY: fetch join ile tek sorgu → 200
-        - BREAK: lazy ilişki döngüde → N+1, aynı SQL kalıbı ≥3 kez
-        - FIX: @EntityGraph ile tek sorgu
+      label: Scenarios
+      description: Include the kind (HAPPY, BREAK, FIX or COMPARE), request, and expected outcome. (İstek ve beklenen sonucu yazın.)
     validations:
       required: true
   - type: textarea
     id: technical-requirements
     attributes:
-      label: Teknik gereksinimler (Technical requirements)
+      label: Technical requirements
   - type: textarea
     id: implementation-scope
     attributes:
-      label: Uygulama kapsamı (Implementation scope)
+      label: Implementation scope
   - type: textarea
     id: out-of-scope
     attributes:
-      label: Kapsam dışı (Out of scope)
+      label: Out of scope
   - type: textarea
     id: dependencies
     attributes:
-      label: Bağımlılıklar (Dependencies)
+      label: Dependencies
   - type: textarea
     id: ui-visualization
     attributes:
-      label: UI ve görselleştirme gereksinimleri
-      description: Execution graph, timeline, SQL sekmesi veya yeni bir panelde ne görünmeli?
+      label: UI and visualization
+      description: What should appear in the graph, timeline, SQL tab, or other panels? (Ekranda ne görünmeli?)
   - type: textarea
     id: acceptance
     attributes:
-      label: Kabul kriterleri (Acceptance criteria)
-      placeholder: |
-        - [ ] ...
+      label: Acceptance criteria
     validations:
       required: true
   - type: textarea
     id: tests
     attributes:
-      label: Test senaryoları (Test scenarios)
+      label: Test scenarios
   - type: dropdown
     id: effort
     attributes:
-      label: Tahmini efor (Estimated effort)
+      label: Estimated effort
       options:
-        - S (1 gün)
-        - M (2-3 gün)
-        - L (1 hafta)
-        - XL (1 haftadan fazla)
+        - S (1 day)
+        - M (2–3 days)
+        - L (1 week)
+        - XL (more than 1 week)

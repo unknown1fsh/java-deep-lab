@@ -88,19 +88,24 @@ function Get-PostgresServiceHint {
         return [pscustomobject]@{
             Name   = $service.Name
             Status = 'Running'
-            Start  = 'Servis çalışıyor ama bu adresten cevap yok: JDL_DB_HOST / JDL_DB_PORT ve postgresql.conf içindeki port aynı mı?'
+            Start  = (Get-JdlMessage 'The service is running but this address is unreachable. Check JDL_DB_HOST and JDL_DB_PORT against postgresql.conf.' 'Servis çalışıyor ama bu adresten cevap yok: JDL_DB_HOST / JDL_DB_PORT ve postgresql.conf içindeki port aynı mı?')
         }
     }
     if ($service) {
         return [pscustomobject]@{
             Name   = $service.Name
             Status = "$($service.Status)"
-            Start  = "Yönetici PowerShell'de: Start-Service $($service.Name)   (ayrıntı: backend/LOCAL_POSTGRES.md)"
+            Start  = (Get-JdlMessage "In an administrator PowerShell: Start-Service $($service.Name)   (see backend/LOCAL_POSTGRES.md)" "Yönetici PowerShell'de: Start-Service $($service.Name)   (ayrıntı: backend/LOCAL_POSTGRES.md)")
         }
     }
     return [pscustomobject]@{
         Name   = $null
-        Status = 'bulunamadı'
-        Start  = 'PostgreSQL servisini başlat ya da pg_ctl -D <data klasörü> start (ayrıntı: backend/LOCAL_POSTGRES.md)'
+        Status = (Get-JdlMessage 'not found' 'bulunamadı')
+        Start  = (Get-JdlMessage 'Start the PostgreSQL service or run pg_ctl -D <data-directory> start (see backend/LOCAL_POSTGRES.md)' 'PostgreSQL servisini başlat ya da pg_ctl -D <data klasörü> start (ayrıntı: backend/LOCAL_POSTGRES.md)')
     }
+}
+
+function Get-JdlMessage([string]$English, [string]$Turkish) {
+    if ($env:JDL_LANG -eq 'tr') { return $Turkish }
+    return $English
 }

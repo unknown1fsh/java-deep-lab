@@ -1,65 +1,57 @@
-name: Hata bildirimi
-description: Bir şey beklendiği gibi çalışmıyor
+name: Bug report
+description: Report behavior that differs from what you expected
 title: "fix: "
 labels: ["type: bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Teşekkürler! Güvenlik açıklarını burada **bildirme**: SECURITY.md içindeki özel kanalı kullan.
-        Parola, token veya kişisel veri paylaşma; trace export'u eklersen token'ların `Bearer ***` olarak maskelendiğini kontrol et.
+        Report vulnerabilities through the private channel in SECURITY.md. Remove credentials and personal data from logs and traces.
   - type: textarea
     id: summary
     attributes:
-      label: Ne oldu?
-      description: Hatanın kısa açıklaması.
+      label: What happened?
+      description: Summarize the bug. (Hatayı özetleyin.)
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Yeniden üretme adımları
-      placeholder: |
-        1. Product CRUD Lab'ı aç
-        2. "Duplicate SKU" senaryosunu çalıştır
-        3. SQL sekmesine tıkla
+      label: Steps to reproduce
+      description: List the actions in order. (Adımları sırayla yazın.)
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Beklenen davranış
+      label: Expected behavior
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Gerçekleşen davranış
-      description: Hata mesajı, tarayıcı konsolu, backend logu veya ekran görüntüsü.
+      label: Actual behavior
+      description: Include error output or a screenshot. (Hata çıktısı veya ekran görüntüsü ekleyin.)
       render: text
   - type: dropdown
     id: area
     attributes:
-      label: Alan
+      label: Area
       options:
-        - Backend (API / iş mantığı)
-        - Trace motoru (event, SSE, export)
+        - Backend (API and business logic)
+        - Trace engine (events, SSE, exports)
         - Frontend (UI)
-        - Laboratuvar içeriği (senaryo, teori, mentor)
-        - Kurulum / dokümantasyon
+        - Laboratory content
+        - Setup and documentation
         - CI
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Commit veya sürüm
-      placeholder: "ör. feb7ac1 veya v0.1.0"
+      label: Commit or release
   - type: textarea
     id: environment
     attributes:
-      label: Ortam
-      placeholder: |
-        İşletim sistemi: Windows 11
-        JDK: 25 · Node: 24 · PostgreSQL: 18
-        Tarayıcı: Chrome 140
+      label: Environment
+      description: Include OS, JDK, Node, PostgreSQL and browser versions. (Sürümleri yazın.)

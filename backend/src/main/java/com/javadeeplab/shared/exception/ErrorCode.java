@@ -4,7 +4,7 @@ import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
 
-/** Stable, documented API error codes (docs/API_GUIDELINES.md). */
+/** Stable, documented API error codes (docs/tr/API_GUIDELINES.md). */
 public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Validation failed"),
     MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "Malformed request"),
