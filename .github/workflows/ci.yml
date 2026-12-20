@@ -108,6 +108,15 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+        env:
+          ANALYZE_BUNDLE: "1"
+      - name: Check initial bundle budget
+        run: npm run check:bundle
+      - name: Upload bundle report
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-bundle-report
+          path: frontend/dist/bundle-report.html
 
   e2e:
     name: E2E (Playwright)

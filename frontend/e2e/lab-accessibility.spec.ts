@@ -17,6 +17,7 @@ test('the lab can be run and replayed with the keyboard and has no serious axe v
   await expect(scenario).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('Enter')
   await expect(scenario).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByLabel('Product ID', { exact: true })).not.toHaveValue('')
   await page.keyboard.press('Control+Enter')
   await expect(page.getByRole('list', { name: 'Trace events' })).toContainText('200 GET')
 
