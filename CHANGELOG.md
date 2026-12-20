@@ -1,0 +1,21 @@
+# Changelog
+
+This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-20
+
+### Added
+
+- Product CRUD Lab with 14 runnable scenarios covering validation, authentication, authorization, pagination, transaction rollback, and optimistic locking.
+- Live execution graphs, per-request timelines, trace replay, real SQL, entity changes, source browsing, and mentor notes.
+- English by default with a Turkish language switch, localized lab content, and bilingual guides and demos.
+- PowerShell and Bash database setup and diagnostics, plus a Docker-free backend test profile backed by a dedicated local PostgreSQL database.
+- CI checks for backend and frontend tests, Java and TypeScript trace compatibility, browser scenarios, documentation links, and CodeQL.
+- MIT licensing and contribution and security reporting guides.
+
+### Changed
+
+- Enabled keyboard navigation for trace inspection and replay, improved text contrast, and added an axe check for the lab workspace.
+- Deferred the lab and timing chart from the homepage bundle while keeping Monaco behind the Source tab. Initial JavaScript fell from 385.20 kB to 162.47 kB gzip, and CI now enforces an initial bundle budget.
