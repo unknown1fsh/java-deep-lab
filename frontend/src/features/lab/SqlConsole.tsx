@@ -76,7 +76,7 @@ export function SqlConsole({ events, visibleEvents }: { events: TraceEvent[]; vi
                 {rows != null && <Badge>{t('sql.rows', { count: rows })}</Badge>}
                 <span className="ml-auto font-mono text-muted">{formatMicros(event.durationMicros)}</span>
               </button>
-              <pre className="overflow-x-auto px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-accent-2">
+              <pre className="px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-accent-2">
                 {formatSql(event.sqlStatement ?? '')}
               </pre>
               {event.queryParameters && event.queryParameters.length > 0 && (

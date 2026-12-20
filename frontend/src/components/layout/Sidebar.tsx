@@ -51,7 +51,6 @@ export function Sidebar() {
                       cn(
                         'mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-[13px]',
                         isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2/60 hover:text-text',
-                        module.status === 'PLANNED' && 'opacity-60',
                       )
                     }
                   >
