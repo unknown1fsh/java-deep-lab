@@ -69,6 +69,9 @@ jobs:
       - uses: actions/checkout@v4
 
       # Issue #6: every markdown link must resolve — relative file targets and remote URLs.
+      - name: Check bilingual README structure and asset budget
+        run: python3 scripts/check-readme.py
+
       - name: Check markdown links
         uses: lycheeverse/lychee-action@v2
         with:
