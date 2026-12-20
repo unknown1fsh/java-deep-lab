@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -44,5 +45,39 @@ class SourceCodeServiceImplTest {
         assertThat(file.methodLines())
                 .containsKeys("findAll", "create", "patch", "assertVersion")
                 .doesNotContainKeys("if", "return", "new");
+    }
+
+    /**
+     * CodeQL java/polynomial-redos regression guard: a long word-run followed by a long space-run is the
+     * worst case for an ambiguous {@code [\w\s]+\s+} quantifier pair (quadratic backtracking). The
+     * possessive, whitespace-free token regex must stay linear — and must not report a method either.
+     */
+    @Test
+    @Timeout(5)
+    void methodLinesStaysLinearOnAdversarialInput() {
+        String hostile = "x".repeat(100_000) + " ".repeat(100_000) + "y".repeat(100_000);
+
+        assertThat(SourceCodeServiceImpl.methodLines(hostile)).isEmpty();
+    }
+
+    @Test
+    void methodLinesStillMatchesDeclarationsWithGenericsAndAnnotations() {
+        String source = String.join(
+                "\n",
+                "class Sample {",
+                "    @Override",
+                "    public Map<String, Integer> findAll(String q) {",
+                "        return Map.of();",
+                "    }",
+                "",
+                "    void create(Map<String, List<Foo>> items) {",
+                "        doWork(items);",
+                "    }",
+                "}");
+
+        assertThat(SourceCodeServiceImpl.methodLines(source))
+                .containsEntry("findAll", 3)
+                .containsEntry("create", 7)
+                .doesNotContainKeys("doWork", "return");
     }
 }

@@ -28,10 +28,20 @@ public class SourceCodeServiceImpl implements SourceCodeService {
 
     private static final Pattern CLASS_NAME =
             Pattern.compile("com\\.javadeeplab(\\.[a-z][a-z0-9_]*)*\\.[A-Z][A-Za-z0-9_]*(\\$[A-Za-z0-9_]+)*");
+    /**
+     * Linear-time method declaration matcher (CodeQL {@code java/polynomial-redos}).
+     * <p>
+     * Every repeated part is anchored and uses possessive quantifiers ({@code ++}/{@code *+}), and no two
+     * adjacent quantifiers share characters, so backtracking is bounded and no input can force
+     * super-linear matching. Tokens cannot contain whitespace; separators are the mandatory
+     * {@code \s++} runs between them. Trade-off: a space between the method name and its opening
+     * parenthesis ({@code foo (}) is no longer recognised — palantir-java-format never emits that style.
+     */
     private static final Pattern METHOD_DECLARATION = Pattern.compile(
-            "^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:public|protected|private|static|final|default|synchronized|abstract|\\s)*"
-                    + "[\\w<>\\[\\],.?\\s]+\\s+(\\w+)\\s*\\(",
+            "^\\s*(?:@\\w++(?:\\([^)]*\\))?\\s++)*+(?:(?:public|protected|private|static|final|default|synchronized|abstract)\\s++)*+"
+                    + "(?:[\\w<>\\[\\],.?]++\\s++)+(\\w++)\\s*\\(",
             Pattern.MULTILINE);
+
     private static final java.util.Set<String> KEYWORDS =
             java.util.Set.of("if", "for", "while", "switch", "catch", "return", "new", "throw", "else", "synchronized");
 
