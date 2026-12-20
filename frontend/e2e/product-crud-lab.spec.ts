@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 const BACKEND = 'http://localhost:8080'
@@ -41,7 +42,7 @@ test.beforeEach(async ({ request }) => {
 
 test('PATCH: dirty checking produces an UPDATE and a PostUpdate entity event', async ({ page }) => {
   const errors = trackPageErrors(page)
-  await runScenario(page, 'PATCH: kısmi güncelleme + dirty checking', '200 PATCH /api/v1/products/3')
+  await runScenario(page, 'PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3')
 
   const timeline = page.getByRole('list', { name: 'Trace events' })
   await expect(timeline).toContainText('UPDATE product')
@@ -60,7 +61,7 @@ test('PATCH: dirty checking produces an UPDATE and a PostUpdate entity event', a
 })
 
 test('duplicate SKU: the INSERT fails, the transaction rolls back and the API answers 409', async ({ page }) => {
-  const results = await runScenario(page, 'Duplicate SKU → constraint violation + rollback', '409 POST /api/v1/products')
+  const results = await runScenario(page, 'Duplicate SKU (constraint violation and rollback)', '409 POST /api/v1/products')
   await expect(results).toContainText('409')
 
   await expect(page.getByRole('list', { name: 'Trace events' })).toContainText('ROLLBACK TX-1')
@@ -73,7 +74,7 @@ test('duplicate SKU: the INSERT fails, the transaction rolls back and the API an
 })
 
 test('forbidden delete: 403 before the controller, no SQL at all', async ({ page }) => {
-  const results = await runScenario(page, 'Yetkisiz silme → 403', '403 DELETE /api/v1/products/12')
+  const results = await runScenario(page, 'Delete without permission (403 Forbidden)', '403 DELETE /api/v1/products/12')
   await expect(results).toContainText('403')
 
   await expect(page.getByRole('list', { name: 'Trace events' })).toContainText('Authorization denied')
@@ -87,7 +88,7 @@ test('forbidden delete: 403 before the controller, no SQL at all', async ({ page
 
 test('every right-hand tab opens without a panel error', async ({ page }) => {
   const errors = trackPageErrors(page)
-  await runScenario(page, 'PATCH: kısmi güncelleme + dirty checking', '200 PATCH /api/v1/products/3')
+  await runScenario(page, 'PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3')
 
   for (const name of ['Inspector', 'SQL', 'Source', 'Mentor', 'Theory', 'Interview']) {
     const tab = page.getByRole('tab', { name })
@@ -125,3 +126,42 @@ test('language: English by default, one click to Turkish, choice survives a relo
   await expect(page.getByText(/Watch where a request really goes/)).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
+
+const labContent = new URL('../../backend/src/main/resources/laboratories/labs/', import.meta.url)
+const { scenarios } = JSON.parse(readFileSync(new URL('product-crud.json', labContent), 'utf8')) as {
+  scenarios: { id: string; title: string; steps: { label: string }[] }[]
+}
+const turkishContent = JSON.parse(readFileSync(new URL('i18n/product-crud.tr.json', labContent), 'utf8')) as Record<
+  string,
+  string
+>
+
+for (const [index, scenario] of scenarios.entries()) {
+  for (const lang of ['en', 'tr'] as const) {
+    test(`runs ${scenario.id} in ${lang}`, async ({ page }) => {
+      const tr = lang === 'tr'
+      await page.goto(`/?lang=${lang}`)
+      await page
+        .getByRole('link', { name: /Product CRUD Lab/ })
+        .first()
+        .click()
+      const title = tr ? turkishContent[`/scenarios/${index}/title`] : scenario.title
+      await page
+        .getByRole('list', { name: tr ? 'Senaryo listesi' : 'Scenario list' })
+        .getByRole('button', { name: title, exact: true })
+        .click()
+      if (scenario.id === 'login-success') {
+        await page.getByLabel(tr ? 'Parola' : 'Password', { exact: true }).fill('DeepLab!2026')
+      }
+      await page.getByRole('button', { name: tr ? /Senaryoyu çalıştır/ : /Run scenario/ }).click()
+
+      const results = page.getByRole('list', { name: tr ? 'Sonuçlar' : 'Results' })
+      await expect(results.getByRole('listitem')).toHaveCount(scenario.steps.length)
+      for (const [stepIndex, step] of scenario.steps.entries()) {
+        const label = tr ? turkishContent[`/scenarios/${index}/steps/${stepIndex}/label`] : step.label
+        await expect(results.getByText(label, { exact: true })).toBeVisible()
+      }
+      await expect(results.getByLabel(tr ? 'Beklenen sonuç değil' : 'Unexpected outcome')).toHaveCount(0)
+    })
+  }
+}

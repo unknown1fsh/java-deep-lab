@@ -3,7 +3,7 @@
   "groups": [
     {
       "id": "start",
-      "title": "Başlangıç",
+      "title": "Getting Started",
       "modules": [
         {
           "id": "learning-paths",
@@ -11,7 +11,7 @@
           "icon": "route",
           "phase": 10,
           "status": "PLANNED",
-          "description": "Hedefe göre sıralı öğrenme yolları",
+          "description": "Ordered learning paths for different goals",
           "laboratoryIds": []
         }
       ]
@@ -35,7 +35,7 @@
           "icon": "layers",
           "phase": 3,
           "status": "PLANNED",
-          "description": "HashMap bucket/resize, ArrayList kapasite, fail-fast iterator, Big-O",
+          "description": "HashMap buckets and resizing, ArrayList capacity, fail-fast iterators, and Big O",
           "laboratoryIds": []
         },
         {
@@ -53,7 +53,7 @@
           "icon": "cpu",
           "phase": 3,
           "status": "PLANNED",
-          "description": "Heap/stack, GC, class loading, izole JVM ile OOM ve memory leak",
+          "description": "Heap and stack, GC, class loading, and isolated JVM experiments with memory leaks and out-of-memory errors",
           "laboratoryIds": []
         },
         {
@@ -86,7 +86,7 @@
           "icon": "network",
           "phase": 1,
           "status": "PARTIAL",
-          "description": "Request lifecycle: Filter → Security → DispatcherServlet → Controller (CRUD lab trace'inde canlı)",
+          "description": "Follow the request through filters, security, DispatcherServlet, and the controller in the CRUD lab trace",
           "laboratoryIds": [
             "product-crud"
           ]
@@ -97,7 +97,7 @@
           "icon": "shield-half",
           "phase": 3,
           "status": "PLANNED",
-          "description": "Proxy, advice sırası, self-invocation",
+          "description": "Proxies, advice ordering, and self-invocation",
           "laboratoryIds": []
         },
         {
@@ -106,7 +106,7 @@
           "icon": "database",
           "phase": 1,
           "status": "AVAILABLE",
-          "description": "Product CRUD Lab: gerçek SQL, transaction, Hibernate event'leri, canlı trace",
+          "description": "Product CRUD Lab with live traces, real SQL, transactions, and Hibernate events",
           "laboratoryIds": [
             "product-crud"
           ]
@@ -117,7 +117,7 @@
           "icon": "shuffle",
           "phase": 3,
           "status": "PARTIAL",
-          "description": "MapStruct mapper katmanı CRUD trace'inde görünür; ayrıntılı lab planlandı",
+          "description": "See MapStruct in the CRUD lab trace. A dedicated lab is planned.",
           "laboratoryIds": [
             "product-crud"
           ]
@@ -128,7 +128,7 @@
           "icon": "file-code",
           "phase": 1,
           "status": "PARTIAL",
-          "description": "OpenAPI + JWT authorize hazır; ayrı lab ekranı planlandı",
+          "description": "OpenAPI and JWT authorization are available. A dedicated lab is planned.",
           "laboratoryIds": []
         }
       ]
@@ -143,7 +143,7 @@
           "icon": "table",
           "phase": 4,
           "status": "PLANNED",
-          "description": "Entity lifecycle, N+1, fetch stratejileri",
+          "description": "Entity lifecycle, N+1 queries, and fetching strategies",
           "laboratoryIds": []
         },
         {
@@ -170,7 +170,7 @@
           "icon": "lock",
           "phase": 4,
           "status": "PARTIAL",
-          "description": "@Version ile stale version çakışması CRUD lab'ında; tam simulator planlandı",
+          "description": "Explore stale updates with @Version in the CRUD lab. A dedicated simulator is planned.",
           "laboratoryIds": [
             "product-crud"
           ]
@@ -196,7 +196,7 @@
           "icon": "key-round",
           "phase": 5,
           "status": "PARTIAL",
-          "description": "JWT login, permission tabanlı 401/403 CRUD lab'ında; Security Master Lab planlandı",
+          "description": "Explore JWT login and 401/403 responses in the CRUD lab. A dedicated security lab is planned.",
           "laboratoryIds": [
             "product-crud"
           ]
@@ -288,7 +288,7 @@
           "icon": "puzzle",
           "phase": 8,
           "status": "PLANNED",
-          "description": "GoF + enterprise patterns, gerçek senaryolarla",
+          "description": "GoF and enterprise patterns applied to real scenarios",
           "laboratoryIds": []
         },
         {
@@ -333,7 +333,7 @@
           "icon": "siren",
           "phase": 9,
           "status": "PLANNED",
-          "description": "45 incident senaryosu",
+          "description": "45 production incident scenarios",
           "laboratoryIds": []
         },
         {
@@ -342,14 +342,14 @@
           "icon": "compass",
           "phase": 8,
           "status": "PLANNED",
-          "description": "Etkileşimli ADR'ler",
+          "description": "Interactive architecture decision records",
           "laboratoryIds": []
         }
       ]
     },
     {
       "id": "learning",
-      "title": "Öğrenme",
+      "title": "Learning",
       "modules": [
         {
           "id": "interview-center",
@@ -357,7 +357,7 @@
           "icon": "messages-square",
           "phase": 10,
           "status": "PLANNED",
-          "description": "300+ soru, mock interview",
+          "description": "300+ questions and mock interviews",
           "laboratoryIds": []
         },
         {
@@ -366,7 +366,7 @@
           "icon": "code",
           "phase": 10,
           "status": "PLANNED",
-          "description": "Monaco + izole sandbox",
+          "description": "Monaco editor with an isolated sandbox",
           "laboratoryIds": []
         },
         {
@@ -375,7 +375,7 @@
           "icon": "trending-up",
           "phase": 10,
           "status": "PLANNED",
-          "description": "İlerleme, spaced repetition",
+          "description": "Progress tracking and spaced repetition",
           "laboratoryIds": []
         }
       ]
