@@ -50,7 +50,7 @@ const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData
       data-failed={data.failed}
       className={cn(
         'w-40 rounded-lg border-2 bg-surface px-3 py-2 text-left shadow-sm transition-opacity',
-        data.visited ? 'opacity-100' : 'opacity-35',
+        !data.visited && 'text-muted',
         data.active && 'node-active',
         data.inferredOnly && 'border-dashed',
       )}
@@ -105,6 +105,14 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
         type: 'layer',
         position: position(layer),
         draggable: false,
+        ariaLabel: `${t(`layers.${layer}.label`)}. ${t(
+          inLayer.length === 0
+            ? 'graph.notVisited'
+            : inLayer.some((event) => event.status === 'FAILED')
+              ? 'graph.nodeEventsFailed'
+              : 'graph.nodeEvents',
+          { count: inLayer.length },
+        )}`,
         data: {
           layer,
           count: inLayer.length,
@@ -148,7 +156,7 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
       }
     })
     return { nodes, edges }
-  }, [events, current])
+  }, [events, current, t])
 
   if (events.length === 0) {
     return (
