@@ -1,13 +1,14 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { MousePointerClick } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '@/i18n'
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Badge, ObservationBadge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/panel'
 import { durationByLayer, LAYER_META, STATUS_COLOR } from '@/lib/trace'
 import { formatMicros, prettyJson } from '@/lib/utils'
 import type { TraceEvent } from '@/types/trace'
+
+const LayerDurationChart = lazy(() => import('./LayerDurationChart'))
 
 type Changes = Record<string, { before: string; after: string }>
 
@@ -130,31 +131,9 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
         <div>
           <p className="mb-1 text-[11px] font-semibold text-muted uppercase">{t('inspector.layerDurations')}</p>
           <p className="mb-2 text-[11px] text-muted">{t('inspector.layerDurationsNote')}</p>
-          <div style={{ height: Math.max(80, layerDurations.length * 22) }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={layerDurations.map((d) => ({ ...d, name: t(`layers.${d.layer}.label`), ms: d.micros / 1000 }))}
-                layout="vertical"
-                margin={{ left: 0, right: 16 }}
-              >
-                <XAxis type="number" hide />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={110}
-                  tick={{ fontSize: 10, fill: 'var(--muted)' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  cursor={{ fill: 'var(--surface-2)' }}
-                  contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11 }}
-                  formatter={(value) => [`${Number(value).toFixed(2)} ms`, t('inspector.duration')]}
-                />
-                <Bar dataKey="ms" fill="var(--accent-2)" radius={[0, 3, 3, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <Suspense fallback={<div style={{ height: Math.max(80, layerDurations.length * 22) }} />}>
+            <LayerDurationChart layerDurations={layerDurations} />
+          </Suspense>
         </div>
       )}
     </div>

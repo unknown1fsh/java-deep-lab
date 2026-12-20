@@ -3,11 +3,16 @@ import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { visualizer } from 'rollup-plugin-visualizer'
 
 const backend = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    process.env.ANALYZE_BUNDLE === '1' && visualizer({ filename: 'dist/bundle-report.html', gzipSize: true, brotliSize: true }),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
@@ -20,6 +25,7 @@ export default defineConfig({
   },
   preview: { host: '127.0.0.1', port: 4173 },
   build: {
+    manifest: true,
     chunkSizeWarningLimit: 4000,
   },
   test: {
