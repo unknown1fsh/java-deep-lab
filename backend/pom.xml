@@ -13,7 +13,7 @@
 
     <groupId>com.javadeeplab</groupId>
     <artifactId>java-deep-lab-backend</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <name>JAVA DEEP LAB — Backend</name>
     <description>Interactive Java &amp; Spring Engineering Academy — backend and Learning Trace Engine</description>
 

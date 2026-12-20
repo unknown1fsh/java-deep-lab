@@ -29,3 +29,5 @@
 - [Test Strategy](tr/TEST_STRATEGY.md)
 
 - [Bilingual glossary](i18n-glossary.md)
+
+- [Release process](RELEASING.md)
