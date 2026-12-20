@@ -1,7 +1,7 @@
 # PRD — Product Requirements Document
 
 Kaynak: proje brief'i (bölüm 1–60). Bu doküman brief'i **uygulanabilir gereksinimlere** çevirir.
-Ayrıntılı laboratuvar listesi: [LABORATORY_CATALOG.md](LABORATORY_CATALOG.md). Faz planı: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md).
+Ayrıntılı laboratuvar listesi: [LABORATORY_CATALOG.md](../LABORATORY_CATALOG.tr.md). Faz planı: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md).
 
 ## 1. Vazgeçilmez gereksinimler (NFR-0xx)
 
@@ -11,7 +11,7 @@ Ayrıntılı laboratuvar listesi: [LABORATORY_CATALOG.md](LABORATORY_CATALOG.md)
 | NFR-002 | Trace event'leri `OBSERVED / INFERRED / SIMULATED` ile etiketlenir | `TraceEvent.observationType` zorunlu alan, unit test |
 | NFR-003 | Trace'lerde password, JWT, secret, Authorization header yok | `TraceSanitizer` + test |
 | NFR-004 | Laboratuvar tekrar çalıştırılabilir ve resetlenebilir | `POST /api/v1/laboratories/{id}/reset` |
-| NFR-005 | Öğretim dili Türkçe, kod İngilizce | Code review |
+| NFR-005 | İngilizce varsayılan, Türkçe birinci sınıf | Code review |
 | NFR-006 | Sürümler resmî kaynaktan doğrulanır | [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) ADR-002 |
 | NFR-007 | Temel mod tek komutla başlar, sadece PostgreSQL gerektirir | `scripts/start-lite.*` |
 | NFR-008 | Unsafe deneyler sadece `unsafe-lab` profilinde | Profil koşullu bean + test |

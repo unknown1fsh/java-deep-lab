@@ -7,7 +7,7 @@
 | Unit | JUnit 6 (Jupiter), Mockito, AssertJ | `ProductServiceImpl`, `TraceSanitizer`, `TraceStore`, `SortAllowlist` |
 | Slice / Web | MockMvc (`spring-boot-starter-webmvc-test`) | ProblemDetail formatı, 401/403 |
 | Integration | `@SpringBootTest` + **Testcontainers PostgreSQL 18** + `@ServiceConnection` | CRUD uçtan uca, Flyway, gerçek constraint violation, trace event'lerinin gerçekten üretilmesi |
-| Architecture | ArchUnit | Katman kuralları ([ARCHITECTURE.md](ARCHITECTURE.md) §4) |
+| Architecture | ArchUnit | Katman kuralları ([ARCHITECTURE.md](../ARCHITECTURE.tr.md) §4) |
 | Frontend unit | Vitest | Player reducer (step/seek/filter), graph aktivasyon eşlemesi |
 | E2E | Playwright | ⬜ Sprint 2 (TE-09) |
 | Contract / Mutation / Property-based / JMH | — | ⬜ Phase 8 |

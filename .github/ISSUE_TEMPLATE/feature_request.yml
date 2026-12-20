@@ -1,42 +1,39 @@
-name: Özellik önerisi
-description: Var olan bir parçayı geliştirme veya yeni bir yetenek önerisi
+name: Feature request
+description: Suggest an improvement or a new capability
 title: "feat: "
 labels: ["type: feature"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Hangi problemi çözüyor?
-      description: Öğrenen veya geliştirici olarak şu an neyi yapamıyorsun, neyi zor buluyorsun?
+      label: What problem does this solve?
+      description: Describe the learner or contributor need. (İhtiyacı açıklayın.)
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Önerilen çözüm
+      label: Proposed solution
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Değerlendirilen alternatifler
+      label: Alternatives considered
   - type: textarea
     id: acceptance
     attributes:
-      label: Kabul kriterleri
-      description: Bittiğini nasıl anlayacağız? Test edilebilir maddeler yaz.
-      placeholder: |
-        - [ ] ...
-        - [ ] ...
+      label: Acceptance criteria
+      description: Describe testable outcomes. (Test edilebilir sonuçları yazın.)
     validations:
       required: true
   - type: textarea
     id: out-of-scope
     attributes:
-      label: Kapsam dışı
+      label: Out of scope
   - type: checkboxes
     id: contribute
     attributes:
-      label: Katkı
+      label: Contribution
       options:
-        - label: Bu özelliği kendim geliştirmek istiyorum
+        - label: I would like to implement this feature.

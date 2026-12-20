@@ -1,95 +1,26 @@
-# Yerel PostgreSQL — başlatma notu
+English · [Türkçe](LOCAL_POSTGRES.tr.md)
 
-Backend, Docker'sız olarak bu bilgisayardaki **PostgreSQL 18**'e bağlanır. Servis **elle başlatılır**
-(başlangıç türü: *Manual / DEMAND_START*); bilgisayar açılınca kendiliğinden çalışmaz.
-**Backend'i çalıştırmadan önce PostgreSQL'i başlat**, yoksa uygulama
-`Connection to localhost:5432 refused` hatasıyla durur.
+# Local PostgreSQL
 
-| | |
-|---|---|
-| Servis adı | `postgresql-x64-18` |
-| Kurulum | `C:\Program Files\PostgreSQL\18` |
-| Adres | `localhost:5432` |
-| Proje veritabanı | db `javadeeplab`, kullanıcı `javadeeplab`, parola `javadeeplab` (sadece yerel) |
-| Test veritabanı | db `javadeeplab_test` (Docker'sız backend testleri için; `setup-db` oluşturur) |
+Use PostgreSQL 18 on port 5432. Windows installations often register the service as `postgresql-x64-18`.
 
-## Başlatma
-
-### Yol 1 — Windows servisi (önerilen)
-
-**Yönetici olarak** açılmış PowerShell'de:
+Start it from an administrator PowerShell:
 
 ```powershell
-Start-Service postgresql-x64-18     # başlat
-Get-Service  postgresql-x64-18     # durum: Running olmalı
-Stop-Service postgresql-x64-18     # durdur
+Start-Service postgresql-x64-18
 ```
 
-Arayüzden: `Win + R` → `services.msc` → **postgresql-x64-18** → sağ tık → **Başlat**.
+For a cluster you own and manage directly, use `pg_ctl -D <data-directory> start`. Add the PostgreSQL `bin` directory to PATH so the setup scripts can find `psql`.
 
-### Yol 2 — pg_ctl (yönetici yetkisi gerekmez)
+Run `./scripts/setup-db.ps1` in PowerShell or `bash scripts/setup-db.sh` in Bash from the repository root. Supply the PostgreSQL administrative password when prompted. The scripts create `javadeeplab` and `javadeeplab_test` and leave existing roles and databases in place by default. Local development uses `javadeeplab` as the default role and password. Flyway creates tables when the backend starts.
 
-Normal PowerShell'de:
+Set `JDL_DB_HOST`, `JDL_DB_PORT`, `JDL_DB_NAME`, `JDL_DB_USER`, and `JDL_DB_PASSWORD` to use different development settings. For Docker-free tests, run `./mvnw verify -Plocal-db` from `backend`. The test profile requires a dedicated database with the `_test` suffix and can clean its schema.
 
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" start
-& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" status
-& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D "C:\Program Files\PostgreSQL\18\data" stop
-```
+| Symptom | Check |
+| --- | --- |
+| Connection refused | Check PostgreSQL is running and listening on the configured host and port. |
+| Password authentication failed | Check the configured role and `JDL_DB_PASSWORD`. The application uses `JDL_DB_*` settings. |
+| Windows service access denied | Start PowerShell as administrator to manage the service. |
+| Port 8080 occupied | Free the backend port or change `SERVER_PORT` and update the frontend proxy target. |
 
-> ⚠️ pg_ctl ile başlatılan sunucu, başlatıldığı terminal oturumuna bağlı kalır. O terminali (veya IDE terminalini)
-> kapatırsan PostgreSQL bir süre sonra `0xC0000142` hatasıyla çöker. Uzun süre açık kalacaksa Yol 1'i (servis) kullan.
->
-> İki yolu karıştırma: pg_ctl ile başlattığın sunucuyu pg_ctl ile, servisle başlattığını servisle durdur.
-> Biri çalışırken diğeriyle başlatmaya çalışırsan "port zaten kullanımda" hatası alırsın.
-
-## Çalıştığını kontrol et
-
-```powershell
-Test-NetConnection localhost -Port 5432      # TcpTestSucceeded : True
-```
-
-## Sonra backend
-
-IntelliJ → run configuration **Backend (education)** → Run. Log'da `Started JavaDeepLabApplication` görünce hazırdır.
-Tabloları Flyway kendisi kurar.
-
-- Health: http://localhost:8080/actuator/health
-- Swagger: http://localhost:8080/swagger-ui.html
-
-## Docker olmadan backend testleri
-
-`./mvnw test` varsayılan olarak entegrasyon testlerini Testcontainers ile çalıştırır (Docker ister).
-Docker yoksa aynı testler yerel PostgreSQL'deki **`javadeeplab_test`** veritabanında çalışır:
-
-```powershell
-.\scripts\setup-db.ps1          # bir kez: rol + javadeeplab + javadeeplab_test oluşturur
-cd backend
-./mvnw test -Plocal-db          # Docker gerekmez
-```
-
-- IntelliJ'de hazır run configuration: **Backend tests (local DB)**.
-- Test veritabanı her test çalışmasında baştan kurulur (Flyway clean + migrate) — içindeki her şey silinir.
-- Koruma: profil yalnızca `*_test` sonefli ve uygulama veritabanından farklı bir ad kabul eder; `javadeeplab`
-  geliştirme veritabanını hedefleyemez.
-- CI, Docker'lı Testcontainers yolunu kullanmaya devam eder.
-
-## Sık karşılaşılanlar
-
-| Hata | Neden / çözüm |
-|---|---|
-| `Connection to localhost:5432 refused` | PostgreSQL kapalı → yukarıdaki adımlarla başlat |
-| `password authentication failed for user "javadeeplab"` | `javadeeplab` rolü yok ya da parolası farklı → aşağıdaki SQL'i çalıştır. Proje yalnızca `JDL_DB_*` değişkenlerini okur; global `DB_PASSWORD` gibi değişkenler etkilemez |
-| `Start-Service` "açılamıyor" hatası | PowerShell yönetici olarak açılmamış → yönetici olarak aç ya da Yol 2'yi kullan |
-| `Port 8080 already in use` | 8080'i başka bir uygulama tutuyor → onu kapat ya da run configuration'a `SERVER_PORT=8090` ekle |
-
-Teşhis için önce `.\scripts\doctor.ps1` çalıştır: PostgreSQL kapalıysa, giriş başarısızsa ya da port doluysa
-nedenini ve çözümünü söyler.
-
-Veritabanını sıfırdan kurmak gerekirse `.\scripts\setup-db.ps1` (idempotent) ya da `postgres` süper kullanıcısıyla, bir kez:
-
-```sql
-CREATE ROLE javadeeplab LOGIN PASSWORD 'javadeeplab';
-CREATE DATABASE javadeeplab OWNER javadeeplab ENCODING 'UTF8';
-CREATE DATABASE javadeeplab_test OWNER javadeeplab ENCODING 'UTF8';  -- Docker'sız testler için
-```
+See the [local setup guide](../docs/LOCAL_SETUP.md) for the rest of the stack.

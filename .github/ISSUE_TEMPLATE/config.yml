@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Güvenlik açığı bildir
+  - name: Report a security vulnerability
     url: https://github.com/unknown1fsh/java-deep-lab/security/advisories/new
-    about: Güvenlik açıklarını herkese açık issue yerine özel kanaldan bildir.
-  - name: Yol haritası
+    about: Report privately. (Güvenlik açıklarını özel kanaldan bildirin.)
+  - name: Roadmap
     url: https://github.com/unknown1fsh/java-deep-lab/issues/32
-    about: Planlanan işler ve sıralama.
+    about: Planned work and priorities. (Planlanan işler ve öncelikler.)

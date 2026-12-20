@@ -1,6 +1,6 @@
 # Learning Paths
 
-Seviye: Beginner · Intermediate · Advanced · Senior · Architect · Hardcore. Lab id'leri [LABORATORY_CATALOG.md](LABORATORY_CATALOG.md)'daki modüllere karşılık gelir.
+Seviye: Beginner · Intermediate · Advanced · Senior · Architect · Hardcore. Lab id'leri [LABORATORY_CATALOG.md](../LABORATORY_CATALOG.tr.md)'daki modüllere karşılık gelir.
 İlerleme (Phase 10) veritabanında `learning_progress`, `experiment_run`, `quiz_result`, `review_card` tablolarında tutulacak.
 
 | Path | Sıra (modüller) | Seviye aralığı |
