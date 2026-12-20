@@ -4,48 +4,48 @@
   "category": "CRUD",
   "difficulty": "Intermediate",
   "status": "AVAILABLE",
-  "description": "İlk dikey dilim: bir HTTP isteğinin Servlet Filter'dan PostgreSQL commit'ine kadar gerçekten nereden geçtiğini canlı izle.",
+  "description": "Follow a real HTTP request from the servlet filter chain to a PostgreSQL commit.",
   "prerequisites": [
-    "Temel Spring Boot REST bilgisi",
-    "JPA entity kavramı"
+    "Basic Spring Boot REST knowledge",
+    "Familiarity with JPA entities"
   ],
   "learningObjectives": [
-    "Bir isteğin Filter → Security → DispatcherServlet → Controller → Service proxy → Transaction → Repository → JDBC zincirini gerçek event'lerle izlemek",
-    "Validation hatasında neden transaction açılmadığını görmek",
-    "save() çağrısı ile SQL'in çalıştığı an arasındaki farkı (write-behind, dirty checking) gözlemlemek",
-    "Unique constraint ihlalinde rollback'i ve hata çevirisini görmek",
-    "Optimistic concurrency (version) ile lost update'i önlemek",
-    "401 ve 403 farkını gerçek yanıtlarla ayırt etmek"
+    "Trace a request through filters, security, DispatcherServlet, controller, service proxy, transaction, repository, and JDBC.",
+    "See why request validation can fail before a transaction begins.",
+    "Compare when save() is called with when SQL runs.",
+    "Observe rollback and exception translation after a unique constraint violation.",
+    "Use version checks and optimistic locking to prevent lost updates.",
+    "Distinguish 401 from 403 using actual responses."
   ],
   "theoryContent": [
     {
-      "title": "Bir REST isteğinin yolculuğu",
-      "body": "Tomcat isteği bir worker thread'e verir. Servlet Filter'lar (TraceFilter, Spring Security'nin DelegatingFilterProxy'si) DispatcherServlet'ten önce çalışır. DispatcherServlet, HandlerMapping ile controller method'unu bulur, HandlerAdapter argümanları çözer (@RequestBody → Jackson, @Valid → Bean Validation) ve method'u çağırır. Controller service proxy'sini çağırır; proxy @Transactional için JpaTransactionManager'dan transaction başlatır. Repository çağrıları EntityManager'a, oradan Hibernate'e, JDBC'ye ve HikariCP bağlantısıyla PostgreSQL'e gider. Dönüşte ResponseBodyAdvice ve HttpMessageConverter nesneyi JSON'a çevirir."
+      "title": "The path of a REST request",
+      "body": "Tomcat hands the request to a worker thread. Servlet filters, including the trace and Spring Security filters, run before DispatcherServlet. HandlerMapping selects a controller method, then HandlerAdapter resolves its arguments using Jackson and Bean Validation. The controller calls the service proxy, where JpaTransactionManager handles @Transactional. Repository calls flow through EntityManager, Hibernate, and JDBC to PostgreSQL over a HikariCP connection. On the way out, ResponseBodyAdvice can inspect the response before HttpMessageConverter writes JSON."
     },
     {
       "title": "OBSERVED, INFERRED, SIMULATED",
-      "body": "Bu lab'daki her event bir etiket taşır. OBSERVED: gerçek bir hook'tan (filter, interceptor, proxy, TransactionExecutionListener, JDBC proxy, Hibernate listener) geldi. INFERRED: doğrudan hook'lanmadı ama gözlenen olaylardan kesin olarak çıkarıldı (ör. controller'a girildiyse @Valid geçmiştir). SIMULATED: eğitsel canlandırma — bu lab'da yok."
+      "body": "An OBSERVED event comes from a runtime hook such as a filter, interceptor, proxy, transaction listener, JDBC proxy, or Hibernate listener. An INFERRED event is derived from observed behavior. For example, controller entry implies its request arguments passed validation. SIMULATED events are teaching illustrations. This lab uses observed and inferred events."
     },
     {
-      "title": "Persistence context ve write-behind",
-      "body": "Transaction içinde yüklenen entity MANAGED durumdadır. Hibernate her birinin bir snapshot'ını tutar. setter çağrıları veya save() hemen SQL üretmez; flush anında (commit öncesi, JPQL sorgusundan önce veya explicit flush'ta) snapshot karşılaştırılır ve gerekli INSERT/UPDATE/DELETE'ler gönderilir. IDENTITY id stratejisi istisnadır: INSERT persist() anında çalışır."
+      "title": "Persistence context and write-behind",
+      "body": "Hibernate tracks managed entities in the persistence context. During flush, Hibernate compares their state with loaded snapshots and sends pending writes. A flush can happen before commit, before a relevant query, or through an explicit call. With IDENTITY, Hibernate generally runs INSERT early to obtain the generated ID."
     },
     {
-      "title": "Neden entity değil DTO?",
-      "body": "Entity'yi JSON'a çevirmek lazy ilişkileri tetikler (LazyInitializationException ya da gizli SQL), iç alanları (version, audit) API sözleşmesine sızdırır ve şemayı API'ye kilitler. Request/response record'ları ve MapStruct mapper bu sınırı netleştirir."
+      "title": "Why return a DTO?",
+      "body": "Serializing an entity can trigger lazy loading, causing extra SQL or a LazyInitializationException. It can also expose audit fields and couple the public API to the schema. Request and response records with MapStruct make that boundary explicit."
     }
   ],
   "scenarios": [
     {
       "id": "list-products",
-      "title": "Sayfalı listeleme + count query",
+      "title": "Paginated listing and count query",
       "kind": "HAPPY",
       "teachingStep": "OBSERVE",
-      "description": "Müşteri ürünleri sayfalı ve sıralı listeler. Page<T> dönen sorgunun iki SQL ürettiğini gözlemle.",
+      "description": "List products with pagination and sorting. Inspect the data and count queries for the returned Page.",
       "parameters": [
         {
           "name": "page",
-          "label": "Sayfa",
+          "label": "Page",
           "type": "number",
           "defaultValue": "0",
           "options": null,
@@ -53,7 +53,7 @@
         },
         {
           "name": "size",
-          "label": "Sayfa boyutu",
+          "label": "Page size",
           "type": "number",
           "defaultValue": "5",
           "options": null,
@@ -61,7 +61,7 @@
         },
         {
           "name": "sort",
-          "label": "Sıralama",
+          "label": "Sort",
           "type": "select",
           "defaultValue": "price,desc",
           "options": [
@@ -76,7 +76,7 @@
       ],
       "steps": [
         {
-          "label": "Customer ürünleri listeler",
+          "label": "Customer lists products",
           "actor": "customer",
           "method": "GET",
           "path": "/api/v1/products?page={{param.page}}&size={{param.size}}&sort={{param.sort}}",
@@ -96,24 +96,24 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "Read-only bir transaction açıldı, biri LIMIT/OFFSET'li veri sorgusu biri COUNT olmak üzere iki SELECT çalıştı.",
-        "why": "Page<T> toplam eleman ve sayfa sayısını bilmek zorunda; bu yüzden Spring Data ek bir count sorgusu üretir.",
-        "underTheHood": "@EntityGraph(\"category\") sayesinde kategori aynı SELECT'te LEFT JOIN ile geldi. Olmasaydı her ürün için ayrı SELECT (N+1) görürdün.",
-        "alternative": "Toplam sayıya ihtiyaç yoksa Slice<T> (count yok) ya da büyük tablolarda keyset pagination.",
-        "productionRisk": "OFFSET büyüdükçe PostgreSQL atlanan satırları yine okur; derin sayfalar yavaşlar. COUNT(*) büyük tablolarda pahalıdır.",
-        "interviewAngle": "'Page ile Slice farkı nedir?', 'Offset pagination neden derin sayfalarda yavaşlar?'"
+        "whatHappened": "A read-only transaction ran a paginated SELECT and a COUNT.",
+        "why": "Page needs the total number of elements and pages.",
+        "underTheHood": "The category entity graph fetches categories with the product query and avoids additional lazy SELECTs.",
+        "alternative": "Use Slice when you only need to know whether another page exists, or keyset pagination for deep navigation.",
+        "productionRisk": "Large offsets still require the database to process skipped rows. A full count can also be expensive.",
+        "interviewAngle": "How do Page and Slice differ? Why can deep offsets be slow?"
       }
     },
     {
       "id": "list-products-invalid-sort",
-      "title": "İzin verilmeyen sıralama alanı",
+      "title": "Unsupported sort field",
       "kind": "BREAK",
       "teachingStep": "BREAK",
-      "description": "Sıralama parametresine allowlist dışında bir alan gönder. Uygulama sorguyu çalıştırmadan 400 döner.",
+      "description": "Submit a sort field outside the allowlist and observe the 400 before any product query runs.",
       "parameters": [
         {
           "name": "sort",
-          "label": "Sıralama",
+          "label": "Sort",
           "type": "select",
           "defaultValue": "passwordHash,asc",
           "options": [
@@ -126,7 +126,7 @@
       ],
       "steps": [
         {
-          "label": "Kontrolsüz sort alanı",
+          "label": "Request an unsupported sort",
           "actor": "customer",
           "method": "GET",
           "path": "/api/v1/products?sort={{param.sort}}",
@@ -143,24 +143,24 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "Service, sort alanını allowlist ile kontrol etti ve BusinessException fırlattı; SQL hiç çalışmadı.",
-        "why": "Kullanıcıdan gelen property adı doğrudan sorguya verilirse ilişkiler üzerinden pahalı join'ler, index'siz sıralamalar ya da bilgi sızıntısı oluşabilir.",
-        "underTheHood": "Spring Data, bilinmeyen property'de PropertyReferenceException fırlatır; ama var olan ama hassas/pahalı bir alanı engellemez. Allowlist bunu yapar.",
-        "alternative": "DTO alanı → entity path eşlemesi yapan bir SortMapper; Specification lab'ında genelleştirilecek.",
-        "productionRisk": "Index'siz bir kolonla sıralama, büyük tablolarda full scan + sort demektir.",
-        "interviewAngle": "'Dinamik sorgularda kullanıcı girdisini nasıl sınırlarsın?'"
+        "whatHappened": "The service rejected the sort field with BusinessException before SQL ran.",
+        "why": "Arbitrary property paths can expose internal fields or trigger costly joins and sorts.",
+        "underTheHood": "Spring Data rejects unknown properties. The application allowlist also governs valid properties that callers may sort by.",
+        "alternative": "Map public API sort keys to approved entity paths.",
+        "productionRisk": "Sorting on an unindexed column can require scanning and sorting a large result set.",
+        "interviewAngle": "How would you constrain user input for dynamic queries?"
       }
     },
     {
       "id": "get-product",
-      "title": "Ürün detayı + ETag",
+      "title": "Product details and ETag",
       "kind": "HAPPY",
       "teachingStep": "OBSERVE",
-      "description": "Tek ürün okunur. Yanıttaki ETag ve version alanına dikkat et.",
+      "description": "Fetch one product and inspect its ETag and version.",
       "parameters": [
         {
           "name": "productId",
-          "label": "Ürün id",
+          "label": "Product ID",
           "type": "number",
           "defaultValue": "1",
           "options": null,
@@ -169,7 +169,7 @@
       ],
       "steps": [
         {
-          "label": "Customer ürün detayını okur",
+          "label": "Customer reads product details",
           "actor": "customer",
           "method": "GET",
           "path": "/api/v1/products/{{param.productId}}",
@@ -184,24 +184,24 @@
         "SERIALIZATION"
       ],
       "mentor": {
-        "whatHappened": "findWithCategoryById tek SELECT ile ürünü ve kategorisini getirdi; read-only transaction commit oldu.",
-        "why": "Response'ta entity değil DTO döndüğü için lazy ilişkiler transaction kapandıktan sonra tetiklenmedi.",
-        "underTheHood": "readOnly=true → Hibernate flush mode MANUAL; dirty checking snapshot'ı tutulmaz, JDBC bağlantısı read-only işaretlenir (Connection.setReadOnly event'ine bak).",
-        "alternative": "Sık okunan veri için cache (Redis lab'ı) veya conditional GET (If-None-Match → 304).",
-        "productionRisk": "Entity'yi doğrudan JSON'a çevirmek, open-in-view kapalıyken LazyInitializationException, açıkken gizli SQL demektir.",
-        "interviewAngle": "'readOnly=true gerçekte ne yapar?'"
+        "whatHappened": "The repository fetched the product and its category in one SELECT and committed a read-only transaction.",
+        "why": "The response DTO can be serialized after the transaction without lazy-loading the entity.",
+        "underTheHood": "Read-only transactions can suppress automatic flush and reduce Hibernate dirty checking. Check the JDBC trace for the connection read-only hint.",
+        "alternative": "Consider conditional GETs or caching for frequently read data.",
+        "productionRisk": "Serializing entities can cause lazy-loading failures or hidden SQL, depending on Open EntityManager in View.",
+        "interviewAngle": "What does readOnly=true change in this stack?"
       }
     },
     {
       "id": "create-product",
-      "title": "Ürün oluştur (INSERT + commit)",
+      "title": "Create a product (INSERT and commit)",
       "kind": "HAPPY",
       "teachingStep": "EXECUTE",
-      "description": "Manager yeni ürün oluşturur. Validation → mapper → service → INSERT → commit akışını izle.",
+      "description": "Follow validation, mapping, service entry, INSERT, and commit when a manager creates a product.",
       "parameters": [
         {
           "name": "name",
-          "label": "Ürün adı",
+          "label": "Product name",
           "type": "string",
           "defaultValue": "Deep Lab Hoodie",
           "options": null,
@@ -209,7 +209,7 @@
         },
         {
           "name": "price",
-          "label": "Fiyat",
+          "label": "Price",
           "type": "number",
           "defaultValue": "599.90",
           "options": null,
@@ -217,7 +217,7 @@
         },
         {
           "name": "categoryId",
-          "label": "Kategori id",
+          "label": "Category ID",
           "type": "select",
           "defaultValue": "4",
           "options": [
@@ -231,7 +231,7 @@
       ],
       "steps": [
         {
-          "label": "Manager ürün oluşturur",
+          "label": "Manager creates a product",
           "actor": "manager",
           "method": "POST",
           "path": "/api/v1/products",
@@ -259,24 +259,24 @@
         "SERIALIZATION"
       ],
       "mentor": {
-        "whatHappened": "İstek gövdesi CreateProductRequest'e çevrildi, @Valid geçti, MapStruct entity üretti, INSERT çalıştı ve transaction commit oldu.",
-        "why": "IDENTITY id stratejisinde Hibernate id'yi öğrenmek için INSERT'i persist() anında çalıştırmak zorunda; bu yüzden INSERT commit'ten ÖNCE görünür.",
-        "underTheHood": "AuditingEntityListener created_by/updated_by alanlarını JWT subject'inden (manager) doldurdu. Hibernate PostInsert event'i entity'nin MANAGED olduğunu gösterir.",
-        "alternative": "SEQUENCE + pooled optimizer ile INSERT'ler flush'a kadar ertelenir ve JDBC batch mümkün olur.",
-        "productionRisk": "IDENTITY ile toplu insert'lerde batch yok: 10.000 satır = 10.000 round-trip.",
-        "interviewAngle": "'GenerationType.IDENTITY ile SEQUENCE farkı nedir, batch insert'i nasıl etkiler?'"
+        "whatHappened": "Jackson bound CreateProductRequest, validation passed, MapStruct created the entity, and the INSERT committed.",
+        "why": "With IDENTITY, Hibernate needs the INSERT result to obtain the generated ID.",
+        "underTheHood": "AuditingEntityListener filled created_by and updated_by using the authenticated subject. Find the Hibernate PostInsert event.",
+        "alternative": "A pooled sequence can allocate IDs before INSERT and let Hibernate batch writes at flush.",
+        "productionRisk": "IDENTITY limits JDBC insert batching in Hibernate.",
+        "interviewAngle": "How does IDENTITY differ from SEQUENCE for batching?"
       }
     },
     {
       "id": "create-product-invalid",
-      "title": "Geçersiz istek (Bean Validation)",
+      "title": "Invalid request (Bean Validation)",
       "kind": "BREAK",
       "teachingStep": "BREAK",
-      "description": "Kurallara aykırı bir gövde gönder. Controller, transaction ve SQL'in hiç çalışmadığını gör.",
+      "description": "Send an invalid body and check where the trace stops before controller entry.",
       "parameters": [],
       "steps": [
         {
-          "label": "Hatalı gövde",
+          "label": "Submit an invalid body",
           "actor": "manager",
           "method": "POST",
           "path": "/api/v1/products",
@@ -298,20 +298,20 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "Jackson gövdeyi okudu, Bean Validation 6 alan hatası buldu, MethodArgumentNotValidException → 400 ProblemDetail.",
-        "why": "@Valid doğrulaması argument resolution sırasında, controller method'u çağrılmadan önce yapılır.",
-        "underTheHood": "RequestResponseBodyMethodProcessor.validateIfApplicable → Validator → BindingResult; hata varsa exception, GlobalExceptionHandler fieldErrors üretir.",
-        "alternative": "Cross-field kurallar için class-level custom constraint; DB'ye bağlı kurallar (SKU benzersizliği) için service/constraint.",
-        "productionRisk": "Validation sadece API'de olursa batch/import yolları bypass eder; DB CHECK constraint'leri son savunma hattıdır.",
-        "interviewAngle": "'@Valid ile @Validated farkı?', 'Validation groups ne işe yarar?'"
+        "whatHappened": "Jackson read the body. Bean Validation found field errors, and the exception handler returned a 400 ProblemDetail.",
+        "why": "Spring MVC validates @Valid arguments before invoking the controller method.",
+        "underTheHood": "RequestResponseBodyMethodProcessor invokes the validator. GlobalExceptionHandler turns the binding errors into fieldErrors.",
+        "alternative": "Use class-level constraints for cross-field checks and database constraints for invariants such as SKU uniqueness.",
+        "productionRisk": "API validation covers API calls. Database constraints also protect imported or batch-written rows.",
+        "interviewAngle": "How do @Valid and @Validated differ? When would you use validation groups?"
       }
     },
     {
       "id": "create-product-duplicate-sku",
-      "title": "Duplicate SKU → constraint violation + rollback",
+      "title": "Duplicate SKU (constraint violation and rollback)",
       "kind": "BREAK",
       "teachingStep": "DIAGNOSE",
-      "description": "Var olan bir SKU ile ürün oluştur. INSERT veritabanında reddedilir, transaction rollback olur.",
+      "description": "Create a product with an existing SKU and observe PostgreSQL reject the INSERT.",
       "parameters": [
         {
           "name": "sku",
@@ -328,7 +328,7 @@
       ],
       "steps": [
         {
-          "label": "Var olan SKU ile oluşturma",
+          "label": "Create with an existing SKU",
           "actor": "manager",
           "method": "POST",
           "path": "/api/v1/products",
@@ -353,24 +353,24 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "INSERT, PostgreSQL'in uk_product_sku unique constraint'ine takıldı (SQLState 23505). Exception service'ten çıktı ve transaction ROLLBACK oldu; istemci 409 aldı.",
-        "why": "Service bilerek 'existsBySku' ön kontrolü yapmıyor: iki eşzamanlı istek kontrolü aynı anda geçebilir (check-then-act race). Gerçek garanti constraint'tir.",
-        "underTheHood": "PSQLException → Hibernate ConstraintViolationException → Spring DataIntegrityViolationException çevirisi; handler constraint adına bakarak PRODUCT_SKU_ALREADY_EXISTS üretir.",
-        "alternative": "Kullanıcı dostu ön kontrol + constraint birlikte; veya INSERT ... ON CONFLICT (upsert) semantiği.",
-        "productionRisk": "Constraint adına bağlı hata çevirisi, migration'da constraint adı değişirse sessizce bozulur — testle koru.",
-        "interviewAngle": "'Unique kontrolünü uygulama katmanında yapmak neden yetmez?'"
+        "whatHappened": "PostgreSQL rejected the INSERT on uk_product_sku (SQLSTATE 23505). The transaction rolled back and the client received 409.",
+        "why": "Concurrent requests can both pass an existsBySku precheck. The database constraint enforces uniqueness across concurrent writes.",
+        "underTheHood": "Hibernate and Spring translate the PostgreSQL exception. The handler maps the constraint name to PRODUCT_SKU_ALREADY_EXISTS.",
+        "alternative": "Use a precheck for faster feedback alongside the constraint, or design explicit upsert semantics.",
+        "productionRisk": "Renaming a constraint can break error mapping. Cover that mapping in an integration test.",
+        "interviewAngle": "Why is an application-level uniqueness check insufficient?"
       }
     },
     {
       "id": "put-product",
-      "title": "PUT: tam güncelleme",
+      "title": "PUT: full update",
       "kind": "HAPPY",
       "teachingStep": "EXECUTE",
-      "description": "Önce ürün okunur, sonra tüm alanlar + version ile PUT edilir. save() çağrısında SQL olmadığına, UPDATE'in flush'ta geldiğine dikkat.",
+      "description": "Read the product, then send all fields and the version. Compare the save() call with the UPDATE at flush.",
       "parameters": [
         {
           "name": "productId",
-          "label": "Ürün id",
+          "label": "Product ID",
           "type": "number",
           "defaultValue": "2",
           "options": null,
@@ -378,7 +378,7 @@
         },
         {
           "name": "newPrice",
-          "label": "Yeni fiyat",
+          "label": "New price",
           "type": "number",
           "defaultValue": "799.00",
           "options": null,
@@ -387,7 +387,7 @@
       ],
       "steps": [
         {
-          "label": "Manager ürünü okur",
+          "label": "Manager reads the product",
           "actor": "manager",
           "method": "GET",
           "path": "/api/v1/products/{{param.productId}}",
@@ -395,7 +395,7 @@
           "expectStatus": 200
         },
         {
-          "label": "Manager PUT ile günceller",
+          "label": "Manager updates the product with PUT",
           "actor": "manager",
           "method": "PUT",
           "path": "/api/v1/products/{{param.productId}}",
@@ -419,24 +419,24 @@
         "TX_COMMIT"
       ],
       "mentor": {
-        "whatHappened": "İkinci request'te ürün yüklendi (MANAGED), mapper alanları kopyaladı, save() çağrıldı ama SQL çıkmadı; flush'ta tek UPDATE çalıştı ve version 1 arttı.",
-        "why": "Managed bir entity için save() → merge() aynı nesneyi döndürür; asıl işi persistence context'in dirty checking'i yapar.",
-        "underTheHood": "UPDATE ... SET (tüm kolonlar) ... WHERE id=? AND version=? — @DynamicUpdate olmadığı için değişmeyen kolonlar da yazılır. PostUpdate event'inde dirty alanlar listelenir.",
-        "alternative": "PATCH senaryosuyla karşılaştır: save() olmadan da aynı UPDATE oluşur.",
-        "productionRisk": "PUT'ta istemci eski bir kopyayı gönderirse başkasının değişikliğini ezer (lost update) — version kontrolü bu yüzden zorunlu.",
-        "interviewAngle": "'Managed entity'de save() çağırmak gerekli mi?', 'PUT neden idempotenttir?'"
+        "whatHappened": "The second request loaded a managed product, mapped the fields, and called save(). One UPDATE ran at flush and incremented the version.",
+        "why": "The persistence context tracks changes to a managed entity. Calling save() is redundant here.",
+        "underTheHood": "The UPDATE includes the mapped columns and checks the previous version in WHERE. PostUpdate reports the dirty properties.",
+        "alternative": "Compare PATCH, which relies on dirty checking without calling save().",
+        "productionRisk": "A stale full update could overwrite someone else?s changes without a version check.",
+        "interviewAngle": "Is save() needed for a managed entity? What makes PUT idempotent?"
       }
     },
     {
       "id": "patch-product",
-      "title": "PATCH: kısmi güncelleme + dirty checking",
+      "title": "PATCH: partial update and dirty checking",
       "kind": "HAPPY",
       "teachingStep": "LEARN",
-      "description": "Sadece fiyatı değiştir. Service hiç save() çağırmaz; UPDATE yine de oluşur.",
+      "description": "Change only the price and find the UPDATE in the trace. The service relies on dirty checking.",
       "parameters": [
         {
           "name": "productId",
-          "label": "Ürün id",
+          "label": "Product ID",
           "type": "number",
           "defaultValue": "3",
           "options": null,
@@ -444,7 +444,7 @@
         },
         {
           "name": "newPrice",
-          "label": "Yeni fiyat",
+          "label": "New price",
           "type": "number",
           "defaultValue": "775.25",
           "options": null,
@@ -453,7 +453,7 @@
       ],
       "steps": [
         {
-          "label": "Manager ürünü okur",
+          "label": "Manager reads the product",
           "actor": "manager",
           "method": "GET",
           "path": "/api/v1/products/{{param.productId}}",
@@ -461,7 +461,7 @@
           "expectStatus": 200
         },
         {
-          "label": "Manager sadece fiyatı PATCH eder",
+          "label": "Manager patches the price",
           "actor": "manager",
           "method": "PATCH",
           "path": "/api/v1/products/{{param.productId}}",
@@ -479,24 +479,24 @@
         "TX_COMMIT"
       ],
       "mentor": {
-        "whatHappened": "Sadece price alanı değişti; Hibernate dirty checking bunu flush'ta tespit edip UPDATE çalıştırdı. Data Inspector'da before/after farkına bak.",
-        "why": "Persistence context, yüklenen her entity'nin bir snapshot'ını tutar; flush'ta mevcut değerlerle karşılaştırır.",
-        "underTheHood": "MapStruct NullValuePropertyMappingStrategy.IGNORE ile null alanları atladı. PostUpdate event'i dirtyProperties=[price, updatedAt, ...] gösterir.",
-        "alternative": "Alan temizleme (null'a çekme) gerekiyorsa JsonNullable veya gerçek JSON Merge Patch dokümanı.",
-        "productionRisk": "Çok sayıda entity yüklenen transaction'larda snapshot karşılaştırması CPU ve bellek maliyeti yaratır (read-only sorgular, DTO projection).",
-        "interviewAngle": "'Dirty checking nasıl çalışır?', 'PUT ve PATCH farkı?'"
+        "whatHappened": "Hibernate detected the price change at flush and issued an UPDATE. Compare the before and after values in Data Inspector.",
+        "why": "Hibernate compares managed entity state against its snapshot during dirty checking.",
+        "underTheHood": "MapStruct ignores null properties with NullValuePropertyMappingStrategy.IGNORE. PostUpdate shows dirty properties such as price and updatedAt.",
+        "alternative": "Use a representation that distinguishes an absent field from an explicit null if clients need to clear fields.",
+        "productionRisk": "Large persistence contexts increase snapshot memory and dirty checking cost. Read-only queries and DTO projections can help.",
+        "interviewAngle": "How does dirty checking work? How does PATCH differ from PUT?"
       }
     },
     {
       "id": "put-product-stale-version",
-      "title": "Stale version → 409 (optimistic concurrency)",
+      "title": "Stale version (409 Conflict)",
       "kind": "BREAK",
       "teachingStep": "DIAGNOSE",
-      "description": "Kullanıcı A ürünü okur; Kullanıcı B değiştirir; A eski version ile PUT eder ve 409 alır.",
+      "description": "A reads the product, B changes its stock, and A submits a PUT with the old version.",
       "parameters": [
         {
           "name": "productId",
-          "label": "Ürün id",
+          "label": "Product ID",
           "type": "number",
           "defaultValue": "5",
           "options": null,
@@ -504,7 +504,7 @@
         },
         {
           "name": "newPrice",
-          "label": "A'nın fiyatı",
+          "label": "A?s price",
           "type": "number",
           "defaultValue": "2199.00",
           "options": null,
@@ -513,7 +513,7 @@
       ],
       "steps": [
         {
-          "label": "A (manager) ürünü okur",
+          "label": "A (manager) reads the product",
           "actor": "manager",
           "method": "GET",
           "path": "/api/v1/products/{{param.productId}}",
@@ -521,7 +521,7 @@
           "expectStatus": 200
         },
         {
-          "label": "B (admin) stoğu değiştirir",
+          "label": "B (admin) changes the stock",
           "actor": "admin",
           "method": "PATCH",
           "path": "/api/v1/products/{{param.productId}}",
@@ -532,7 +532,7 @@
           "expectStatus": 200
         },
         {
-          "label": "A eski version ile PUT eder",
+          "label": "A submits PUT with the old version",
           "actor": "manager",
           "method": "PUT",
           "path": "/api/v1/products/{{param.productId}}",
@@ -555,24 +555,24 @@
         "TX_ROLLBACK"
       ],
       "mentor": {
-        "whatHappened": "Üçüncü istekte service, istemcinin okuduğu version ile DB'deki version'ın farklı olduğunu gördü ve PRODUCT_VERSION_CONFLICT fırlattı; UPDATE hiç çalışmadı.",
-        "why": "Bu kontrol olmasaydı A, B'nin stok değişikliğini fark etmeden ezecekti: klasik lost update.",
-        "underTheHood": "İki katman: (1) uygulama, istemcinin version'ını karşılaştırır; (2) @Version, kontrol ile UPDATE arasındaki eşzamanlı yazımları WHERE version=? ile yakalar.",
-        "alternative": "HTTP seviyesinde If-Match: \"v{version}\" + 412 Precondition Failed; pessimistic lock (Locking lab).",
-        "productionRisk": "409 alan istemciye 'yeniden yükle ve tekrar dene' UX'i sunulmalı; otomatik retry kullanıcının niyetini ezebilir.",
-        "interviewAngle": "'Optimistic ve pessimistic locking ne zaman tercih edilir?'"
+        "whatHappened": "The service detected the stale client version and raised PRODUCT_VERSION_CONFLICT before any UPDATE in the third request.",
+        "why": "The version check prevents A from overwriting B?s stock change.",
+        "underTheHood": "The service compares the client version. Hibernate @Version protects the interval between that check and the UPDATE.",
+        "alternative": "Use If-Match with a strong ETag and respond with 412 when the precondition fails.",
+        "productionRisk": "Give the user a chance to reload and reconcile on 409. Automatic retries can overwrite another user?s changes.",
+        "interviewAngle": "When would you choose optimistic or pessimistic locking?"
       }
     },
     {
       "id": "delete-product-forbidden",
-      "title": "Yetkisiz silme → 403",
+      "title": "Delete without permission (403 Forbidden)",
       "kind": "BREAK",
       "teachingStep": "BREAK",
-      "description": "Manager'ın PRODUCT_DELETE yetkisi yok. Kimlik doğrulanır ama yetkilendirme reddedilir.",
+      "description": "Sign in as manager and attempt to delete a product. The role lacks PRODUCT_DELETE.",
       "parameters": [
         {
           "name": "productId",
-          "label": "Ürün id",
+          "label": "Product ID",
           "type": "number",
           "defaultValue": "12",
           "options": null,
@@ -581,7 +581,7 @@
       ],
       "steps": [
         {
-          "label": "Manager silmeyi dener",
+          "label": "Manager attempts to delete the product",
           "actor": "manager",
           "method": "DELETE",
           "path": "/api/v1/products/{{param.productId}}",
@@ -596,24 +596,24 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "JWT geçerli (authentication OK), URL kuralı 'authenticated' geçti, ama @PreAuthorize(\"hasAuthority('PRODUCT_DELETE')\") reddetti → 403.",
-        "why": "401 = kim olduğunu bilmiyorum; 403 = kim olduğunu biliyorum ama bunu yapamazsın.",
-        "underTheHood": "Method security proxy'si controller method'unun ÖNÜNDE çalışır: HandlerInterceptor handler'ı bulur, ama controller gövdesine (METHOD_ENTER) hiç girilmez, transaction açılmaz.",
-        "alternative": "URL seviyesinde requestMatchers(DELETE, ...).hasAuthority(...) — daha kaba ama filter zincirinde erken reddeder.",
-        "productionRisk": "Frontend'de butonu gizlemek güvenlik değildir; yetki kontrolü her zaman backend'de.",
-        "interviewAngle": "'401 ile 403 farkı?', '@PreAuthorize nasıl çalışır?'"
+        "whatHappened": "The JWT passed authentication and the URL rule. The @PreAuthorize check denied the operation and returned 403.",
+        "why": "Authentication establishes identity. Authorization determines whether that identity may perform the operation.",
+        "underTheHood": "The MVC handler is resolved, then the method security proxy rejects the call before the controller body runs or a transaction opens.",
+        "alternative": "An HTTP method and path rule can deny the request earlier in the filter chain.",
+        "productionRisk": "Enforce permissions on the backend even when the UI hides unavailable actions.",
+        "interviewAngle": "How do 401 and 403 differ? Where does @PreAuthorize run?"
       }
     },
     {
       "id": "delete-product",
-      "title": "Ürün sil (önce oluştur)",
+      "title": "Delete a temporary product",
       "kind": "HAPPY",
       "teachingStep": "EXECUTE",
-      "description": "Geçici bir ürün oluşturulur, ardından admin tarafından silinir.",
+      "description": "Create a temporary product as manager and delete it as admin.",
       "parameters": [],
       "steps": [
         {
-          "label": "Manager geçici ürün oluşturur",
+          "label": "Manager creates a temporary product",
           "actor": "manager",
           "method": "POST",
           "path": "/api/v1/products",
@@ -630,7 +630,7 @@
           "expectStatus": 201
         },
         {
-          "label": "Admin ürünü siler",
+          "label": "Admin deletes the product",
           "actor": "admin",
           "method": "DELETE",
           "path": "/api/v1/products/{{step0.body.id}}",
@@ -645,24 +645,24 @@
         "TX_COMMIT"
       ],
       "mentor": {
-        "whatHappened": "Ürün önce yüklendi, remove() ile REMOVED durumuna geçti, flush'ta DELETE ... WHERE id=? AND version=? çalıştı.",
-        "why": "JPA'da silme de entity lifecycle'ın bir adımıdır; version kontrolü silmede de geçerlidir.",
-        "underTheHood": "Hibernate PostDelete event'i entity'nin REMOVED olduğunu ve silinmeden önceki state'ini gösterir.",
-        "alternative": "Soft delete (deleted_at) + @SQLRestriction ya da Hibernate @SoftDelete; audit gerekiyorsa Envers.",
-        "productionRisk": "Hard delete geri alınamaz; FK'si olan child kayıtlarda cascade davranışı bilinçli seçilmeli.",
-        "interviewAngle": "'deleteById neden önce SELECT yapar?'"
+        "whatHappened": "The service loaded the product, marked it removed, and flushed a DELETE with ID and version predicates.",
+        "why": "Removing a managed entity is a lifecycle transition. Version checks also apply to deletion.",
+        "underTheHood": "Inspect the Hibernate PostDelete event for the removed entity?s state.",
+        "alternative": "Consider soft deletion when records must be retained, and auditing when changes must be traceable.",
+        "productionRisk": "Define how deletion should affect foreign-key references and related records.",
+        "interviewAngle": "Why can deleting by ID first issue a SELECT?"
       }
     },
     {
       "id": "unauthenticated-request",
-      "title": "Token olmadan istek → 401",
+      "title": "Request without a token (401 Unauthorized)",
       "kind": "BREAK",
       "teachingStep": "BREAK",
-      "description": "Authorization header'ı olmadan ürün listesi istenir.",
+      "description": "List products without sending an Authorization header.",
       "parameters": [],
       "steps": [
         {
-          "label": "Anonim istek",
+          "label": "Send an anonymous request",
           "actor": "anonymous",
           "method": "GET",
           "path": "/api/v1/products",
@@ -676,24 +676,24 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "BearerTokenAuthenticationFilter token bulamadı, AnonymousAuthenticationFilter anonim kimlik koydu, AuthorizationFilter reddetti, ExceptionTranslationFilter 401 + WWW-Authenticate döndü.",
-        "why": "anyRequest().authenticated() kuralı anonim kullanıcıya izin vermez.",
-        "underTheHood": "İstek DispatcherServlet'e hiç ulaşmadı: trace'te HANDLER ya da CONTROLLER yok. Hata gövdesi @RestControllerAdvice değil AuthenticationEntryPoint tarafından yazıldı.",
-        "alternative": "Public endpoint'ler için permitAll; ama varsayılan 'deny' olmalı.",
-        "productionRisk": "Entry point özelleştirilmezse 401 gövdesi boş gelir; istemciler tutarlı hata formatı bekler.",
-        "interviewAngle": "'Security hataları neden @ControllerAdvice'a düşmez?'"
+        "whatHappened": "The filter chain treated the request as anonymous. ExceptionTranslationFilter initiated a 401 with WWW-Authenticate.",
+        "why": "The product endpoint requires an authenticated caller.",
+        "underTheHood": "There is no MVC handler or controller event. AuthenticationEntryPoint writes the authentication error.",
+        "alternative": "Use permitAll on explicitly public endpoints.",
+        "productionRisk": "Keep authentication error responses consistent so clients can handle them reliably.",
+        "interviewAngle": "Why do filter-chain authentication failures bypass @ControllerAdvice?"
       }
     },
     {
       "id": "login-success",
-      "title": "Login + JWT üretimi",
+      "title": "Sign in and issue a JWT",
       "kind": "HAPPY",
       "teachingStep": "EXECUTE",
-      "description": "Kullanıcı adı ve parolayla token al. Parolayı README'den gir; trace'te parola ve token asla görünmez.",
+      "description": "Use the demo credentials from the README. The trace omits the password and token.",
       "parameters": [
         {
           "name": "username",
-          "label": "Kullanıcı",
+          "label": "Username",
           "type": "select",
           "defaultValue": "manager",
           "options": [
@@ -706,16 +706,16 @@
         },
         {
           "name": "password",
-          "label": "Parola",
+          "label": "Password",
           "type": "password",
           "defaultValue": "",
           "options": null,
-          "description": "README → Demo kullanıcılar"
+          "description": "See Demo users in the README."
         }
       ],
       "steps": [
         {
-          "label": "Login",
+          "label": "Sign in",
           "actor": "anonymous",
           "method": "POST",
           "path": "/api/v1/auth/login",
@@ -732,24 +732,24 @@
         "SERIALIZATION"
       ],
       "mentor": {
-        "whatHappened": "ProviderManager → DaoAuthenticationProvider kullanıcıyı (rolleri ve permission'larıyla tek sorguda) yükledi, BCrypt hash'i doğruladı ve imzalı bir JWT üretildi.",
-        "why": "Stateless API: sunucu oturum tutmaz; her istek imzalı token'ı taşır.",
-        "underTheHood": "UserRepository @EntityGraph(roles, roles.permissions) ile N+1 olmadan yüklendi. BCrypt bilerek yavaştır (work factor) — brute force'u pahalılaştırır.",
-        "alternative": "Session + cookie (CSRF gerekir), opaque token + introspection, OAuth2/OIDC (Security lab).",
-        "productionRisk": "JWT imzalıdır, şifreli değildir: payload Base64 ile okunabilir; içine hassas veri konmaz. Revocation zordur — kısa ömür + refresh rotation.",
-        "interviewAngle": "'JWT ile session farkı?', 'Token iptali nasıl yapılır?'"
+        "whatHappened": "DaoAuthenticationProvider loaded the user with roles and permissions, verified the BCrypt hash, and the application issued a signed JWT.",
+        "why": "An API using bearer authentication receives the signed token with each authenticated request.",
+        "underTheHood": "The repository entity graph fetches roles and permissions together. BCrypt?s work factor controls verification cost.",
+        "alternative": "Consider server-side sessions, opaque tokens with introspection, or OAuth 2.0 and OpenID Connect.",
+        "productionRisk": "Signed JWT claims are readable. Keep sensitive data out of claims and plan for token expiry and revocation.",
+        "interviewAngle": "What trade-offs do JWTs and sessions make? How would you revoke access?"
       }
     },
     {
       "id": "login-wrong-password",
-      "title": "Hatalı parola → 401",
+      "title": "Incorrect credentials (401 Unauthorized)",
       "kind": "BREAK",
       "teachingStep": "BREAK",
-      "description": "Yanlış parola ile login. Mesajın 'kullanıcı yok' ile aynı olduğuna dikkat (user enumeration koruması).",
+      "description": "Try signing in with an incorrect password and compare the response with an unknown username.",
       "parameters": [
         {
           "name": "username",
-          "label": "Kullanıcı",
+          "label": "Username",
           "type": "select",
           "defaultValue": "manager",
           "options": [
@@ -761,7 +761,7 @@
       ],
       "steps": [
         {
-          "label": "Hatalı login",
+          "label": "Submit invalid credentials",
           "actor": "anonymous",
           "method": "POST",
           "path": "/api/v1/auth/login",
@@ -778,16 +778,16 @@
         "HTTP_RESPONSE"
       ],
       "mentor": {
-        "whatHappened": "BadCredentialsException → 401 AUTH_INVALID_CREDENTIALS.",
-        "why": "Var olmayan kullanıcı ve yanlış parola aynı yanıtı verir; saldırgan geçerli kullanıcı adlarını keşfedemez.",
-        "underTheHood": "DaoAuthenticationProvider kullanıcı yoksa bile sahte bir parola kontrolü yaparak zamanlama farkını azaltır (timing attack koruması).",
-        "alternative": "Brute-force koruması: LoginAttempt sayacı, rate limiting, kademeli gecikme (Security lab).",
-        "productionRisk": "Hata mesajında 'parola yanlış' demek user enumeration'a kapı açar.",
-        "interviewAngle": "'Login hatalarında neden genel mesaj verilir?'"
+        "whatHappened": "BadCredentialsException was translated to 401 AUTH_INVALID_CREDENTIALS.",
+        "why": "The same error response for an unknown username and a wrong password reduces account enumeration.",
+        "underTheHood": "DaoAuthenticationProvider performs a dummy password check for unknown users to reduce timing differences.",
+        "alternative": "Add rate limiting and monitor repeated sign-in failures.",
+        "productionRisk": "Distinct error details can disclose whether an account exists.",
+        "interviewAngle": "Why should sign-in errors use a generic message?"
       }
     }
   ],
-  "expectedBehavior": "Her senaryo gerçek HTTP istekleri gönderir; her istek kendi trace'ini üretir. Happy path'lerde commit, break senaryolarında 400/401/403/409 ve gerektiğinde rollback görülür.",
+  "expectedBehavior": "Each scenario sends real HTTP requests, with one trace per request. Successful writes commit. Failure scenarios show a 400, 401, 403, or 409 response and a rollback when a transaction has started.",
   "expectedErrors": [
     "400 VALIDATION_FAILED",
     "400 INVALID_SORT_PROPERTY",
@@ -819,109 +819,109 @@
     {
       "level": "Mid",
       "type": "OPEN_ENDED",
-      "question": "Servlet Filter, HandlerInterceptor ve Spring AOP arasındaki fark nedir?",
-      "answer": "Filter servlet container seviyesindedir, DispatcherServlet'ten önce çalışır ve handler'ı bilmez. HandlerInterceptor DispatcherServlet içinde, handler belirlendikten sonra çalışır (preHandle/postHandle/afterCompletion). AOP bean method çağrılarını proxy üzerinden sarar; HTTP'den bağımsızdır ve sadece proxy'den geçen public çağrıları görür.",
+      "question": "How do servlet filters, HandlerInterceptor, and Spring AOP differ?",
+      "answer": "Servlet filters run around the servlet chain before handler selection. HandlerInterceptor runs around MVC handler execution after selection. Spring AOP wraps calls that pass through a bean proxy, including calls outside HTTP.",
       "followUps": [
-        "Security neden Filter olarak uygulanır?",
-        "Interceptor'da request body okunabilir mi?"
+        "Why does Spring Security use filters?",
+        "What happens if an interceptor consumes the request body?"
       ]
     },
     {
       "level": "Senior",
       "type": "FIND_THE_BUG",
-      "question": "Bir service'te @Transactional olmayan public metot, aynı sınıftaki @Transactional(REQUIRES_NEW) metodu çağırıyor. Yeni transaction açılır mı?",
-      "answer": "Hayır. Çağrı this üzerinden yapılır, proxy'den geçmez; transaction interceptor hiç çalışmaz (self-invocation). Çözüm: metodu ayrı bir bean'e taşımak, TransactionTemplate kullanmak veya (önerilmez) self-injection.",
+      "question": "Does a direct call to a REQUIRES_NEW method on the same bean open a new transaction?",
+      "answer": "With proxy-based transaction management, self-invocation bypasses the proxy. Move the method to a separate bean or use TransactionTemplate.",
       "followUps": [
-        "AspectJ weaving bunu nasıl değiştirir?"
+        "How does AspectJ weaving change that?"
       ]
     },
     {
       "level": "Senior",
       "type": "OPEN_ENDED",
-      "question": "Managed bir entity'de setter çağırdıktan sonra save() çağırmazsanız ne olur?",
-      "answer": "Transaction commit edilirken flush yapılır, dirty checking değişikliği tespit eder ve UPDATE çalışır. save() managed entity için gereksizdir (merge aynı nesneyi döner).",
+      "question": "What happens if you change a managed entity without calling save()?",
+      "answer": "Hibernate detects the change during flush in a normal writable transaction and issues the required UPDATE.",
       "followUps": [
-        "readOnly=true transaction'da ne olur?",
-        "@DynamicUpdate ne değiştirir?"
+        "How does a read-only transaction affect this?",
+        "What changes with @DynamicUpdate?"
       ]
     },
     {
       "level": "Mid",
       "type": "MULTIPLE_CHOICE",
-      "question": "Unique SKU kontrolü için en güvenilir yöntem hangisidir? (a) existsBySku ön kontrolü (b) DB unique constraint (c) synchronized service metodu",
-      "answer": "(b). (a) check-then-act race'ine açıktır; (c) tek JVM'de çalışır, çoklu instance'ta korumaz. Constraint tek gerçek garantidir; (a) yalnızca kullanıcı dostu erken mesaj için eklenebilir.",
+      "question": "Which reliably enforces unique SKUs: an existsBySku check, a database constraint, or a synchronized service method?",
+      "answer": "The database unique constraint protects concurrent writes across all application instances. A precheck can improve feedback.",
       "followUps": [
-        "Constraint ihlali nasıl anlamlı bir hata koduna çevrilir?"
+        "How would you map a constraint violation to an API error?"
       ]
     },
     {
       "level": "Junior",
       "type": "TRUE_FALSE",
-      "question": "PUT idempotenttir, PATCH her zaman idempotent değildir.",
-      "answer": "Doğru. Aynı PUT'u N kez göndermek aynı durumu üretir. PATCH işlem tanımlıysa (ör. 'stoğu 1 artır') idempotent değildir; merge-patch (alan atama) ise pratikte idempotenttir.",
+      "question": "How does PUT idempotency differ from PATCH idempotency?",
+      "answer": "PUT is defined as idempotent. PATCH depends on the patch operation. Assigning a field can be idempotent, while incrementing a value is not.",
       "followUps": []
     },
     {
       "level": "Mid",
       "type": "OPEN_ENDED",
-      "question": "401 ile 403 arasındaki fark nedir?",
-      "answer": "401 Unauthorized aslında 'unauthenticated' demektir: kimlik yok veya geçersiz; WWW-Authenticate header'ı döner. 403 Forbidden: kimlik doğrulandı ama yetki yok.",
+      "question": "What is the difference between 401 and 403?",
+      "answer": "401 indicates missing or invalid authentication credentials and carries a WWW-Authenticate challenge. 403 means the server refuses the request, for example when an authenticated caller lacks permission.",
       "followUps": [
-        "Anonim kullanıcı yetkisiz bir kaynağa gelirse hangisi döner?"
+        "What happens when an anonymous caller requests a protected resource?"
       ]
     },
     {
       "level": "Senior",
       "type": "OPEN_ENDED",
-      "question": "JWT neden 'şifreli' değildir ve bunun sonucu nedir?",
-      "answer": "JWS imzalıdır: bütünlük ve kaynak doğrulanır ama payload Base64URL ile herkesçe okunur. Bu yüzden claim'lere hassas veri konmaz; gizlilik gerekirse JWE kullanılır.",
+      "question": "What can someone read from a signed JWT?",
+      "answer": "A JWS protects integrity and authenticity, while its Base64URL-encoded claims remain readable. Keep sensitive claims out of signed-only tokens. JWE provides encryption when confidentiality is required.",
       "followUps": [
-        "HS256 ile RS256 farkı?",
-        "Key rotation nasıl yapılır?"
+        "How do HS256 and RS256 differ?",
+        "How would you rotate signing keys?"
       ]
     },
     {
       "level": "Senior",
       "type": "OPEN_ENDED",
-      "question": "IDENTITY id stratejisi JDBC batch insert'i neden devre dışı bırakır?",
-      "answer": "Hibernate entity'yi persistence context'e koymak için id'ye ihtiyaç duyar; IDENTITY'de id ancak INSERT çalışınca öğrenilir. Bu yüzden INSERT persist() anında tek tek gönderilir, flush'a ertelenip batch'lenemez. SEQUENCE + pooled optimizer bu sorunu çözer.",
+      "question": "Why does IDENTITY prevent Hibernate from batching INSERTs for these entities?",
+      "answer": "Hibernate needs each assigned ID to manage the entity. With IDENTITY it gets the ID from an INSERT, so it cannot queue those inserts until flush. A pooled sequence allocates IDs separately.",
       "followUps": []
     },
     {
       "level": "Architect",
       "type": "ARCHITECTURE",
-      "question": "Optimistic concurrency için version'ı body'de mi, If-Match header'ında mı taşırsınız?",
-      "answer": "If-Match/ETag HTTP standardıdır, ara katmanlar ve istemci kütüphaneleri anlar, 412 semantiği nettir. Body'deki version daha basit ama HTTP-dışı bir sözleşmedir. Bu lab body kullanır; If-Match desteği backlog'da (karşılaştırma için).",
+      "question": "Where would you carry a version for optimistic concurrency: in the request body or If-Match?",
+      "answer": "If-Match uses standard HTTP preconditions and has a defined 412 response when the validator does not match. This lab sends the version in the body and reports stale updates as 409.",
       "followUps": [
-        "Weak ve strong ETag farkı?"
+        "How do weak and strong ETags differ?"
       ]
     }
   ],
   "challenges": [
     {
-      "title": "N+1'i kendin üret",
-      "description": "ProductRepository.findAll(Pageable) üzerindeki @EntityGraph'ı kaldırıp backend'i yeniden başlat ve list-products senaryosunu çalıştır. SQL console'da kaç sorgu görüyorsun?",
-      "hint": "Her ürünün category.name'i mapper'da okunurken lazy proxy başlatılır.",
-      "solution": "1 veri sorgusu + 1 count + sayfadaki farklı kategori sayısı kadar SELECT. EntityGraph, fetch join veya batch fetching ile tek sorguya iner."
+      "title": "Explore N+1 queries",
+      "description": "Remove @EntityGraph from ProductRepository.findAll(Pageable), restart the backend, and run list-products. How many queries appear?",
+      "hint": "The mapper reads category.name, which initializes a lazy category proxy.",
+      "solution": "Expect the page query, the count when required, and additional SELECTs for distinct categories not already loaded. A fetch join or entity graph loads categories with the page query. Batch fetching can reduce the additional queries."
     },
     {
-      "title": "@DynamicUpdate etkisi",
-      "description": "Product entity'sine @DynamicUpdate ekle ve patch-product senaryosunu tekrar çalıştır. UPDATE SQL'i nasıl değişti?",
-      "hint": "SQL console'da SET kısmına bak.",
-      "solution": "Sadece değişen kolonlar (price, updated_at, version) SET edilir. Bedeli: her farklı kolon kombinasyonu için ayrı SQL string'i, daha az prepared statement cache verimi."
+      "title": "Observe @DynamicUpdate",
+      "description": "Add @DynamicUpdate to Product and rerun patch-product. How does the UPDATE change?",
+      "hint": "Compare the SET clauses in the SQL console.",
+      "solution": "Hibernate includes dirty mapped columns plus required version handling. Different combinations of changed columns can produce different SQL statement shapes."
     },
     {
-      "title": "Delete'te ne kadar SQL?",
-      "description": "delete-product senaryosunda DELETE'ten önce kaç SELECT var ve neden?",
-      "hint": "Service önce loadProduct() çağırıyor.",
-      "solution": "Bir SELECT (kategoriyle). JPA remove() managed entity ister; bulk silme için @Modifying JPQL DELETE tek sorgudur ama persistence context'i ve lifecycle callback'leri atlar."
+      "title": "Count the queries before DELETE",
+      "description": "Run delete-product. How many SELECTs precede DELETE in the delete request, and why?",
+      "hint": "The service calls loadProduct() before deleting.",
+      "solution": "The service loads the product and category with one SELECT because remove() expects a managed entity. A bulk JPQL DELETE can use one statement and bypasses normal entity lifecycle callbacks."
     }
   ],
-  "estimatedDuration": "45 dk",
+  "estimatedDuration": "45 min",
   "completionCriteria": [
-    "Tüm HAPPY senaryolar çalıştırıldı",
-    "En az 3 BREAK senaryosu çalıştırıldı ve mentor açıklaması okundu",
-    "Bir challenge tamamlandı"
+    "Run every happy-path scenario.",
+    "Run at least three failure scenarios and read their mentor notes.",
+    "Complete one challenge."
   ],
   "resettable": true
 }
