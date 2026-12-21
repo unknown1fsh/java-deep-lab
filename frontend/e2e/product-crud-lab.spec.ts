@@ -169,7 +169,7 @@ for (const [index, scenario] of scenarios.entries()) {
 test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (TE-01)', async ({ page }) => {
   const errors = trackPageErrors(page)
   // Both scenarios run in the same tab, so both traces are in the strip (the session id is per tab).
-  await runScenario(page, 'PUT: full update', '200 PUT /api/v1/products/3')
+  await runScenario(page, 'PUT: full update', '200 PUT /api/v1/products/2')
   await runScenario(page, 'PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3')
 
   await page.getByRole('tab', { name: 'Compare' }).click()
@@ -179,7 +179,7 @@ test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (T
 
   const panel = page.getByTestId('compare-panel')
   // Both executions are identified by method and share the aligned SQL work below.
-  await expect(panel).toContainText('PUT /products/3')
+  await expect(panel).toContainText('PUT /products/2')
   await expect(panel).toContainText('PATCH /products/3')
   await expect(panel).toContainText('SQL statements')
   await expect(panel).toContainText('update product')
