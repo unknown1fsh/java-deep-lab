@@ -17,6 +17,7 @@ The engine captures evidence from real Spring Boot requests and streams it to th
 | Validation and exception handling | Rejected inputs and translated errors. Successful validation is inferred when a validated controller is entered. |
 | AOP and transaction listeners | Layer calls, transaction start, commit and rollback |
 | JDBC proxy and Hibernate lifecycle listeners | SQL, execution metadata, inserts, updates, deletes and changed fields |
+| datasource-proxy lifecycle callbacks + HikariCP pool MBean | Connection checkout and return: wait and hold times, connection id, active/idle/total/awaiting pool snapshot (TE-06, `POOL` layer) |
 
 The store buffers events for the timeline and replay. The workspace updates its execution graph from the selected event, with SQL, entity changes, source references and teaching notes available alongside it. Explanation text follows the request language.
 

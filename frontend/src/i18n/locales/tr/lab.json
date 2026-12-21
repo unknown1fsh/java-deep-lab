@@ -73,6 +73,10 @@
       "label": "JDBC",
       "description": "HikariCP bağlantısı + PostgreSQL driver"
     },
+    "POOL": {
+      "label": "Bağlantı havuzu",
+      "description": "HikariCP: bağlantı ödünç alma ve geri verme"
+    },
     "DATABASE": {
       "label": "PostgreSQL",
       "description": "Veritabanı"

@@ -38,6 +38,10 @@
     {
       "title": "Write amplification and @DynamicUpdate",
       "body": "By default Hibernate caches one UPDATE statement per entity and writes every mapped column on every change, even the unchanged ones: 11 columns for a single price patch. That is write amplification — triggers, audit tables and replication see changes that were never made, and every rewrite of an indexed column is wasted work. @DynamicUpdate renders the UPDATE from the dirty properties at flush, so only the changed columns are written. The trade-off: each distinct dirty-column combination becomes a different SQL string, which can defeat JDBC statement caching and the database plan cache. Enable it where writes are narrow and column counts are large; measure both ways."
+    },
+    {
+      "title": "The connection pool: borrowing and returning",
+      "body": "Your request never talks to the database directly: it borrows a connection from the HikariCP pool. Watch the two POOL events in every trace: acquire shows how long the request waited for a connection — near zero means an idle one was ready — and release shows how long the transaction held it. Hold time covers everything in between: SQL execution, commit and network round trips. Pool exhaustion announces itself here first: when wait times climb, the pool is smaller than the concurrency of the requests, and once the connection timeout is reached the borrow fails altogether."
     }
   ],
   "scenarios": [
@@ -879,7 +883,8 @@
     "com.javadeeplab.ecommerce.product.entity.DynamicProduct",
     "com.javadeeplab.shared.exception.GlobalExceptionHandler",
     "com.javadeeplab.identity.security.SecurityConfig",
-    "com.javadeeplab.trace.instrumentation.LayerTracingAspect"
+    "com.javadeeplab.trace.instrumentation.LayerTracingAspect",
+    "com.javadeeplab.trace.instrumentation.HikariPoolTraceListener"
   ],
   "interviewQuestions": [
     {

@@ -302,3 +302,29 @@ test('Import: an exported trace file replays the same graph and timeline (TE-02)
   await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('Connection pool: every transaction borrows and returns a HikariCP connection (TE-06)', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  await runScenario(page, 'PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3')
+
+  // The pool node sits between JDBC and DATABASE and lights up with the borrow pair.
+  await expect(page.getByTestId('layer-POOL')).toHaveAttribute('data-visited', 'true')
+  const timeline = page.getByRole('list', { name: 'Trace events' })
+  await expect(timeline).toContainText('acquired (waited')
+  await expect(timeline).toContainText('released (held')
+
+  // Acceptance criterion: the acquire event names the connection, the wait and the transaction.
+  await timeline.getByRole('button', { name: /acquired \(waited/ }).click()
+  const inspector = page.getByRole('tabpanel')
+  await expect(inspector).toContainText('Connection pool')
+  await expect(inspector).toContainText('TX-1')
+  await expect(inspector).toContainText('waitMillis')
+
+  // The release event says how long that same transaction held the connection.
+  await timeline.getByRole('button', { name: /released \(held/ }).click()
+  await expect(inspector).toContainText('heldMillis')
+  await expect(inspector).toContainText('TX-1')
+
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+  expect(errors).toEqual([])
+})

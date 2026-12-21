@@ -44,6 +44,7 @@ hassas veri sızdırmadan frontend'e akıtmak.
 | `TraceTransactionListener` | Spring 6.1+ `TransactionExecutionListener` | `TX_BEGIN`, `TX_COMMIT`, `TX_ROLLBACK` | OBSERVED |
 | `JdbcTraceListener` | datasource-proxy `QueryExecutionListener` | `SQL` (+ süre, satır sayısı, batch) | OBSERVED |
 | `HibernateEntityEventListener` | Hibernate `PostInsert/PostUpdate/PostDelete` listener | `ENTITY_EVENT` (+ dirty alanlar, before/after) | OBSERVED |
+| `HikariPoolTraceListener` | datasource-proxy lifecycle callback'leri + HikariCP pool MBean | `JDBC`/`POOL` layer: bağlantı ödüünc alma/geri verme, bekleme ve tutma süresi, connectionId, havuz anlık görüntüsü (TE-06) | OBSERVED |
 | `TraceResponseBodyAdvice` | `ResponseBodyAdvice.beforeBodyWrite` | `SERIALIZATION` (seçilen message converter) | OBSERVED |
 
 ### Gözlemlenemeyenler (bilerek)
