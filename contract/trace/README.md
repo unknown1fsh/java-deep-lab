@@ -6,7 +6,7 @@ contract between the backend and the frontend. These files make it testable on b
 | File | Content |
 |---|---|
 | `enums.json` | Allowed values of `eventType`, `layer`, `status`, `observationType` |
-| `fixtures/*.json` | Real trace exports (`GET /api/v1/traces/{id}/export`, format `java-deep-lab-trace/v1`) of Product CRUD Lab scenarios |
+| `fixtures/*.json` | Real trace exports (`GET /api/v1/traces/{id}/export`, format `java-deep-lab-trace/v1`) of Product CRUD Lab scenarios. The frontend's import tests (TE-02) round-trip these files through `parseImportedTrace`. |
 
 | Side | Test | Fails when |
 |---|---|---|

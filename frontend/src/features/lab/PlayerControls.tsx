@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Download, Funnel, Pause, Play, Radio, SkipBack, SkipForward } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Download, Funnel, Pause, Play, Radio, SkipBack, SkipForward, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/field'
 import { LAYER_META, OBSERVATION_META } from '@/lib/trace'
+import { parseImportedTrace, TraceImportError } from '@/lib/traceImport'
 import { cn } from '@/lib/utils'
 import { useTraceStore } from '@/stores/traceStore'
 import { LAYERS, type Layer, type ObservationType, type TraceStatus } from '@/types/trace'
@@ -18,8 +19,22 @@ function toggle<T>(list: T[], value: T): T[] {
 export function PlayerControls({ total, index, traceId }: { total: number; index: number; traceId: string | null }) {
   const { t } = useTranslation('lab')
   const { mode, playing, speed, filters, setMode, setPlaying, setSpeed, setCursor, setFilters } = useTraceStore()
+  const importTrace = useTraceStore((s) => s.importTrace)
   const [showFilters, setShowFilters] = useState(false)
+  const [importError, setImportError] = useState<TraceImportError | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const atEnd = index >= total - 1
+
+  // TE-02: pick a trace export file, validate it, and hand it to the store for replay.
+  const onImportFile = async (file: File) => {
+    try {
+      const { events } = parseImportedTrace(await file.text())
+      importTrace(events)
+      setImportError(null)
+    } catch (error) {
+      setImportError(error instanceof TraceImportError ? error : new TraceImportError('importErrors.notJson'))
+    }
+  }
 
   // Replay clock: advance one event per tick; stop at the end.
   useEffect(() => {
@@ -136,7 +151,7 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
           className="mx-2 min-w-24 flex-1 accent-[var(--accent)]"
           disabled={total === 0}
         />
-        <span className="w-16 text-right font-mono text-[11px] text-muted" aria-live="polite">
+        <span className="w-16 text-right font-mono text-[11px] text-muted" aria-live="polite" data-testid="player-position">
           {total === 0 ? '0 / 0' : `${index + 1} / ${total}`}
         </span>
         <Button
@@ -158,7 +173,39 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
             <Download className="size-4" />
           </a>
         )}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          data-testid="import-file-input"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) void onImportFile(file)
+            // Reset so picking the same (fixed) file again fires another change event.
+            e.target.value = ''
+          }}
+        />
+        <button
+          type="button"
+          className="inline-flex size-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+          aria-label={t('player.import')}
+          title={t('player.import')}
+          data-testid="import-trace"
+          onClick={() => fileInput.current?.click()}
+        >
+          <Upload className="size-4" />
+        </button>
       </div>
+      {importError && (
+        <p
+          role="alert"
+          data-testid="import-error"
+          className="border-t border-border bg-[var(--err)]/10 px-3 py-1.5 text-xs text-[var(--err)]"
+        >
+          {t(importError.key, importError.params)}
+        </p>
+      )}
       {showFilters && (
         <div className="space-y-2 border-t border-border px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">

@@ -13,6 +13,7 @@ export function TraceStrip({ traces, selectedId }: { traces: TraceGroup[]; selec
   const clear = useTraceStore((s) => s.clear)
   const compareMode = useTraceStore((s) => s.compareMode)
   const compareIds = useTraceStore((s) => s.compareIds)
+  const importedTraceIds = useTraceStore((s) => s.importedTraceIds)
   const toggleCompareMode = useTraceStore((s) => s.toggleCompareMode)
   const toggleCompareId = useTraceStore((s) => s.toggleCompareId)
 
@@ -62,6 +63,7 @@ export function TraceStrip({ traces, selectedId }: { traces: TraceGroup[]; selec
             <span className="font-semibold">{trace.method}</span>
             <span className="max-w-48 truncate text-muted">{trace.path.replace('/api/v1', '')}</span>
             <HttpStatusBadge status={trace.httpStatus} />
+            {importedTraceIds.includes(trace.traceId) && <Badge color="var(--sim)">{t('traces.imported')}</Badge>}
             {trace.sqlCount > 0 && <Badge>{trace.sqlCount} SQL</Badge>}
             {trace.hasRollback && <Badge color="var(--err)">rollback</Badge>}
             {slot != null && <Badge color="var(--accent-2)">{slot === 0 ? 'A' : 'B'}</Badge>}

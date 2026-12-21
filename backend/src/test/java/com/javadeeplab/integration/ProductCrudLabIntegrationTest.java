@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -324,6 +325,37 @@ class ProductCrudLabIntegrationTest {
 
         String traceText = singleTrace(session).toString();
         assertThat(traceText).doesNotContain(password).doesNotContain(token);
+    }
+
+    /**
+     * TE-02: the export endpoint must hand back the whole stored trace under the documented format —
+     * and, because masking happens when an event is recorded (never at export time), an export can
+     * only ever contain what the live stream already showed, never the caller's credentials.
+     */
+    @Test
+    void traceExportCarriesEveryStoredEventAndStaysMasked() throws Exception {
+        String session = newSession();
+        String authorization = bearer("customer");
+        MvcResult listed = mvc.perform(get("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .header("X-Lab-Session", session))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Trace-Id"))
+                .andReturn();
+        String traceId = listed.getResponse().getHeader("X-Trace-Id");
+        List<TraceEvent> stored = traceStore.events(traceId).orElseThrow();
+
+        String export = mvc.perform(get("/api/v1/traces/{traceId}/export", traceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.format").value("java-deep-lab-trace/v1"))
+                .andExpect(jsonPath("$.summary.traceId").value(traceId))
+                .andExpect(jsonPath("$.events.length()").value(stored.size()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(export).contains("Bearer ***");
+        assertThat(export).doesNotContain(authorization.substring("Bearer ".length()));
     }
 
     private String bearer(String username) throws Exception {

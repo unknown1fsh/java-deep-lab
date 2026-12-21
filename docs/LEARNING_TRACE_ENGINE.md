@@ -20,6 +20,12 @@ The engine captures evidence from real Spring Boot requests and streams it to th
 
 The store buffers events for the timeline and replay. The workspace updates its execution graph from the selected event, with SQL, entity changes, source references and teaching notes available alongside it. Explanation text follows the request language.
 
+## Export and import (TE-02)
+
+`GET /api/v1/traces/{id}/export` downloads a trace as a JSON file (`java-deep-lab-trace/v1`: format, summary, events) — attach it to an issue or a mentoring discussion. The player's import button loads such a file back: it is validated against the trace contract (format string, enum fields, a single trace) and, on success, opens in replay mode with the same graph and timeline; the trace strip marks imported traces. A rejected file shows an error naming the problem, and the file never touches the timeline.
+
+Masking happens when an event is recorded, never at export time, so an export can only contain what the live stream already showed. `ProductCrudLabIntegrationTest#traceExportCarriesEveryStoredEventAndStaysMasked` guards this.
+
 ## Sensitive data and contract compatibility
 
 Keep sensitive fields masked in events and exports. When adding an event, verify that its provenance is accurate and update Java and TypeScript types and fixtures together. See the [trace contract](../contract/trace/README.md) for the fixture workflow.
