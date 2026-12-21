@@ -193,16 +193,16 @@ test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (T
   await page.getByTestId('trace-chip').filter({ hasText: 'PATCH' }).first().click()
 
   const panel = page.getByTestId('compare-panel')
-  // Both executions are identified by method and share the aligned SQL work below.
-  await expect(panel).toContainText('PUT /products/2')
-  await expect(panel).toContainText('PATCH /products/3')
+  // Both executions are identified by method (their request titles appear in the aligned rows).
+  await expect(panel).toContainText('PUT /api/v1/products/2')
+  await expect(panel).toContainText('PATCH /api/v1/products/3')
   await expect(panel).toContainText('SQL statements')
-  await expect(panel).toContainText('update product')
+  await expect(panel).toContainText('UPDATE product')
   // The UPDATE-columns card lists the touched columns of both sides.
   await expect(panel.getByTestId('compare-update-columns')).toContainText('price')
-  await expect(panel.getByTestId('compare-update-columns').getByText('name')).toBeVisible()
+  await expect(panel.getByTestId('compare-update-columns').getByText('name', { exact: true })).toBeVisible()
   // Steps that only one execution performed stay highlighted on their side.
-  await expect(panel.getByTestId('compare-rows')).toContainText('update product')
+  await expect(panel.getByTestId('compare-rows')).toContainText('UPDATE product')
 
   await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
   expect(errors).toEqual([])
