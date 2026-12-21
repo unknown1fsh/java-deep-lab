@@ -165,3 +165,30 @@ for (const [index, scenario] of scenarios.entries()) {
     })
   }
 }
+
+test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (TE-01)', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  // Both scenarios run in the same tab, so both traces are in the strip (the session id is per tab).
+  await runScenario(page, 'PUT: full update', '200 PUT /api/v1/products/3')
+  await runScenario(page, 'PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3')
+
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  await page.getByTestId('compare-toggle').click()
+  await page.getByTestId('trace-chip').filter({ hasText: 'PUT' }).first().click()
+  await page.getByTestId('trace-chip').filter({ hasText: 'PATCH' }).first().click()
+
+  const panel = page.getByTestId('compare-panel')
+  // Both executions are identified by method and share the aligned SQL work below.
+  await expect(panel).toContainText('PUT /products/3')
+  await expect(panel).toContainText('PATCH /products/3')
+  await expect(panel).toContainText('SQL statements')
+  await expect(panel).toContainText('update product')
+  // The UPDATE-columns card lists the touched columns of both sides.
+  await expect(panel.getByTestId('compare-update-columns')).toContainText('price')
+  await expect(panel.getByTestId('compare-update-columns').getByText('name')).toBeVisible()
+  // Steps that only one execution performed stay highlighted on their side.
+  await expect(panel.getByTestId('compare-rows')).toContainText('update product')
+
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+  expect(errors).toEqual([])
+})

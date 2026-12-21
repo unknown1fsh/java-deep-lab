@@ -10,7 +10,8 @@
       "source": "Kaynak",
       "mentor": "Mentor",
       "theory": "Teori",
-      "interview": "Mülakat"
+      "interview": "Mülakat",
+      "compare": "Karşılaştır"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -23,7 +24,8 @@
       "source": "Kaynak",
       "mentor": "Mentor",
       "theory": "Teori",
-      "interview": "Mülakat"
+      "interview": "Mülakat",
+      "compare": "Trace karşılaştırması"
     }
   },
   "layers": {
@@ -117,7 +119,8 @@
     "title": "Trace'ler",
     "empty": "Henüz istek yok — bir senaryo çalıştır.",
     "clear": "Ekrandaki trace'leri temizle",
-    "itemTitle": "{{method}} {{path}} · {{events}} event · {{sql}} SQL · traceId {{traceId}}"
+    "itemTitle": "{{method}} {{path}} · {{events}} event · {{sql}} SQL · traceId {{traceId}}",
+    "compare": "İki trace’i karşılaştır"
   },
   "theory": {
     "learningObjectives": "Öğrenme hedefleri",
@@ -233,5 +236,27 @@
     "textAria": "Metin filtresi",
     "hideFilterChain": "Security filter zincirini gizle",
     "download": "Trace'i JSON olarak indir"
+  },
+  "compare": {
+    "title": "Çalıştırmaları karşılaştır",
+    "enableHint": "Trace şeridindeki karşılaştırma modunu (⇄ düğmesi) aç, sonra iki trace’e tıkla.",
+    "pickHint": "Karşılaştırmak için şeritteki iki trace’e tıkla.",
+    "pickMore": "Karşılaştırma başlaması için {{count}} tane daha seç.",
+    "vs": "ile",
+    "sqlCount": "SQL ifadesi",
+    "duration": "Süre",
+    "events": "Olay",
+    "transaction": "Transaction",
+    "txCommitted": "commit edildi",
+    "txRolledBack": "rollback edildi",
+    "txNone": "transaction yok",
+    "updateColumns": "UPDATE kolonları",
+    "updateNone": "UPDATE ifadesi yok",
+    "columnsEqual": "iki UPDATE de aynı kolonlara dokunuyor",
+    "columnsDiffer": "{{count}} kolon farklı",
+    "matchedCount": "{{total}} adımdan {{matched}} tanesi eşleşti",
+    "alignedTitle": "Adım adım hizalı",
+    "headerLabel": "Karşılaştırılan trace’ler",
+    "summaryLabel": "Özet farkları"
   }
 }
