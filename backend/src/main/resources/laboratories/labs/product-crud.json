@@ -526,8 +526,8 @@
           "expectStatus": 200
         },
         {
-          "label": "Manager patches the price through the @DynamicUpdate mapping",
-          "actor": "manager",
+          "label": "Admin patches the price through the @DynamicUpdate mapping",
+          "actor": "admin",
           "method": "PATCH",
           "path": "/api/v1/products/{{param.productId}}/dynamic",
           "body": {
@@ -546,7 +546,7 @@
       "mentor": {
         "whatHappened": "The row was loaded as DynamicProduct, the @DynamicUpdate mapping of the same product table. At flush the UPDATE set only price, updated_at, updated_by and version.",
         "why": "@DynamicUpdate makes Hibernate render the UPDATE from the dirty properties at flush, instead of reusing the one cached statement that always writes every column.",
-        "underTheHood": "Select both PATCH traces in the Compare view. The SELECTs align, but the UPDATE-columns card shows sku, name, description, currency, stock_quantity, status and category_id written only by the default mapping — that gap is write amplification.",
+        "underTheHood": "Select both PATCH traces in the Compare view. The SELECTs align, but the UPDATE-columns card shows sku, name, description, currency, stock_quantity, status and category_id written only by the default mapping — that gap is write amplification. updated_by is dirty here because admin takes the row over from manager: dirty means the value changed, not merely that the statement ran.",
         "alternative": "The full-column UPDATE keeps a single statement shape that JDBC and the plan cache reuse; @DynamicUpdate writes less but produces a distinct SQL string per dirty-column combination.",
         "productionRisk": "Triggers, audit tables and replication react to rewritten unchanged columns; too many dynamic statement shapes can also evict plans from the cache. Measure both ways before enabling it globally.",
         "interviewAngle": "When would you enable @DynamicUpdate, and what do you trade for the smaller UPDATE?"

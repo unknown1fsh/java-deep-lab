@@ -253,10 +253,11 @@ class ProductCrudLabIntegrationTest {
      */
     @Test
     void dynamicUpdateCompareScenarioWritesOnlyTheDirtyColumns() throws Exception {
-        String token = bearer("admin");
+        String admin = bearer("admin");
+        String manager = bearer("manager");
         String sku = "JDL-DYN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         MvcResult created = mvc.perform(post("/api/v1/products")
-                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .header(HttpHeaders.AUTHORIZATION, admin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku":"%s","name":"Dynamic Compare Book","price":30.00,"currency":"TRY",
@@ -267,9 +268,10 @@ class ProductCrudLabIntegrationTest {
         Integer id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
 
         // Variant A — default mapping: one cached UPDATE statement that writes every mapped column.
+        // Manager writes so the row's updated_by moves away from the creator (admin).
         String fullUpdateSession = newSession();
         mvc.perform(patch("/api/v1/products/" + id)
-                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .header("X-Lab-Session", fullUpdateSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"price\":31.00,\"version\":0}"))
@@ -277,15 +279,17 @@ class ProductCrudLabIntegrationTest {
                 .andExpect(jsonPath("$.version").value(1));
 
         // Variant B — @DynamicUpdate mapping of the same row: only the dirty columns are written.
+        // Admin takes over from manager, so updated_by is dirty too — same user twice would leave it out.
         String dynamicUpdateSession = newSession();
         mvc.perform(patch("/api/v1/products/" + id + "/dynamic")
-                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .header(HttpHeaders.AUTHORIZATION, admin)
                         .header("X-Lab-Session", dynamicUpdateSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"price\":32.00,\"version\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(2))
-                .andExpect(jsonPath("$.price").value(32.00));
+                .andExpect(jsonPath("$.price").value(32.00))
+                .andExpect(jsonPath("$.updatedBy").value("admin"));
 
         // Acceptance criterion: the difference between the two UPDATE column lists is explicit.
         assertThat(updateColumnsOf(singleUpdateIn(fullUpdateSession)))
