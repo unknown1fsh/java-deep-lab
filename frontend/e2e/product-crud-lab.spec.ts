@@ -241,7 +241,8 @@ test('Compare: PATCH with and without @DynamicUpdate differ in UPDATE columns (N
   const columns = panel.getByTestId('compare-update-columns')
   await expect(columns).toContainText('sku')
   await expect(columns).toContainText('price')
-  await expect(columns).toContainText('7 column(s) differ')
+  // The diff summary line sits next to the column lists, inside the same section.
+  await expect(panel).toContainText('7 column(s) differ')
   // The dynamic UPDATE writes only price, updated_at, updated_by and version.
   await expect(columns.getByText('stock_quantity', { exact: true })).toHaveCount(1)
   await expect(panel.getByTestId('compare-rows')).toContainText('UPDATE product')
