@@ -175,6 +175,7 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
       fitViewOptions={{ padding: 0.15 }}
       nodesConnectable={false}
       elementsSelectable={false}
+      edgesFocusable={false}
       proOptions={{ hideAttribution: true }}
       minZoom={0.3}
     >
