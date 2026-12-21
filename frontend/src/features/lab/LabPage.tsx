@@ -1,12 +1,13 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useOutletContext, useParams, useSearchParams } from 'react-router'
 import { Group, Panel as ResizablePanel, Separator } from 'react-resizable-panels'
-import { BookOpen, Database, FileCode, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
+import { BookOpen, Database, FileCode, GitCompareArrows, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
 import { useLaboratory } from '@/hooks/queries'
+import { ComparePanel } from './ComparePanel'
 import { EventInspector } from './EventInspector'
 import { ExecutionGraph } from './ExecutionGraph'
 import { MentorPanel } from './MentorPanel'
@@ -70,7 +71,8 @@ export function LabPage() {
       | 'source'
       | 'mentor'
       | 'theory'
-      | 'interview',
+      | 'interview'
+      | 'compare',
   ) => t(`lab.panels.${key}`)
 
   return (
@@ -171,6 +173,15 @@ export function LabPage() {
                   </>
                 ),
                 content: guard(p('interview'), <InterviewPanel lab={lab} />),
+              },
+              {
+                id: 'compare',
+                label: (
+                  <>
+                    <GitCompareArrows /> {t('lab.tabs.compare')}
+                  </>
+                ),
+                content: guard(p('compare'), <ComparePanel traces={traces} />),
               },
             ]}
           />

@@ -10,7 +10,8 @@
       "source": "Source",
       "mentor": "Mentor",
       "theory": "Theory",
-      "interview": "Interview"
+      "interview": "Interview",
+      "compare": "Compare"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -23,7 +24,8 @@
       "source": "Source",
       "mentor": "Mentor",
       "theory": "Theory",
-      "interview": "Interview"
+      "interview": "Interview",
+      "compare": "Trace comparison"
     }
   },
   "layers": {
@@ -117,7 +119,8 @@
     "title": "Traces",
     "empty": "No requests yet — run a scenario.",
     "clear": "Clear the traces on screen",
-    "itemTitle": "{{method}} {{path}} · {{events}} events · {{sql}} SQL · traceId {{traceId}}"
+    "itemTitle": "{{method}} {{path}} · {{events}} events · {{sql}} SQL · traceId {{traceId}}",
+    "compare": "Compare two traces"
   },
   "theory": {
     "learningObjectives": "Learning objectives",
@@ -233,5 +236,27 @@
     "textAria": "Text filter",
     "hideFilterChain": "Hide the security filter chain",
     "download": "Download the trace as JSON"
+  },
+  "compare": {
+    "title": "Compare executions",
+    "enableHint": "Turn on compare mode in the trace strip (the ⇄ button), then click two traces.",
+    "pickHint": "Click two traces in the strip to compare them.",
+    "pickMore": "Pick {{count}} more to start the comparison.",
+    "vs": "vs",
+    "sqlCount": "SQL statements",
+    "duration": "Duration",
+    "events": "Events",
+    "transaction": "Transaction",
+    "txCommitted": "committed",
+    "txRolledBack": "rolled back",
+    "txNone": "no transaction",
+    "updateColumns": "UPDATE columns",
+    "updateNone": "no UPDATE statement",
+    "columnsEqual": "both UPDATEs touch the same columns",
+    "columnsDiffer": "{{count}} column(s) differ",
+    "matchedCount": "{{matched}} of {{total}} steps matched",
+    "alignedTitle": "Aligned step by step",
+    "headerLabel": "Compared traces",
+    "summaryLabel": "Summary differences"
   }
 }

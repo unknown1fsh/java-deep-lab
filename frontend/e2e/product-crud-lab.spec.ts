@@ -165,3 +165,45 @@ for (const [index, scenario] of scenarios.entries()) {
     })
   }
 }
+
+test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (TE-01)', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  // Both scenarios must run in ONE page load: the trace store lives in memory, so a reload would
+  // wipe the first run's traces. Navigate once and run both scenarios through the UI.
+  await page.goto('/')
+  await page.getByRole('link', { name: /First lab: Product CRUD Lab/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Product CRUD Lab' })).toBeVisible()
+
+  const scenarios = page.getByRole('list', { name: 'Scenario list' })
+  const results = page.getByRole('list', { name: 'Results' })
+  const runs: [string, string][] = [
+    ['PUT: full update', '200 PUT /api/v1/products/2'],
+    ['PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3'],
+  ]
+  for (const [title, finalResponse] of runs) {
+    await scenarios.getByRole('button', { name: title }).click()
+    await page.getByRole('button', { name: /Run scenario/ }).click()
+    await expect(results.getByLabel('Unexpected outcome')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Trace events' })).toContainText(finalResponse)
+  }
+
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  await page.getByTestId('compare-toggle').click()
+  await page.getByTestId('trace-chip').filter({ hasText: 'PUT' }).first().click()
+  await page.getByTestId('trace-chip').filter({ hasText: 'PATCH' }).first().click()
+
+  const panel = page.getByTestId('compare-panel')
+  // Both executions are identified by method (their request titles appear in the aligned rows).
+  await expect(panel).toContainText('PUT /api/v1/products/2')
+  await expect(panel).toContainText('PATCH /api/v1/products/3')
+  await expect(panel).toContainText('SQL statements')
+  await expect(panel).toContainText('UPDATE product')
+  // The UPDATE-columns card lists the touched columns of both sides.
+  await expect(panel.getByTestId('compare-update-columns')).toContainText('price')
+  await expect(panel.getByTestId('compare-update-columns').getByText('name', { exact: true }).first()).toBeVisible()
+  // Steps that only one execution performed stay highlighted on their side.
+  await expect(panel.getByTestId('compare-rows')).toContainText('UPDATE product')
+
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
