@@ -10,7 +10,7 @@ Product CRUD Lab is the live vertical slice. It covers Spring MVC request handli
 | --- | --- |
 | Read | Paginated listing, unsupported sort field, product details with ETag |
 | Create | Successful INSERT, Bean Validation error, duplicate SKU and rollback |
-| Update | PUT, PATCH with dirty checking, stale version conflict |
+| Update | PUT, PATCH with dirty checking, stale version conflict, PATCH with vs without @DynamicUpdate (Compare view) |
 | Delete | Forbidden delete, create and delete a temporary product |
 | Authentication | Missing token, successful JWT login, incorrect credentials |
 

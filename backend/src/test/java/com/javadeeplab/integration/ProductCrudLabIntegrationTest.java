@@ -10,8 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -241,6 +246,65 @@ class ProductCrudLabIntegrationTest {
                 .andExpect(jsonPath("$.errorCode").value("PRODUCT_SKU_ALREADY_EXISTS"));
     }
 
+    /**
+     * NEW-01 (#23): the compare scenario. The same price patch on the same row, once through the default
+     * {@code Product} mapping and once through the {@code @DynamicUpdate}-annotated {@code DynamicProduct}
+     * mapping of the same table. The traces must differ in exactly one visible way: the UPDATE column list.
+     */
+    @Test
+    void dynamicUpdateCompareScenarioWritesOnlyTheDirtyColumns() throws Exception {
+        String token = bearer("admin");
+        String sku = "JDL-DYN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        MvcResult created = mvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"%s","name":"Dynamic Compare Book","price":30.00,"currency":"TRY",
+                                 "stockQuantity":5,"categoryId":1}
+                                """.formatted(sku)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Integer id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        // Variant A — default mapping: one cached UPDATE statement that writes every mapped column.
+        String fullUpdateSession = newSession();
+        mvc.perform(patch("/api/v1/products/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .header("X-Lab-Session", fullUpdateSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":31.00,\"version\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1));
+
+        // Variant B — @DynamicUpdate mapping of the same row: only the dirty columns are written.
+        String dynamicUpdateSession = newSession();
+        mvc.perform(patch("/api/v1/products/" + id + "/dynamic")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .header("X-Lab-Session", dynamicUpdateSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":32.00,\"version\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.price").value(32.00));
+
+        // Acceptance criterion: the difference between the two UPDATE column lists is explicit.
+        assertThat(updateColumnsOf(singleUpdateIn(fullUpdateSession)))
+                .containsExactlyInAnyOrder(
+                        "category_id",
+                        "currency",
+                        "description",
+                        "name",
+                        "price",
+                        "sku",
+                        "status",
+                        "stock_quantity",
+                        "updated_at",
+                        "updated_by",
+                        "version");
+        assertThat(updateColumnsOf(singleUpdateIn(dynamicUpdateSession)))
+                .containsExactlyInAnyOrder("price", "updated_at", "updated_by", "version");
+    }
+
     @Test
     void loginTraceNeverContainsThePasswordOrToken() throws Exception {
         String session = newSession();
@@ -271,6 +335,24 @@ class ProductCrudLabIntegrationTest {
         List<TraceSummary> summaries = traceStore.summaries(session, 10);
         assertThat(summaries).hasSize(1);
         return traceStore.events(summaries.getFirst().traceId()).orElseThrow();
+    }
+
+    private String singleUpdateIn(String session) {
+        return singleTrace(session).stream()
+                .map(TraceEvent::sqlStatement)
+                .filter(Objects::nonNull)
+                .filter(sql -> sql.startsWith("update product"))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static Set<String> updateColumnsOf(String updateSql) {
+        int set = updateSql.indexOf(" set ") + " set ".length();
+        int where = updateSql.indexOf(" where ");
+        assertThat(where).as("UPDATE has a WHERE clause: %s", updateSql).isPositive();
+        return Arrays.stream(updateSql.substring(set, where).split(","))
+                .map(column -> column.substring(0, column.indexOf('=')))
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static String newSession() {

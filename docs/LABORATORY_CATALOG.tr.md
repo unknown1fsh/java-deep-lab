@@ -146,6 +146,7 @@ expected (HTTP status, events that must appear), explanation`.
 | `create-product-duplicate-sku` | BREAK | manager | 409, INSERT denendi → constraint violation → TX rollback |
 | `put-product` | HAPPY | manager | 200, tüm kolonları içeren UPDATE |
 | `patch-product` | HAPPY / Learn | manager | 200, `save()` çağrılmadan dirty checking ile UPDATE, değişen alanlar |
+| `patch-product-dynamic` | COMPARE | manager | 200, aynı PATCH `@DynamicUpdate` eşlemesiyle; Compare görünümünde UPDATE kolon farkı (write amplification) |
 | `put-product-stale-version` | BREAK | manager | 409 `PRODUCT_VERSION_CONFLICT`, UPDATE yok, rollback |
 | `delete-product-forbidden` | BREAK | manager | 403, controller'a hiç ulaşılmaz |
 | `delete-product` | HAPPY | admin | 204, DELETE, commit |

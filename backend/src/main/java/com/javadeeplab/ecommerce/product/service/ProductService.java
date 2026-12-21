@@ -26,6 +26,12 @@ public interface ProductService {
 
     ProductResponse patch(Long id, PatchProductRequest request);
 
+    /**
+     * Compare variant (NEW-01): the same partial update loaded through the {@code @DynamicUpdate} mapping of the
+     * same table, so its UPDATE writes only the dirty columns. Diff its trace against {@link #patch}.
+     */
+    ProductResponse patchWithDynamicUpdate(Long id, PatchProductRequest request);
+
     void delete(Long id);
 
     List<CategorySummary> findCategories();

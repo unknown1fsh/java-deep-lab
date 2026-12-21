@@ -15,7 +15,8 @@
     "Compare when save() is called with when SQL runs.",
     "Observe rollback and exception translation after a unique constraint violation.",
     "Use version checks and optimistic locking to prevent lost updates.",
-    "Distinguish 401 from 403 using actual responses."
+    "Distinguish 401 from 403 using actual responses.",
+    "Measure write amplification: the same PATCH with and without @DynamicUpdate, side by side."
   ],
   "theoryContent": [
     {
@@ -33,6 +34,10 @@
     {
       "title": "Why return a DTO?",
       "body": "Serializing an entity can trigger lazy loading, causing extra SQL or a LazyInitializationException. It can also expose audit fields and couple the public API to the schema. Request and response records with MapStruct make that boundary explicit."
+    },
+    {
+      "title": "Write amplification and @DynamicUpdate",
+      "body": "By default Hibernate caches one UPDATE statement per entity and writes every mapped column on every change, even the unchanged ones: 11 columns for a single price patch. That is write amplification — triggers, audit tables and replication see changes that were never made, and every rewrite of an indexed column is wasted work. @DynamicUpdate renders the UPDATE from the dirty properties at flush, so only the changed columns are written. The trade-off: each distinct dirty-column combination becomes a different SQL string, which can defeat JDBC statement caching and the database plan cache. Enable it where writes are narrow and column counts are large; measure both ways."
     }
   ],
   "scenarios": [
@@ -432,7 +437,7 @@
       "title": "PATCH: partial update and dirty checking",
       "kind": "HAPPY",
       "teachingStep": "LEARN",
-      "description": "Change only the price and find the UPDATE in the trace. The service relies on dirty checking.",
+      "description": "Change only the price and find the UPDATE in the trace. The service relies on dirty checking. Then run patch-product-dynamic and compare both traces.",
       "parameters": [
         {
           "name": "productId",
@@ -485,6 +490,66 @@
         "alternative": "Use a representation that distinguishes an absent field from an explicit null if clients need to clear fields.",
         "productionRisk": "Large persistence contexts increase snapshot memory and dirty checking cost. Read-only queries and DTO projections can help.",
         "interviewAngle": "How does dirty checking work? How does PATCH differ from PUT?"
+      }
+    },
+    {
+      "id": "patch-product-dynamic",
+      "title": "PATCH with @DynamicUpdate: only the dirty columns",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The same price patch on the same row, loaded through the DynamicProduct mapping of the same table. Run patch-product too, then select both PATCH traces in the Compare view and read the UPDATE-columns card.",
+      "parameters": [
+        {
+          "name": "productId",
+          "label": "Product ID",
+          "type": "number",
+          "defaultValue": "3",
+          "options": null,
+          "description": null
+        },
+        {
+          "name": "newPrice",
+          "label": "New price",
+          "type": "number",
+          "defaultValue": "785.50",
+          "options": null,
+          "description": null
+        }
+      ],
+      "steps": [
+        {
+          "label": "Manager reads the product",
+          "actor": "manager",
+          "method": "GET",
+          "path": "/api/v1/products/{{param.productId}}",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "Manager patches the price through the @DynamicUpdate mapping",
+          "actor": "manager",
+          "method": "PATCH",
+          "path": "/api/v1/products/{{param.productId}}/dynamic",
+          "body": {
+            "price": "{{param.newPrice}}",
+            "version": "{{step0.body.version}}"
+          },
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "TX_BEGIN",
+        "SQL",
+        "ENTITY_EVENT",
+        "TX_COMMIT"
+      ],
+      "mentor": {
+        "whatHappened": "The row was loaded as DynamicProduct, the @DynamicUpdate mapping of the same product table. At flush the UPDATE set only price, updated_at, updated_by and version.",
+        "why": "@DynamicUpdate makes Hibernate render the UPDATE from the dirty properties at flush, instead of reusing the one cached statement that always writes every column.",
+        "underTheHood": "Select both PATCH traces in the Compare view. The SELECTs align, but the UPDATE-columns card shows sku, name, description, currency, stock_quantity, status and category_id written only by the default mapping — that gap is write amplification.",
+        "alternative": "The full-column UPDATE keeps a single statement shape that JDBC and the plan cache reuse; @DynamicUpdate writes less but produces a distinct SQL string per dirty-column combination.",
+        "productionRisk": "Triggers, audit tables and replication react to rewritten unchanged columns; too many dynamic statement shapes can also evict plans from the cache. Measure both ways before enabling it globally.",
+        "interviewAngle": "When would you enable @DynamicUpdate, and what do you trade for the smaller UPDATE?"
       }
     },
     {
@@ -811,6 +876,7 @@
     "com.javadeeplab.ecommerce.product.mapper.ProductMapper",
     "com.javadeeplab.ecommerce.product.repository.ProductRepository",
     "com.javadeeplab.ecommerce.product.entity.Product",
+    "com.javadeeplab.ecommerce.product.entity.DynamicProduct",
     "com.javadeeplab.shared.exception.GlobalExceptionHandler",
     "com.javadeeplab.identity.security.SecurityConfig",
     "com.javadeeplab.trace.instrumentation.LayerTracingAspect"
@@ -895,6 +961,16 @@
       "followUps": [
         "How do weak and strong ETags differ?"
       ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "A single-field PATCH rewrites every column of a wide table. What are your options and their costs?",
+      "answer": "Hibernate's default UPDATE writes all mapped columns: predictable, one cached statement shape, but write amplification that fires triggers and audit logic on unchanged data. @DynamicUpdate renders the UPDATE from dirty properties: smaller writes, but a distinct SQL string per dirty-column combination that can defeat statement and plan caching. Alternatives outside the ORM: explicit UPDATE ... SET statements, or a small command-side projection.",
+      "followUps": [
+        "How do replication and triggers observe a rewritten unchanged column?",
+        "Why does the version column appear in the SET clause in both modes?"
+      ]
     }
   ],
   "challenges": [
@@ -906,9 +982,9 @@
     },
     {
       "title": "Observe @DynamicUpdate",
-      "description": "Add @DynamicUpdate to Product and rerun patch-product. How does the UPDATE change?",
-      "hint": "Compare the SET clauses in the SQL console.",
-      "solution": "Hibernate includes dirty mapped columns plus required version handling. Different combinations of changed columns can produce different SQL statement shapes."
+      "description": "Run patch-product and patch-product-dynamic, then compare both PATCH traces in the Compare view. Which columns does each UPDATE write, and why?",
+      "hint": "Open the UPDATE-columns card and count the highlighted chips on each side.",
+      "solution": "The default mapping writes every mapped column (11 for this table); the @DynamicUpdate mapping writes only price, updated_at, updated_by and version. The version column is always written: optimistic locking does not depend on the mode. Different dirty-column combinations would produce different SQL statement shapes."
     },
     {
       "title": "Count the queries before DELETE",
