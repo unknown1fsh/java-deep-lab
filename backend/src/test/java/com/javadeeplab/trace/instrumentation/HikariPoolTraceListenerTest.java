@@ -88,6 +88,9 @@ class HikariPoolTraceListenerTest {
         // The transaction is already committed (and popped) by the time the connection goes back.
         context.endTransaction();
         borrowed.close();
+        // Spring and Hibernate both release the connection: the second close() must not double the
+        // release event.
+        borrowed.close();
 
         List<TraceEvent> events = store.events(context.getTraceId()).orElseThrow();
         assertThat(events).hasSize(2);
@@ -115,6 +118,23 @@ class HikariPoolTraceListenerTest {
         assertThat(release.transactionId()).isEqualTo(txId);
         assertThat(release.data()).containsEntry("connectionId", connectionId).containsKey("heldMillis");
         assertThat((long) release.data().get("heldMillis")).isGreaterThanOrEqualTo(0);
+    }
+
+    @Test
+    void aBorrowBeforeTheTransactionIsAnnouncedStillNamesTheTransactionOnRelease() throws Exception {
+        // Production ordering for a read-only transaction: Hibernate borrows inside doBegin,
+        // BEFORE the transaction id is pushed — so the acquire cannot name it yet.
+        Connection borrowed = proxy.getConnection();
+        String txId = context.beginTransaction();
+        // The connection goes back while the transaction is still on the stack.
+        borrowed.close();
+
+        List<TraceEvent> events = store.events(context.getTraceId()).orElseThrow();
+        assertThat(events).hasSize(2);
+        assertThat(events.getFirst().transactionId()).isNull();
+        assertThat(events.getLast().transactionId())
+                .as("the release names the transaction through the stack, not the lease")
+                .isEqualTo(txId);
     }
 
     @Test

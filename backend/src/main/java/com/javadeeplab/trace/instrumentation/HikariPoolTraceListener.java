@@ -24,9 +24,12 @@ import net.ttddyy.dsproxy.listener.lifecycle.JdbcLifecycleEventListenerAdapter;
  * HikariCP hands out a connection (with the wait time it cost) and the moment the caller returns it
  * (with how long it was held), each with a snapshot of the pool.
  *
- * <p>Both events carry the connection id the SQL events use, and the transaction that borrowed the
- * connection — recorded at acquire time, because by the time the connection is released the
- * transaction stack has usually already been popped by the commit.
+ * <p>Both events carry the connection id the SQL events use. The transaction that held the
+ * connection is taken from the lease when the borrow happened inside a running transaction; a
+ * borrow at transaction begin (Hibernate acquires the connection in {@code doBegin}, before the
+ * transaction id is announced) is named on the release event, while the transaction is on the
+ * stack. A second {@code close()} of the same connection (Spring and Hibernate both release it)
+ * finds no lease and is ignored — the return was already recorded.
  */
 public class HikariPoolTraceListener extends JdbcLifecycleEventListenerAdapter {
 
@@ -85,11 +88,24 @@ public class HikariPoolTraceListener extends JdbcLifecycleEventListenerAdapter {
     public void afterClose(MethodExecutionContext context) {
         String connectionId = connectionId(context);
         Lease lease = leases.remove(connectionId);
+        if (lease == null) {
+            // Either the connection was borrowed outside a traced request, or this is the second
+            // close() of a connection Spring and Hibernate both release — already recorded.
+            return;
+        }
         TraceRecorder recorder = recorderSupplier.get();
         if (!recorder.isActive()) {
             return;
         }
-        long heldMillis = lease == null ? -1 : Math.round((System.nanoTime() - lease.acquiredNanos()) / 1_000_000.0);
+        long heldMillis = Math.round((System.nanoTime() - lease.acquiredNanos()) / 1_000_000.0);
+        // The lease names the transaction when the borrow happened inside one; a borrow at
+        // transaction begin (before the TX id was announced) falls back to the current stack,
+        // where the transaction still sits while the connection is being returned.
+        String transactionId = lease.transactionId() != null
+                ? lease.transactionId()
+                : TraceContextHolder.current()
+                        .map(TraceContext::currentTransactionId)
+                        .orElse(null);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("connectionId", connectionId);
@@ -100,7 +116,7 @@ public class HikariPoolTraceListener extends JdbcLifecycleEventListenerAdapter {
                         Layer.POOL,
                         "Connection " + connectionId + " released (held " + heldMillis + " ms)")
                 .status(context.getThrown() == null ? TraceStatus.SUCCESS : TraceStatus.FAILED)
-                .transactionId(lease == null ? null : lease.transactionId())
+                .transactionId(transactionId)
                 .className("com.zaxxer.hikari.HikariDataSource")
                 .methodName("close")
                 .data(data)
