@@ -112,6 +112,21 @@ public class ProductController {
         return ResponseEntity.ok().eTag("v" + patched.version()).body(patched);
     }
 
+    @Operation(
+            summary = "Ürünü @DynamicUpdate eşlemesiyle kısmi güncelle (karşılaştırma senaryosu)",
+            description = "patch ile aynı istek ve aynı satır; tek fark aynı tabloya map edilen DynamicProduct "
+                    + "eşlemesidir. Compare görünümünde UPDATE'in SET bloğunda yalnızca kirli kolonları "
+                    + "görürsün: write amplification karşılaştırması (NEW-01).")
+    @PatchMapping(
+            path = "/products/{id}/dynamic",
+            consumes = {"application/json", "application/merge-patch+json"})
+    @PreAuthorize("hasAuthority('PRODUCT_UPDATE')")
+    public ResponseEntity<ProductResponse> patchDynamic(
+            @PathVariable Long id, @Valid @RequestBody PatchProductRequest request) {
+        ProductResponse patched = productService.patchWithDynamicUpdate(id, request);
+        return ResponseEntity.ok().eTag("v" + patched.version()).body(patched);
+    }
+
     @Operation(summary = "Ürünü sil", description = "PRODUCT_DELETE yetkisi gerekir (manager'da yok → 403).")
     @ApiResponse(responseCode = "204", description = "Silindi")
     @DeleteMapping("/products/{id}")

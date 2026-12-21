@@ -12,6 +12,7 @@ import com.javadeeplab.ecommerce.product.dto.request.UpdateProductRequest;
 import com.javadeeplab.ecommerce.product.dto.response.CategorySummary;
 import com.javadeeplab.ecommerce.product.dto.response.ProductResponse;
 import com.javadeeplab.ecommerce.product.entity.Category;
+import com.javadeeplab.ecommerce.product.entity.DynamicProduct;
 import com.javadeeplab.ecommerce.product.entity.Product;
 
 /**
@@ -25,6 +26,9 @@ import com.javadeeplab.ecommerce.product.entity.Product;
 public interface ProductMapper {
 
     ProductResponse toResponse(Product product);
+
+    /** Same response for the {@code @DynamicUpdate} mapping of the same table (compare scenario). */
+    ProductResponse toResponse(DynamicProduct product);
 
     CategorySummary toSummary(Category category);
 
@@ -41,4 +45,14 @@ public interface ProductMapper {
     @Mapping(target = "sku", ignore = true)
     @Mapping(target = "category", ignore = true)
     void patchEntity(PatchProductRequest request, @MappingTarget Product product);
+
+    /**
+     * Same partial update onto the {@code @DynamicUpdate} mapping, so the compare scenario differs ONLY in the
+     * generated SQL — identical mapping semantics, identical request. Distinct name (not an overload) so mocks
+     * and call sites stay unambiguous.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "sku", ignore = true)
+    @Mapping(target = "category", ignore = true)
+    void patchDynamicEntity(PatchProductRequest request, @MappingTarget DynamicProduct product);
 }

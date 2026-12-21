@@ -15,9 +15,11 @@ import com.javadeeplab.ecommerce.product.dto.request.UpdateProductRequest;
 import com.javadeeplab.ecommerce.product.dto.response.CategorySummary;
 import com.javadeeplab.ecommerce.product.dto.response.ProductResponse;
 import com.javadeeplab.ecommerce.product.entity.Category;
+import com.javadeeplab.ecommerce.product.entity.DynamicProduct;
 import com.javadeeplab.ecommerce.product.entity.Product;
 import com.javadeeplab.ecommerce.product.mapper.ProductMapper;
 import com.javadeeplab.ecommerce.product.repository.CategoryRepository;
+import com.javadeeplab.ecommerce.product.repository.DynamicProductRepository;
 import com.javadeeplab.ecommerce.product.repository.ProductRepository;
 import com.javadeeplab.ecommerce.product.service.ProductService;
 import com.javadeeplab.shared.exception.BusinessException;
@@ -44,12 +46,17 @@ public class ProductServiceImpl implements ProductService {
     static final Set<String> SORTABLE_PROPERTIES = Set.of("name", "price", "createdAt", "stockQuantity", "sku", "id");
 
     private final ProductRepository productRepository;
+    private final DynamicProductRepository dynamicProductRepository;
     private final CategoryRepository categoryRepository;
     private final ProductMapper productMapper;
 
     public ProductServiceImpl(
-            ProductRepository productRepository, CategoryRepository categoryRepository, ProductMapper productMapper) {
+            ProductRepository productRepository,
+            DynamicProductRepository dynamicProductRepository,
+            CategoryRepository categoryRepository,
+            ProductMapper productMapper) {
         this.productRepository = productRepository;
+        this.dynamicProductRepository = dynamicProductRepository;
         this.categoryRepository = categoryRepository;
         this.productMapper = productMapper;
     }
@@ -77,7 +84,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductResponse update(Long id, UpdateProductRequest request) {
         Product product = loadProduct(id);
-        assertVersion(product, request.version());
+        assertVersion(product.getId(), product.getVersion(), request.version());
         productMapper.updateEntity(request, product);
         if (!Objects.equals(product.getCategory().getId(), request.categoryId())) {
             product.setCategory(loadCategory(request.categoryId()));
@@ -93,7 +100,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductResponse patch(Long id, PatchProductRequest request) {
         Product product = loadProduct(id);
-        assertVersion(product, request.version());
+        assertVersion(product.getId(), product.getVersion(), request.version());
         productMapper.patchEntity(request, product);
         if (request.categoryId() != null
                 && !Objects.equals(product.getCategory().getId(), request.categoryId())) {
@@ -102,6 +109,25 @@ public class ProductServiceImpl implements ProductService {
         // No save(): the entity is MANAGED, Hibernate's dirty checking will write the changes at flush.
         // Flushing here makes the incremented @Version visible in the response.
         productRepository.flush();
+        return productMapper.toResponse(product);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse patchWithDynamicUpdate(Long id, PatchProductRequest request) {
+        // Same row, same request shape as patch() — only the entity mapping differs (@DynamicUpdate).
+        // Diff this method's trace against patch() in the Compare view: the SELECT is identical, the UPDATE
+        // contains only the dirty columns (price, updated_at, updated_by, version) instead of all of them.
+        DynamicProduct product = dynamicProductRepository
+                .findWithCategoryById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", id));
+        assertVersion(product.getId(), product.getVersion(), request.version());
+        productMapper.patchDynamicEntity(request, product);
+        if (request.categoryId() != null
+                && !Objects.equals(product.getCategory().getId(), request.categoryId())) {
+            product.setCategory(loadCategory(request.categoryId()));
+        }
+        dynamicProductRepository.flush();
         return productMapper.toResponse(product);
     }
 
@@ -131,13 +157,14 @@ public class ProductServiceImpl implements ProductService {
     /**
      * Application-level optimistic check against the version the client read. The {@code @Version} column still
      * protects the window between this check and the UPDATE (two concurrent requests with the same version).
+     * Takes the version as a value so both entity mappings of the product table can use it.
      */
-    private static void assertVersion(Product product, Long expectedVersion) {
-        if (!Objects.equals(product.getVersion(), expectedVersion)) {
+    private static void assertVersion(Long id, Long currentVersion, Long expectedVersion) {
+        if (!Objects.equals(currentVersion, expectedVersion)) {
             throw new BusinessException(
                     ErrorCode.PRODUCT_VERSION_CONFLICT,
-                    "Product " + product.getId() + " is at version " + product.getVersion()
-                            + " but the request was based on version " + expectedVersion);
+                    "Product " + id + " is at version " + currentVersion + " but the request was based on version "
+                            + expectedVersion);
         }
     }
 

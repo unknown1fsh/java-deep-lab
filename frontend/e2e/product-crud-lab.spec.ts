@@ -207,3 +207,46 @@ test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (T
   await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('Compare: PATCH with and without @DynamicUpdate differ in UPDATE columns (NEW-01)', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  // One page load again: the in-memory trace store must keep both runs.
+  await page.goto('/')
+  await page.getByRole('link', { name: /First lab: Product CRUD Lab/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Product CRUD Lab' })).toBeVisible()
+
+  const scenarios = page.getByRole('list', { name: 'Scenario list' })
+  const results = page.getByRole('list', { name: 'Results' })
+  const runs: [string, string][] = [
+    ['PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3'],
+    ['PATCH with @DynamicUpdate: only the dirty columns', '200 PATCH /api/v1/products/3/dynamic'],
+  ]
+  for (const [title, finalResponse] of runs) {
+    await scenarios.getByRole('button', { name: title }).click()
+    await page.getByRole('button', { name: /Run scenario/ }).click()
+    await expect(results.getByLabel('Unexpected outcome')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Trace events' })).toContainText(finalResponse)
+  }
+
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  await page.getByTestId('compare-toggle').click()
+  // The plain PATCH chip must not match the /dynamic one: exclude it by its distinct path suffix.
+  await page.getByTestId('trace-chip').filter({ hasText: 'PATCH', hasNotText: '/dynamic' }).click()
+  await page.getByTestId('trace-chip').filter({ hasText: '/dynamic' }).click()
+
+  const panel = page.getByTestId('compare-panel')
+  await expect(panel).toContainText('PATCH /api/v1/products/3')
+  await expect(panel).toContainText('PATCH /api/v1/products/3/dynamic')
+  // Write amplification made visible: the default mapping writes sku and friends, the dynamic one does not.
+  const columns = panel.getByTestId('compare-update-columns')
+  await expect(columns).toContainText('sku')
+  await expect(columns).toContainText('price')
+  // The diff summary line sits next to the column lists, inside the same section.
+  await expect(panel).toContainText('7 column(s) differ')
+  // The dynamic UPDATE writes only price, updated_at, updated_by and version.
+  await expect(columns.getByText('stock_quantity', { exact: true })).toHaveCount(1)
+  await expect(panel.getByTestId('compare-rows')).toContainText('UPDATE product')
+
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
