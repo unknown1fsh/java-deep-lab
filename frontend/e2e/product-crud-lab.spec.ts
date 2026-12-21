@@ -250,3 +250,55 @@ test('Compare: PATCH with and without @DynamicUpdate differ in UPDATE columns (N
   await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('Import: an exported trace file replays the same graph and timeline (TE-02)', async ({ page }) => {
+  const errors = trackPageErrors(page)
+  // A real backend export (the PATCH scenario's contract fixture) is what an import receives.
+  const fixture = JSON.parse(
+    readFileSync(new URL('../../contract/trace/fixtures/patch-product.json', import.meta.url), 'utf8'),
+  ) as { events: { layer: string; status: string }[] }
+  // The default filters hide the security filter chain, so the player counts fewer than 47.
+  const visible = fixture.events.filter((e) => !(e.layer === 'SECURITY' && e.status === 'INFO')).length
+
+  await page.goto('/')
+  await page.getByRole('link', { name: /First lab: Product CRUD Lab/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Product CRUD Lab' })).toBeVisible()
+
+  // Import through the player, the way a user shares a trace between machines.
+  const fileInput = page.getByTestId('import-file-input')
+  await fileInput.setInputFiles({
+    name: 'trace-patch-product.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(fixture)),
+  })
+
+  // The trace strip shows the imported trace, badged as coming from a file, in replay mode.
+  const chip = page.getByTestId('trace-chip').filter({ hasText: 'PATCH' })
+  await expect(chip).toContainText('imported')
+  await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible()
+  await expect(page.getByTestId('player-position')).toHaveText(`1 / ${visible}`)
+
+  // Same timeline: the imported events render exactly like a live run's would.
+  const timeline = page.getByRole('list', { name: 'Trace events' })
+  await expect(timeline).toContainText('PATCH /api/v1/products/3')
+  await page.getByRole('button', { name: 'Go to end' }).click()
+  await expect(timeline).toContainText('UPDATE product')
+  await expect(timeline).toContainText('200 PATCH /api/v1/products/3')
+  // Same graph: every layer the export visited lights up.
+  await expect(page.getByTestId('layer-HIBERNATE')).toHaveAttribute('data-visited', 'true')
+  await expect(page.getByTestId('layer-DATABASE')).toHaveAttribute('data-visited', 'true')
+
+  // An invalid file is rejected with a clear error and leaves the imported trace intact.
+  await fileInput.setInputFiles({
+    name: 'not-a-trace.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"format":"something-else","events":[]}'),
+  })
+  const error = page.getByTestId('import-error')
+  await expect(error).toBeVisible()
+  await expect(error).toContainText('java-deep-lab-trace/v1')
+  await expect(page.getByTestId('player-position')).toHaveText(`${visible} / ${visible}`)
+
+  await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
+  expect(errors).toEqual([])
+})

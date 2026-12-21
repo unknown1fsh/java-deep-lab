@@ -120,6 +120,7 @@
     "empty": "Henüz istek yok — bir senaryo çalıştır.",
     "clear": "Ekrandaki trace'leri temizle",
     "itemTitle": "{{method}} {{path}} · {{events}} event · {{sql}} SQL · traceId {{traceId}}",
+    "imported": "dosyadan",
     "compare": "İki trace’i karşılaştır"
   },
   "theory": {
@@ -235,7 +236,15 @@
     "textPlaceholder": "sınıf, method, SQL…",
     "textAria": "Metin filtresi",
     "hideFilterChain": "Security filter zincirini gizle",
-    "download": "Trace'i JSON olarak indir"
+    "download": "Trace'i JSON olarak indir",
+    "import": "Trace'i JSON export dosyasından içe aktar"
+  },
+  "importErrors": {
+    "notJson": "Dosya geçerli bir JSON değil.",
+    "notTrace": "Bu dosya bir java-deep-lab trace export'u değil (beklenen biçim 'java-deep-lab-trace/v1', gelen '{{format}}').",
+    "noEvents": "Dosyada trace event'i yok.",
+    "invalidEvent": "{{index}}. event'in '{{field}}' alanı geçersiz ya da eksik.",
+    "traceMismatch": "Event'ler tek bir trace'e ait değil; dosya bozuk görünüyor."
   },
   "compare": {
     "title": "Çalıştırmaları karşılaştır",

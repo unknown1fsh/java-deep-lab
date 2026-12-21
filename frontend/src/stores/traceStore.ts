@@ -22,7 +22,13 @@ interface TraceState {
   compareMode: boolean
   /** The two trace ids picked for comparison; slot 0 renders on the left, slot 1 on the right. */
   compareIds: [string | null, string | null]
+  /** TE-02: trace ids that came from an imported file rather than this session's stream. */
+  importedTraceIds: string[]
+  /** Next id for imported events; negative so it can never collide with the server's positive ids. */
+  nextImportedId: number
   addEvents: (events: TraceEvent[]) => void
+  /** TE-02: loads a validated trace from a file and selects it for replay. */
+  importTrace: (events: TraceEvent[]) => void
   clear: () => void
   setStreamStatus: (status: StreamStatus) => void
   selectTrace: (traceId: string | null) => void
@@ -47,6 +53,8 @@ export const useTraceStore = create<TraceState>((set) => ({
   filters: EMPTY_FILTERS,
   compareMode: false,
   compareIds: [null, null],
+  importedTraceIds: [],
+  nextImportedId: 0,
   addEvents: (incoming) =>
     set((state) => {
       // SSE replays on reconnect (Last-Event-ID); de-duplicate by server event id.
@@ -60,7 +68,36 @@ export const useTraceStore = create<TraceState>((set) => ({
       const selectedTraceId = state.mode === 'live' ? latestTrace : (state.selectedTraceId ?? latestTrace)
       return { events, seenIds, selectedTraceId }
     }),
-  clear: () => set({ events: [], seenIds: new Set(), selectedTraceId: null, cursor: 0, compareIds: [null, null] }),
+  importTrace: (incoming) =>
+    set((state) => {
+      if (!incoming.length) return state
+      const traceId = incoming[0].traceId
+      // Imported events get fresh negative ids: the SSE de-duplication keyed on the server's
+      // positive ids would otherwise silently drop an event that happens to share one.
+      let nextId = state.nextImportedId
+      const remapped = incoming.map((event) => ({ ...event, id: --nextId }))
+      // Importing the same file again replaces the trace instead of doubling its events.
+      const others = state.events.filter((event) => event.traceId !== traceId)
+      return {
+        events: [...others, ...remapped].slice(-MAX_EVENTS),
+        importedTraceIds: [...new Set([...state.importedTraceIds, traceId])],
+        nextImportedId: nextId,
+        selectedTraceId: traceId,
+        cursor: 0,
+        mode: 'replay',
+        playing: false,
+      }
+    }),
+  clear: () =>
+    set({
+      events: [],
+      seenIds: new Set(),
+      selectedTraceId: null,
+      cursor: 0,
+      compareIds: [null, null],
+      importedTraceIds: [],
+      nextImportedId: 0,
+    }),
   setStreamStatus: (streamStatus) => set({ streamStatus }),
   selectTrace: (selectedTraceId) => set({ selectedTraceId, cursor: 0, mode: 'replay', playing: false }),
   setCursor: (cursor) => set({ cursor: Math.max(0, cursor) }),

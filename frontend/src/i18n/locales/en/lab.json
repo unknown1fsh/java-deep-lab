@@ -120,6 +120,7 @@
     "empty": "No requests yet — run a scenario.",
     "clear": "Clear the traces on screen",
     "itemTitle": "{{method}} {{path}} · {{events}} events · {{sql}} SQL · traceId {{traceId}}",
+    "imported": "imported",
     "compare": "Compare two traces"
   },
   "theory": {
@@ -235,7 +236,15 @@
     "textPlaceholder": "class, method, SQL…",
     "textAria": "Text filter",
     "hideFilterChain": "Hide the security filter chain",
-    "download": "Download the trace as JSON"
+    "download": "Download the trace as JSON",
+    "import": "Import a trace from a JSON export file"
+  },
+  "importErrors": {
+    "notJson": "The file is not valid JSON.",
+    "notTrace": "This is not a java-deep-lab trace export (expected format 'java-deep-lab-trace/v1', got '{{format}}').",
+    "noEvents": "The file contains no trace events.",
+    "invalidEvent": "Event {{index}} has an invalid or missing '{{field}}' field.",
+    "traceMismatch": "The events do not belong to a single trace; the file looks corrupted."
   },
   "compare": {
     "title": "Compare executions",

@@ -93,4 +93,15 @@ Instrumentation → TraceRecorder (sanitize, sequence) ─┬→ TraceStore (son
 
 Live mode: event'ler geldikçe graph node'ları aktive olur. Replay mode: aynı trace üzerinde pause, resume, step ±1, speed (0.25×–4×),
 timeline scrubber. Pause/step **sadece görsel oynatmayı** kontrol eder; backend transaction'ı asla UI'da bekletilmez.
-Filtreler: layer, thread, status, observationType. Export: JSON.
+Filtreler: layer, thread, status, observationType.
+
+### Export / import (TE-02)
+
+`GET /api/v1/traces/{id}/export` bir trace'i JSON dosyası olarak indirir (`java-deep-lab-trace/v1`: format, summary,
+events) — issue'ya eklemek, mentorla tartışmak ya da sabit örnek tutmak için. Player'daki içe aktar düğmesi böyle bir
+dosyayı geri yükler: trace sözleşmesine göre doğrulanır (format dizisi, enum alanları, tek trace) ve başarılıysa replay
+modunda, aynı graph ve timeline ile açılır; trace şeridi içe aktarılanları işaretler. Reddedilen dosya sorunu adıyla
+belirten bir hata gösterir ve timeline'a hiç dokunmaz.
+
+Maskeleme event kaydedilirken yapılır, export sırasında asla — dolayısıyla bir export ancak canlı akışın zaten
+gösterdiğini içerebilir. Bunu `ProductCrudLabIntegrationTest#traceExportCarriesEveryStoredEventAndStaysMasked` korur.
