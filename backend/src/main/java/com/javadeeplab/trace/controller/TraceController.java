@@ -96,7 +96,7 @@ public class TraceController {
                 "activeSubscribers",
                 streamService.activeSubscribers(),
                 "droppedEvents",
-                streamService.droppedEvents());
+                streamService.droppedEvents() + store.droppedByLimit() + store.droppedWithoutTrace());
     }
 
     private static String validChannel(String channel) {

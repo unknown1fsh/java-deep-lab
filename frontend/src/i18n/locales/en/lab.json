@@ -28,6 +28,10 @@
       "compare": "Trace comparison"
     }
   },
+  "dropped": {
+    "message": "Incomplete trace: the server dropped {{count}} events in this session. Lower the load or raise the lab.trace.* limits, then run the scenario again.",
+    "dismiss": "Dismiss"
+  },
   "layers": {
     "SERVLET": {
       "label": "Servlet / Tomcat",

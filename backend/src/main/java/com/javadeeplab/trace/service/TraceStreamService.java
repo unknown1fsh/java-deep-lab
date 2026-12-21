@@ -36,12 +36,16 @@ import jakarta.annotation.PreDestroy;
  *   <li>A single dispatcher thread drains the bounded queue (oldest event dropped on overflow).</li>
  *   <li>Each lab session has a bounded replay buffer so a reconnecting EventSource can send
  *       {@code Last-Event-ID} and receive what it missed.</li>
+ *   <li>A session that lost events is told so with a {@code dropped} message carrying its running total.</li>
  * </ul>
  */
 @Component
 public class TraceStreamService {
 
     public static final String ALL_CHANNEL = "all";
+    /** Upper bound on how often a session is told about dropped events, so a flood does not add to the load. */
+    private static final long DROP_NOTICE_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
+
     private static final Logger log = LoggerFactory.getLogger(TraceStreamService.class);
 
     private final TraceProperties properties;
@@ -49,6 +53,10 @@ public class TraceStreamService {
     private final Map<String, Set<SseEmitter>> subscribers = new ConcurrentHashMap<>();
     private final Map<String, Deque<TraceEvent>> replayBuffers = new ConcurrentHashMap<>();
     private final AtomicLong droppedEvents = new AtomicLong();
+    /** Running total per lab session; only sessions that lost events have an entry. */
+    private final Map<String, AtomicLong> droppedBySession = new ConcurrentHashMap<>();
+
+    private final Set<String> pendingDropNotices = ConcurrentHashMap.newKeySet();
     private volatile boolean running = true;
     private Thread dispatcher;
 
@@ -74,9 +82,18 @@ public class TraceStreamService {
 
     public void publish(TraceEvent event) {
         while (!queue.offer(event)) {
-            queue.poll();
-            droppedEvents.incrementAndGet();
+            TraceEvent oldest = queue.poll();
+            if (oldest != null) {
+                droppedEvents.incrementAndGet();
+                reportDropped(oldest.labSessionId());
+            }
         }
+    }
+
+    /** Remembers that a session lost an event; the dispatcher tells its browser. Never blocks the caller. */
+    public void reportDropped(String labSessionId) {
+        droppedBySession.computeIfAbsent(labSessionId, key -> new AtomicLong()).incrementAndGet();
+        pendingDropNotices.add(labSessionId);
     }
 
     public SseEmitter subscribe(String channel, Long lastEventId) {
@@ -101,12 +118,21 @@ public class TraceStreamService {
                                 MediaType.APPLICATION_JSON));
         if (lastEventId != null && !ALL_CHANNEL.equals(channel)) {
             replay(emitter, channel, lastEventId);
+            // A notice sent while the browser was disconnected would otherwise be lost.
+            if (droppedBySession.containsKey(channel)) {
+                send(emitter, droppedNotice(channel));
+            }
         }
         return emitter;
     }
 
+    /** Events lost because the stream queue was full (they stay available for replay in the store). */
     public long droppedEvents() {
         return droppedEvents.get();
+    }
+
+    public int queuedEvents() {
+        return queue.size();
     }
 
     public int activeSubscribers() {
@@ -121,11 +147,16 @@ public class TraceStreamService {
     }
 
     private void dispatchLoop() {
+        long lastNotice = System.nanoTime();
         while (running) {
             try {
                 TraceEvent event = queue.poll(1, TimeUnit.SECONDS);
                 if (event != null) {
                     dispatch(event);
+                }
+                if (System.nanoTime() - lastNotice >= DROP_NOTICE_INTERVAL_NANOS) {
+                    sendDropNotices();
+                    lastNotice = System.nanoTime();
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -157,6 +188,20 @@ public class TraceStreamService {
         for (SseEmitter emitter : set) {
             send(emitter, toSse(event));
         }
+    }
+
+    private void sendDropNotices() {
+        for (String channel : pendingDropNotices) {
+            // Removed first: a drop reported while sending schedules another notice.
+            pendingDropNotices.remove(channel);
+            subscribers.getOrDefault(channel, Set.of()).forEach(emitter -> send(emitter, droppedNotice(channel)));
+        }
+    }
+
+    private SseEmitter.SseEventBuilder droppedNotice(String channel) {
+        return SseEmitter.event()
+                .name("dropped")
+                .data(Map.of("total", droppedBySession.get(channel).get()), MediaType.APPLICATION_JSON);
     }
 
     private void replay(SseEmitter emitter, String channel, long lastEventId) {

@@ -26,10 +26,16 @@ interface TraceState {
   importedTraceIds: string[]
   /** Next id for imported events; negative so it can never collide with the server's positive ids. */
   nextImportedId: number
+  /** TE-08: events the server dropped for this session, as last reported by the stream. */
+  droppedEvents: number
+  /** The part of droppedEvents the user has already dismissed. */
+  dismissedDrops: number
   addEvents: (events: TraceEvent[]) => void
   /** TE-02: loads a validated trace from a file and selects it for replay. */
   importTrace: (events: TraceEvent[]) => void
   clear: () => void
+  setDroppedEvents: (total: number) => void
+  dismissDrops: () => void
   setStreamStatus: (status: StreamStatus) => void
   selectTrace: (traceId: string | null) => void
   setCursor: (cursor: number) => void
@@ -55,6 +61,8 @@ export const useTraceStore = create<TraceState>((set) => ({
   compareIds: [null, null],
   importedTraceIds: [],
   nextImportedId: 0,
+  droppedEvents: 0,
+  dismissedDrops: 0,
   addEvents: (incoming) =>
     set((state) => {
       // SSE replays on reconnect (Last-Event-ID); de-duplicate by server event id.
@@ -89,7 +97,7 @@ export const useTraceStore = create<TraceState>((set) => ({
       }
     }),
   clear: () =>
-    set({
+    set((state) => ({
       events: [],
       seenIds: new Set(),
       selectedTraceId: null,
@@ -97,7 +105,10 @@ export const useTraceStore = create<TraceState>((set) => ({
       compareIds: [null, null],
       importedTraceIds: [],
       nextImportedId: 0,
-    }),
+      dismissedDrops: state.droppedEvents,
+    })),
+  setDroppedEvents: (droppedEvents) => set({ droppedEvents }),
+  dismissDrops: () => set((state) => ({ dismissedDrops: state.droppedEvents })),
   setStreamStatus: (streamStatus) => set({ streamStatus }),
   selectTrace: (selectedTraceId) => set({ selectedTraceId, cursor: 0, mode: 'replay', playing: false }),
   setCursor: (cursor) => set({ cursor: Math.max(0, cursor) }),

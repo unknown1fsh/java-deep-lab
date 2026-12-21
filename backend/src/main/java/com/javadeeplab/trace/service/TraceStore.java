@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,6 +30,8 @@ public class TraceStore {
 
     private final Map<String, StoredTrace> traces = new ConcurrentHashMap<>();
     private final ConcurrentLinkedDeque<String> insertionOrder = new ConcurrentLinkedDeque<>();
+    private final AtomicLong droppedByLimit = new AtomicLong();
+    private final AtomicLong droppedWithoutTrace = new AtomicLong();
     private final TraceProperties properties;
     private final Clock clock;
 
@@ -56,13 +59,28 @@ public class TraceStore {
         evictOverflow();
     }
 
-    /** @return false when the per-trace limit is reached and the event was dropped. */
+    /** @return false when the event was dropped: the per-trace limit is reached or the trace is already gone. */
     public boolean append(TraceEvent event) {
         StoredTrace trace = traces.get(event.traceId());
         if (trace == null) {
+            droppedWithoutTrace.incrementAndGet();
             return false;
         }
-        return trace.append(event, properties.maxEventsPerTrace());
+        boolean stored = trace.append(event, properties.maxEventsPerTrace());
+        if (!stored) {
+            droppedByLimit.incrementAndGet();
+        }
+        return stored;
+    }
+
+    /** Events lost because their trace reached {@code lab.trace.max-events-per-trace}. */
+    public long droppedByLimit() {
+        return droppedByLimit.get();
+    }
+
+    /** Events lost because their trace was evicted or cleared while the request was still running. */
+    public long droppedWithoutTrace() {
+        return droppedWithoutTrace.get();
     }
 
     public void complete(String traceId, int httpStatus, long durationMicros) {

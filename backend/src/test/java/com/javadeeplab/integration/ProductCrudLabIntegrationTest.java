@@ -144,6 +144,20 @@ class ProductCrudLabIntegrationTest {
         assertThat(events).extracting(TraceEvent::sequence).isSorted();
     }
 
+    /** TE-08: the trace engine reports its own health to signed-in users. */
+    @Test
+    void traceEngineMetricsAreExposedThroughActuator() throws Exception {
+        String token = bearer("admin");
+        mvc.perform(get("/actuator/metrics/lab.trace.events.produced").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.measurements[0].value").isNumber());
+        mvc.perform(get("/actuator/metrics/lab.trace.events.dropped").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableTags[0].tag").value("reason"));
+        mvc.perform(get("/actuator/metrics/lab.trace.stream.emitters").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
+    }
+
     @Test
     void secondPageTriggersTheCountQuery() throws Exception {
         String session = newSession();

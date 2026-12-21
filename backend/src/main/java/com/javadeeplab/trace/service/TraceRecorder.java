@@ -40,6 +40,11 @@ public class TraceRecorder {
         return enabled && TraceContextHolder.current().isPresent();
     }
 
+    /** Every event the hooks produced, including the ones dropped later. */
+    public long producedEvents() {
+        return globalIds.get();
+    }
+
     public TraceSanitizer sanitizer() {
         return sanitizer;
     }
@@ -87,6 +92,8 @@ public class TraceRecorder {
         }
         if (store.append(event)) {
             stream.publish(event);
+        } else {
+            stream.reportDropped(event.labSessionId());
         }
     }
 

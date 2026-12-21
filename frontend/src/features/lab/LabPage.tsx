@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
 import { useLaboratory } from '@/hooks/queries'
 import { ComparePanel } from './ComparePanel'
+import { DroppedEventsNotice } from './DroppedEventsNotice'
 import { EventInspector } from './EventInspector'
 import { ExecutionGraph } from './ExecutionGraph'
 import { MentorPanel } from './MentorPanel'
@@ -91,6 +92,7 @@ export function LabPage() {
       <Handle />
       <ResizablePanel defaultSize="46%" minSize="320px">
         <div className="flex h-full min-h-0 flex-col">
+          <DroppedEventsNotice />
           {guard(p('traceStrip'), <TraceStrip traces={traces} selectedId={trace?.traceId ?? null} />)}
           <Group orientation="vertical" className="min-h-0 flex-1">
             <ResizablePanel defaultSize="52%" minSize="120px">
