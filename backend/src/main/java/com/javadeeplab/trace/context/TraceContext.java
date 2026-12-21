@@ -12,8 +12,8 @@ import lombok.Setter;
 
 /**
  * Per-request trace state. Lives in a ThreadLocal ({@link TraceContextHolder}) and therefore is only visible to the
- * request thread. Propagation to async threads / reactive pipelines is intentionally NOT done yet (BACKLOG TE-03);
- * the Concurrency lab will demonstrate exactly this limitation.
+ * request thread. {@link #fork()} hands a worker-thread view to {@code @Async} boundaries (TE-03): identity and the
+ * atomic counters are shared so ordering survives, while the mutable stacks stay thread-confined.
  */
 @Getter
 public class TraceContext {
@@ -23,11 +23,13 @@ public class TraceContext {
     private final String laboratoryId;
     private final String scenarioId;
     private final Instant startedAt = Instant.now();
-    private final AtomicInteger sequence = new AtomicInteger();
-    private final AtomicInteger sqlCount = new AtomicInteger();
-    private final AtomicInteger transactionCounter = new AtomicInteger();
     private final Deque<String> spanStack = new ArrayDeque<>();
     private final Deque<String> transactionStack = new ArrayDeque<>();
+
+    // Shared with forks so sequence numbers, SQL counts and transaction ids stay unique per trace.
+    private AtomicInteger sequence = new AtomicInteger();
+    private AtomicInteger sqlCount = new AtomicInteger();
+    private AtomicInteger transactionCounter = new AtomicInteger();
 
     @Setter
     private Locale locale = Locale.ENGLISH;
@@ -39,10 +41,40 @@ public class TraceContext {
     private String path;
 
     public TraceContext(String labSessionId, String laboratoryId, String scenarioId) {
-        this.traceId = UUID.randomUUID().toString().replace("-", "");
+        this(UUID.randomUUID().toString().replace("-", ""), labSessionId, laboratoryId, scenarioId);
+    }
+
+    private TraceContext(String traceId, String labSessionId, String laboratoryId, String scenarioId) {
+        this.traceId = traceId;
         this.labSessionId = labSessionId;
         this.laboratoryId = laboratoryId;
         this.scenarioId = scenarioId;
+    }
+
+    /**
+     * A worker-thread view of this context for async task execution (TE-03).
+     * <ul>
+     *   <li><b>Shared:</b> trace identity and the atomic counters — event ordering stays unique and monotonic
+     *       across the request thread and every worker.</li>
+     *   <li><b>Seeded:</b> the fork's span stack starts with the span that was active when the task was
+     *       submitted, so the worker's events become children of the submitting span (deterministic parent).</li>
+     *   <li><b>Not inherited:</b> the transaction stack — a Spring transaction never crosses an async
+     *       boundary, and the request thread's {@code ArrayDeque}s are not thread-safe by design.</li>
+     * </ul>
+     */
+    TraceContext fork() {
+        TraceContext view = new TraceContext(traceId, labSessionId, laboratoryId, scenarioId);
+        view.sequence = sequence;
+        view.sqlCount = sqlCount;
+        view.transactionCounter = transactionCounter;
+        view.locale = locale;
+        view.httpMethod = httpMethod;
+        view.path = path;
+        String submittingSpan = spanStack.peek();
+        if (submittingSpan != null) {
+            view.spanStack.push(submittingSpan);
+        }
+        return view;
     }
 
     public int nextSequence() {
