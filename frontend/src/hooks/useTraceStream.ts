@@ -10,6 +10,7 @@ import type { TraceEvent } from '@/types/trace'
 export function useTraceStream(sessionId: string): void {
   const addEvents = useTraceStore((s) => s.addEvents)
   const setStreamStatus = useTraceStore((s) => s.setStreamStatus)
+  const setDroppedEvents = useTraceStore((s) => s.setDroppedEvents)
 
   useEffect(() => {
     const source = new EventSource(`/api/v1/traces/stream?session=${encodeURIComponent(sessionId)}`)
@@ -33,6 +34,13 @@ export function useTraceStream(sessionId: string): void {
         // A malformed frame must not kill the stream.
       }
     })
+    source.addEventListener('dropped', (message) => {
+      try {
+        setDroppedEvents((JSON.parse((message as MessageEvent<string>).data) as { total: number }).total)
+      } catch {
+        // Same as above: ignore the malformed frame.
+      }
+    })
     source.onerror = () => {
       setStreamStatus(source.readyState === EventSource.CLOSED ? 'offline' : 'reconnecting')
     }
@@ -42,5 +50,5 @@ export function useTraceStream(sessionId: string): void {
       source.close()
       setStreamStatus('offline')
     }
-  }, [sessionId, addEvents, setStreamStatus])
+  }, [sessionId, addEvents, setStreamStatus, setDroppedEvents])
 }

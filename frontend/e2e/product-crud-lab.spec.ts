@@ -329,3 +329,17 @@ test('Connection pool: every transaction borrows and returns a HikariCP connecti
   await expect(page.getByText(PANEL_FAILED)).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('Dropped events: the lab warns that the trace is incomplete (TE-08)', async ({ page }) => {
+  // Overflowing the real 10,000-event queue is not repeatable; the backend side is covered by TraceMetricsTest.
+  await page.route('**/api/v1/traces/stream*', (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body: 'event:ready\ndata:{}\n\nevent:dropped\ndata:{"total":7}\n\n' }),
+  )
+  await page.goto('/')
+  await page.getByRole('link', { name: /First lab: Product CRUD Lab/ }).click()
+
+  const notice = page.getByText('the server dropped 7 events')
+  await expect(notice).toBeVisible()
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(notice).toHaveCount(0)
+})

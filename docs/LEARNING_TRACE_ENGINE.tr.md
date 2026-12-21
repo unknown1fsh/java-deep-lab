@@ -69,7 +69,20 @@ Instrumentation → TraceRecorder (sanitize, sequence) ─┬→ TraceStore (son
 - Bağlanınca `ready` event'i gönderilir; frontend işlem butonunu ancak `ready` sonrası aktif eder.
 - Her event `id` taşır; tarayıcı reconnect'te `Last-Event-ID` gönderir, server o session'ın replay buffer'ından eksikleri tekrar yollar.
 - 15 sn'de bir heartbeat comment'i; kopan emitter'lar temizlenir.
-- Request thread'i asla SSE yazımı için beklemez: kuyruk doluysa en eski event düşer ve `droppedEvents` metriği artar.
+- Request thread'i asla SSE yazımı için beklemez: kuyruk doluysa en eski event düşer ve `lab.trace.events.dropped` metriği artar.
+- Event kaybeden oturuma, toplam kaybı taşıyan bir `dropped` mesajı gönderilir (en fazla 500 ms'de bir); lab ekranı trace'in eksik olduğu uyarısını gösterir.
+
+### Motorun kendi sağlığı (TE-08)
+
+Giriş yapmış kullanıcılar `/actuator/metrics/{ad}` üzerinden okur:
+
+| Metrik | Anlamı |
+|---|---|
+| `lab.trace.events.produced` | Üretilen event sayısı (düşürülenler dahil) |
+| `lab.trace.events.dropped` | `reason` etiketine göre kayıp: `stream_queue` (kuyruk dolu; replay için store'da durur), `trace_limit` (trace başına limit doldu), `trace_gone` (trace istek sürerken silindi) |
+| `lab.trace.stream.emitters` | Canlı akışa bağlı tarayıcı sayısı |
+| `lab.trace.stream.queue.size` / `.capacity` | Akış kuyruğunun doluluğu |
+| `lab.trace.store.traces` / `.capacity` | Trace store'un doluluğu |
 
 ## 5. Güvenlik ve sanitization
 

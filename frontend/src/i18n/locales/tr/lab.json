@@ -28,6 +28,10 @@
       "compare": "Trace karşılaştırması"
     }
   },
+  "dropped": {
+    "message": "Eksik trace: sunucu bu oturumda {{count}} event düşürdü. Yükü azaltın veya lab.trace.* limitlerini yükseltin, sonra senaryoyu yeniden çalıştırın.",
+    "dismiss": "Kapat"
+  },
   "layers": {
     "SERVLET": {
       "label": "Servlet / Tomcat",

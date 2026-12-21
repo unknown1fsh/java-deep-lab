@@ -4,6 +4,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Trace engine metrics in Actuator and a lab warning when events are dropped (TE-08).
+
 ## [0.1.0] - 2026-12-20
 
 ### Added

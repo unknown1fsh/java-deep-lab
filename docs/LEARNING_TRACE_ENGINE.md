@@ -27,6 +27,20 @@ The store buffers events for the timeline and replay. The workspace updates its 
 
 Masking happens when an event is recorded, never at export time, so an export can only contain what the live stream already showed. `ProductCrudLabIntegrationTest#traceExportCarriesEveryStoredEventAndStaysMasked` guards this.
 
+## Engine health (TE-08)
+
+The engine never blocks a request to deliver an event, so under load it drops events instead. Signed-in users can read its own metrics at `/actuator/metrics/{name}`:
+
+| Metric | Meaning |
+| --- | --- |
+| `lab.trace.events.produced` | Events the instrumentation produced, dropped ones included |
+| `lab.trace.events.dropped` | Lost events by `reason`: `stream_queue` (queue full, still stored for replay), `trace_limit` (per-trace limit reached), `trace_gone` (trace evicted or cleared mid-request) |
+| `lab.trace.stream.emitters` | Browsers connected to the live stream |
+| `lab.trace.stream.queue.size` / `.capacity` | Stream queue fill level |
+| `lab.trace.store.traces` / `.capacity` | Trace store fill level |
+
+A session that loses events also receives a `dropped` stream message with its running total, and the lab shows a warning that the trace is incomplete.
+
 ## Sensitive data and contract compatibility
 
 Keep sensitive fields masked in events and exports. When adding an event, verify that its provenance is accurate and update Java and TypeScript types and fixtures together. See the [trace contract](../contract/trace/README.md) for the fixture workflow.

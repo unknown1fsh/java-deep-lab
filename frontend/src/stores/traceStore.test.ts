@@ -72,3 +72,24 @@ describe('traceStore import (TE-02)', () => {
     expect(useTraceStore.getState().events).toHaveLength(fixture.events.length + 1)
   })
 })
+
+describe('traceStore dropped events (TE-08)', () => {
+  const pending = () => useTraceStore.getState().droppedEvents - useTraceStore.getState().dismissedDrops
+
+  it('counts only the drops reported after the last dismiss or clear', () => {
+    const { setDroppedEvents, dismissDrops, clear } = useTraceStore.getState()
+    setDroppedEvents(3)
+    // The server sends a running total, so a repeated notice after a reconnect must not add up.
+    setDroppedEvents(3)
+    expect(pending()).toBe(3)
+
+    dismissDrops()
+    expect(pending()).toBe(0)
+
+    setDroppedEvents(5)
+    expect(pending()).toBe(2)
+
+    clear()
+    expect(pending()).toBe(0)
+  })
+})
