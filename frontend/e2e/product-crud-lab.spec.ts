@@ -200,7 +200,7 @@ test('Compare: PUT vs PATCH side by side with query counts and UPDATE columns (T
   await expect(panel).toContainText('UPDATE product')
   // The UPDATE-columns card lists the touched columns of both sides.
   await expect(panel.getByTestId('compare-update-columns')).toContainText('price')
-  await expect(panel.getByTestId('compare-update-columns').getByText('name', { exact: true })).toBeVisible()
+  await expect(panel.getByTestId('compare-update-columns').getByText('name', { exact: true }).first()).toBeVisible()
   // Steps that only one execution performed stay highlighted on their side.
   await expect(panel.getByTestId('compare-rows')).toContainText('UPDATE product')
 
