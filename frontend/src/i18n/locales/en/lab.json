@@ -73,6 +73,10 @@
       "label": "JDBC",
       "description": "HikariCP connection + PostgreSQL driver"
     },
+    "POOL": {
+      "label": "Connection pool",
+      "description": "HikariCP: borrowing and returning connections"
+    },
     "DATABASE": {
       "label": "PostgreSQL",
       "description": "The database"

@@ -30,6 +30,7 @@
     "REPOSITORY",
     "HIBERNATE",
     "JDBC",
+    "POOL",
     "DATABASE",
     "SERIALIZATION"
   ],

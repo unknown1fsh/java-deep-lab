@@ -10,6 +10,7 @@ export const LAYERS = [
   'REPOSITORY',
   'HIBERNATE',
   'JDBC',
+  'POOL',
   'DATABASE',
   'SERIALIZATION',
 ] as const

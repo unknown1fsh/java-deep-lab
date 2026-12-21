@@ -16,6 +16,7 @@ export const LAYER_META: Record<Layer, { color: string }> = {
   REPOSITORY: { color: '#4ade80' },
   HIBERNATE: { color: '#a3e635' },
   JDBC: { color: '#34d399' },
+  POOL: { color: '#22d3ee' },
   DATABASE: { color: '#10b981' },
   SERIALIZATION: { color: '#f472b6' },
 }

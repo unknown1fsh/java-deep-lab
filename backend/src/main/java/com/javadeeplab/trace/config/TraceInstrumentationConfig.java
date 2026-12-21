@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.javadeeplab.trace.instrumentation.HikariPoolTraceListener;
 import com.javadeeplab.trace.instrumentation.JdbcTraceListener;
 import com.javadeeplab.trace.instrumentation.TraceHandlerInterceptor;
 import com.javadeeplab.trace.service.TraceRecorder;
@@ -41,10 +42,15 @@ public class TraceInstrumentationConfig implements WebMvcConfigurer {
             public Object postProcessAfterInitialization(Object bean, String beanName) {
                 if (bean instanceof DataSource dataSource && !(bean instanceof ProxyDataSource)) {
                     JdbcTraceListener listener = new JdbcTraceListener(recorderProvider::getObject);
+                    // TE-06: pool checkout/return observation, with Hikari pool snapshots from the
+                    // unwrapped DataSource (the proxy only sees connections, not the pool).
+                    HikariPoolTraceListener poolListener =
+                            new HikariPoolTraceListener(recorderProvider::getObject, () -> dataSource);
                     return ProxyDataSourceBuilder.create(dataSource)
                             .name("jdl-trace")
                             .listener(listener)
                             .methodListener(listener)
+                            .listener(poolListener)
                             .build();
                 }
                 return bean;

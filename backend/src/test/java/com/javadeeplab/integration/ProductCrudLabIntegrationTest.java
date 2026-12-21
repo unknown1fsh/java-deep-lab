@@ -34,6 +34,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.javadeeplab.integration.support.LocalTestDatabase;
 import com.javadeeplab.trace.model.EventType;
+import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.ObservationType;
 import com.javadeeplab.trace.model.TraceEvent;
 import com.javadeeplab.trace.model.TraceSummary;
@@ -356,6 +357,59 @@ class ProductCrudLabIntegrationTest {
 
         assertThat(export).contains("Bearer ***");
         assertThat(export).doesNotContain(authorization.substring("Bearer ".length()));
+    }
+
+    /**
+     * TE-06: every traced transaction borrows a connection from the Hikari pool and returns it. The
+     * acquire event carries the wait time and a pool snapshot; the release event says how long the
+     * transaction held the connection — the acceptance criterion of the issue. Hibernate borrows
+     * inside {@code doBegin}, before the transaction id is announced, so the acquire cannot name the
+     * transaction yet; the release event names it while the transaction is still on the stack.
+     */
+    @Test
+    void connectionPoolCheckoutAndReturnAreTracedPerTransaction() throws Exception {
+        String session = newSession();
+        mvc.perform(get("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("customer"))
+                        .header("X-Lab-Session", session))
+                .andExpect(status().isOk());
+
+        List<TraceEvent> events = singleTrace(session);
+        // Exactly one borrow and one return: the second close() (Spring and Hibernate both release
+        // the connection) is not recorded.
+        List<TraceEvent> poolEvents =
+                events.stream().filter(e -> e.layer() == Layer.POOL).toList();
+        assertThat(poolEvents).hasSize(2);
+
+        TraceEvent acquire = poolEvents.get(0);
+        TraceEvent release = poolEvents.get(1);
+        assertThat(acquire.title()).contains("acquired");
+        assertThat(release.title()).contains("released");
+
+        // The same connection the SQL statements ran on.
+        Object connectionId = acquire.data().get("connectionId");
+        assertThat(connectionId).asString().isNotBlank();
+        assertThat(release.data()).containsEntry("connectionId", connectionId);
+        assertThat(events.stream().filter(e -> e.eventType() == EventType.SQL))
+                .extracting(e -> e.data().get("connectionId"))
+                .containsOnly(connectionId);
+
+        // Per-transaction linkage: the release names the transaction that held the connection
+        // (the borrow happened before the TX id was pushed, so the acquire cannot).
+        assertThat(acquire.transactionId()).isNull();
+        assertThat(release.transactionId()).startsWith("TX-");
+        assertThat(acquire.data()).containsKey("waitMillis");
+        assertThat((long) release.data().get("heldMillis")).isGreaterThanOrEqualTo(0);
+
+        // The pool snapshot of a healthy pool: nobody waits, idle connections exist.
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> pool =
+                (java.util.Map<String, Object>) acquire.data().get("pool");
+        assertThat(pool)
+                .containsKey("active")
+                .containsKey("idle")
+                .containsKey("total")
+                .containsKey("awaiting");
     }
 
     private String bearer(String username) throws Exception {

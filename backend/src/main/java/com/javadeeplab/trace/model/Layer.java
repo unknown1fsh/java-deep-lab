@@ -13,6 +13,7 @@ public enum Layer {
     REPOSITORY,
     HIBERNATE,
     JDBC,
+    POOL,
     DATABASE,
     SERIALIZATION
 }
