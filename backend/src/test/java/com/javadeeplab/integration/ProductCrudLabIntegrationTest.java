@@ -128,6 +128,18 @@ class ProductCrudLabIntegrationTest {
                 .filteredOn(event -> event.eventType() == EventType.HTTP_REQUEST)
                 .singleElement()
                 .satisfies(event -> assertThat(event.explanation()).startsWith("Tomcat accepted the request"));
+        // TE-07: the container steps before the first filter come first and are never claimed as observed.
+        assertThat(events.subList(0, 2)).allSatisfy(event -> {
+            assertThat(event.layer()).isEqualTo(Layer.CONTAINER);
+            assertThat(event.observationType()).isEqualTo(ObservationType.SIMULATED);
+            assertThat(event.explanation()).startsWith("Simulated step.");
+        });
+        assertThat(events.get(2).eventType()).isEqualTo(EventType.HTTP_REQUEST);
+        assertThat(events)
+                .filteredOn(event -> event.layer() == Layer.CONTAINER)
+                .hasSize(2)
+                .last()
+                .satisfies(event -> assertThat(event.data()).containsEntry("workerThread", event.threadName()));
         assertThat(events)
                 .extracting(TraceEvent::eventType)
                 .contains(

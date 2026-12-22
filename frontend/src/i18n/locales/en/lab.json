@@ -33,6 +33,10 @@
     "dismiss": "Dismiss"
   },
   "layers": {
+    "CONTAINER": {
+      "label": "Connector",
+      "description": "Tomcat NIO connector and worker thread pool, before any Servlet Filter (simulated)"
+    },
     "SERVLET": {
       "label": "Servlet / Tomcat",
       "description": "Tomcat worker thread, Servlet Filter chain"
@@ -166,6 +170,7 @@
     "notSelectedBody": "Pick an event from the timeline, or step through with Replay.",
     "openInJaeger": "Open in Jaeger",
     "inferredNote": "This event was not measured directly; it was inferred from surrounding observed events (e.g. a validator or HandlerAdapter internal step).",
+    "simulatedNote": "This step is an educational simulation. It happens inside Tomcat before the first Servlet Filter, so the application cannot measure it; only values such as the thread name are real.",
     "rows": {
       "class": "Class",
       "method": "Method",
@@ -198,6 +203,7 @@
     "nodeEvents": "{{count}} events",
     "nodeEventsFailed": "{{count}} events · error",
     "nodeEventsInferred": "{{count}} events · inferred",
+    "nodeEventsSimulated": "{{count}} events · simulated",
     "notVisited": "not reached"
   },
   "scenario": {

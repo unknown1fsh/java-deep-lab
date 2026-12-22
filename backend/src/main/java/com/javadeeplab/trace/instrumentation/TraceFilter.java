@@ -18,6 +18,7 @@ import com.javadeeplab.trace.context.TraceContext;
 import com.javadeeplab.trace.context.TraceContextHolder;
 import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
+import com.javadeeplab.trace.model.ObservationType;
 import com.javadeeplab.trace.model.TraceStatus;
 import com.javadeeplab.trace.service.TraceRecorder;
 import com.javadeeplab.trace.service.TraceStore;
@@ -124,6 +125,7 @@ public class TraceFilter extends OncePerRequestFilter {
                 path);
         response.setHeader(TRACE_ID_HEADER, context.getTraceId());
 
+        recordSimulatedContainerSteps();
         String rootSpan = context.newSpanId();
         recorder.record(TraceRecorder.event(EventType.HTTP_REQUEST, Layer.SERVLET, request.getMethod() + " " + path)
                 .spanId(rootSpan)
@@ -170,6 +172,29 @@ public class TraceFilter extends OncePerRequestFilter {
             TraceContextHolder.clear();
             MDC.remove("traceId");
         }
+    }
+
+    /**
+     * Tomcat's work before the first filter (connector accept, HTTP parsing, worker thread hand-off) cannot be observed
+     * from inside the application. These two events explain it and are marked {@link ObservationType#SIMULATED}: only
+     * the worker thread name is real.
+     */
+    private void recordSimulatedContainerSteps() {
+        String thread = Thread.currentThread().getName();
+        recorder.record(TraceRecorder.event(EventType.NOTE, Layer.CONTAINER, "Connector: accept + parse HTTP")
+                .status(TraceStatus.INFO)
+                .observationType(ObservationType.SIMULATED)
+                .className("org.apache.coyote.http11.Http11NioProtocol")
+                .data(Map.of("simulated", true, "connector", "NIO (Http11NioProtocol)"))
+                .explanation(TraceText.get("container.accept"))
+                .educationalNote(TraceText.get("container.acceptNote")));
+        recorder.record(TraceRecorder.event(EventType.NOTE, Layer.CONTAINER, "Worker thread assigned: " + thread)
+                .status(TraceStatus.INFO)
+                .observationType(ObservationType.SIMULATED)
+                .className("org.apache.tomcat.util.threads.ThreadPoolExecutor")
+                .data(Map.of("simulated", true, "workerThread", thread))
+                .explanation(TraceText.get("container.worker", thread))
+                .educationalNote(TraceText.get("container.workerNote")));
     }
 
     private static String describeRequest(HttpServletRequest request) {

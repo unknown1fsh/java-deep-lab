@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TraceEvent } from '@/types/trace'
-import { applyFilters, durationByLayer, EMPTY_FILTERS, groupByTrace, layerPath } from './trace'
+import { applyFilters, durationByLayer, EMPTY_FILTERS, groupByTrace, layerObservation, layerPath } from './trace'
 
 let id = 0
 function event(partial: Partial<TraceEvent>): TraceEvent {
@@ -96,5 +96,23 @@ describe('trace utilities', () => {
       event({ layer: 'VALIDATION', durationMicros: 999_999, observationType: 'INFERRED' }),
     ])
     expect(result).toEqual([{ layer: 'SERVICE', micros: 900 }])
+  })
+})
+
+describe('layerObservation', () => {
+  it('is null for a layer that emitted nothing', () => {
+    expect(layerObservation([])).toBeNull()
+  })
+
+  it('marks a layer SIMULATED only when every event is simulated', () => {
+    const simulated = event({ layer: 'CONTAINER', observationType: 'SIMULATED' })
+    expect(layerObservation([simulated, { ...simulated, id: 99 }])).toBe('SIMULATED')
+    expect(layerObservation([simulated, event({ layer: 'CONTAINER', observationType: 'INFERRED' })])).toBe('INFERRED')
+    expect(layerObservation([simulated, event({ layer: 'CONTAINER' })])).toBe('OBSERVED')
+  })
+
+  it('keeps INFERRED for layers without any observed event', () => {
+    expect(layerObservation([event({ observationType: 'INFERRED' })])).toBe('INFERRED')
+    expect(layerObservation([event({ observationType: 'INFERRED' }), event({})])).toBe('OBSERVED')
   })
 })
