@@ -30,9 +30,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import com.javadeeplab.integration.support.LocalTestDatabase;
+import com.javadeeplab.integration.support.IntegrationDatabase;
 import com.javadeeplab.trace.model.EventType;
 import com.javadeeplab.trace.model.Layer;
 import com.javadeeplab.trace.model.ObservationType;
@@ -45,38 +44,17 @@ import com.jayway.jsonpath.JsonPath;
  * Runs the Product CRUD Lab against a real PostgreSQL and checks both the HTTP contract and the trace the
  * Learning Trace Engine produced for it.
  *
- * <p>By default the database is a Testcontainers PostgreSQL, so CI needs no setup. With
- * {@code ./mvnw test -Plocal-db} (issue #5) the same tests run against the local {@code javadeeplab_test}
- * database instead — see {@link LocalTestDatabase} — so the dev machine does not need Docker.
+ * <p>The database comes from {@link IntegrationDatabase}: Testcontainers by default, the local
+ * {@code javadeeplab_test} database with {@code ./mvnw test -Plocal-db}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles({"education", "test"})
 class ProductCrudLabIntegrationTest {
 
-    /** Null in local-db mode, where the connection comes from the local test database instead. */
-    private static final PostgreSQLContainer POSTGRES =
-            LocalTestDatabase.enabled() ? null : new PostgreSQLContainer("postgres:18-alpine");
-
-    /**
-     * Registers the datasource before the context starts. In local-db mode this also wipes the test
-     * database's schema (guard-checked: only a {@code *_test} database that is not the application
-     * database is accepted); the auto-configured Flyway migrates the clean schema on startup.
-     */
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        if (LocalTestDatabase.enabled()) {
-            LocalTestDatabase.Jdbc jdbc = LocalTestDatabase.resolve();
-            LocalTestDatabase.resetSchema(jdbc);
-            registry.add("spring.datasource.url", jdbc::url);
-            registry.add("spring.datasource.username", jdbc::username);
-            registry.add("spring.datasource.password", jdbc::password);
-        } else {
-            POSTGRES.start();
-            registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-            registry.add("spring.datasource.username", POSTGRES::getUsername);
-            registry.add("spring.datasource.password", POSTGRES::getPassword);
-        }
+        IntegrationDatabase.register(registry);
     }
 
     @Autowired

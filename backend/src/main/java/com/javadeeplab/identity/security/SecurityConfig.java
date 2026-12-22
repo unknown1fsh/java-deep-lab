@@ -46,23 +46,28 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers(
-                                HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login")
-                        .permitAll()
-                        .requestMatchers("/api/v1/traces/**", "/api/v1/sources/**", "/api/v1/security/filter-chain")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
-                        .permitAll()
-                        .requestMatchers(
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/actuator/health/**",
-                                "/actuator/info",
-                                "/error")
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated())
+                .authorizeHttpRequests(
+                        auth -> auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login")
+                                .permitAll()
+                                .requestMatchers(
+                                        "/api/v1/traces/**",
+                                        "/api/v1/sources/**",
+                                        "/api/v1/security/filter-chain",
+                                        // Lab control channel (TE-05): runs are owned by the connection, not by a user.
+                                        "/api/v1/lab-control")
+                                .permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
+                                .permitAll()
+                                .requestMatchers(
+                                        "/v3/api-docs/**",
+                                        "/swagger-ui/**",
+                                        "/swagger-ui.html",
+                                        "/actuator/health/**",
+                                        "/actuator/info",
+                                        "/error")
+                                .permitAll()
+                                .anyRequest()
+                                .authenticated())
                 .oauth2ResourceServer(
                         oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                                 .authenticationEntryPoint(problemHandlers)

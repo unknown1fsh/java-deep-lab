@@ -21,5 +21,11 @@ public record TraceProperties(
         @DefaultValue("2000") int maxSummaryLength,
         @DefaultValue({"/api/"}) List<String> includedPathPrefixes,
 
-        @DefaultValue({"/api/v1/traces", "/api/v1/sources", "/api/v1/laboratories", "/api/v1/security/filter-chain"})
+        @DefaultValue({
+            "/api/v1/traces",
+            "/api/v1/sources",
+            "/api/v1/laboratories",
+            "/api/v1/security/filter-chain",
+            "/api/v1/lab-control"
+        })
         List<String> excludedPathPrefixes) {}

@@ -21,7 +21,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Same-origin in development: the browser talks to Vite, Vite forwards /api to Spring Boot.
-    proxy: { '/api': { target: backend, changeOrigin: false } },
+    // ws: the lab control channel (/api/v1/lab-control, TE-05) is a WebSocket upgrade on the same prefix.
+    proxy: { '/api': { target: backend, changeOrigin: false, ws: true } },
   },
   preview: { host: '127.0.0.1', port: 4173 },
   build: {

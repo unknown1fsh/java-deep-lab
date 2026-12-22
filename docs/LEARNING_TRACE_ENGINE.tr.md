@@ -84,6 +84,27 @@ Giriş yapmış kullanıcılar `/actuator/metrics/{ad}` üzerinden okur:
 | `lab.trace.stream.queue.size` / `.capacity` | Akış kuyruğunun doluluğu |
 | `lab.trace.store.traces` / `.capacity` | Trace store'un doluluğu |
 
+### Lab kontrol kanalı (TE-05)
+
+Concurrency lab'larında öğrenci gerçek thread'leri adım adım ilerletir. Tarayıcı `/api/v1/lab-control` adresinde bir WebSocket açar ve JSON komutlar gönderir. Sunucu her komuta run'ın son durumuyla cevap verir.
+
+| İstemci gönderir | Sunucu cevaplar |
+|---|---|
+| *(bağlanınca)* | `{"type":"ready","scenarios":["lost-update"],"idleTimeoutSeconds":120}` |
+| `{"type":"start","scenario":"lost-update"}` | `state`: her thread ilk adımında bekler |
+| `{"type":"step","runId":"…","thread":"A"}` | `state`: A thread'i tam olarak bir adım çalıştıktan sonraki durum |
+| `{"type":"cancel","runId":"…"}` | `cancelled` |
+| | `expired`: terk edilen run temizlendi |
+| | `error` (ör. `RUN_NOT_FOUND`), bağlantı açık kalır |
+
+Her run gerçek platform thread'leridir ve her thread `Checkpoint.reach(step)` içinde bir semaphore'da bekler. Bu yüzden snapshot'taki `jvmState` thread'in gerçek `Thread.State` değeridir: beklerken `WAITING`, bitince `TERMINATED`. Referans senaryo `lost-update`, iki thread'de `counter++` çalıştırır. `A:read, B:read, A:write, B:write` sırası `counter = 1` ve `LOST_UPDATE` sonucuyla biter.
+
+- **Sahiplik:** run, onu başlatan WebSocket bağlantısına aittir. Başka bir bağlantı (aynı lab oturumundan bile) `RUN_NOT_FOUND` alır. Bu, var olmayan run için verilen cevapla aynıdır, böylece run id'leri yoklanamaz. Handshake yalnızca CORS origin'lerini ve sayfanın kendi origin'ini kabul eder.
+- **Temizlik:** bağlantı kapanınca run'ları hemen durur. `lab.stepper.idle-timeout` (2 dakika) boyunca komut almayan run durdurulur, thread'leri interrupt edilir ve istemciye `expired` gider. Biten run hemen serbest bırakılır. `lab.stepper.step-timeout` (2 saniye) içinde bitmeyen adım run'ı kalıcı olarak durdurur. Adım, iptal ve süre dolması aynı kilitten geçtiği için run hiçbir zaman bir adımın ortasında durdurulmaz.
+- **Limitler:** `lab.stepper.max-runs-per-connection` (3) ve `lab.stepper.max-runs` (sunucu genelinde 40). Her run gerçek thread kullandığı için bu limitler var. Ayrıca `lab.stepper.max-starts-per-minute` (bağlantı başına dakikada 20, aşılırsa `RATE_LIMITED`) başlat-iptal döngüsüyle sürekli thread açılmasını engeller.
+
+STOMP yerine düz WebSocket kullanılır. Her run'ın tek bir istemcisi vardır ve yayılacak bir topic yoktur, bu yüzden broker yalnızca fazladan bir protokol katmanı getirirdi. Tipli istemci `frontend/src/lib/labControl.ts` dosyasındadır. Timeout ve sahiplik kuralları `StepperServiceImplTest` ve `LabControlWebSocketIntegrationTest` ile test edilir.
+
 ## 5. Güvenlik ve sanitization
 
 - `Authorization`, `Cookie`, `Set-Cookie` header'ları hiç kaydedilmez.
