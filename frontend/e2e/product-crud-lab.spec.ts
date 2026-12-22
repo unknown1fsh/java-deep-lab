@@ -51,6 +51,14 @@ test('PATCH: dirty checking produces an UPDATE and a PostUpdate entity event', a
   await expect(page.getByTestId('layer-HIBERNATE')).toHaveAttribute('data-visited', 'true')
   await expect(page.getByTestId('layer-DATABASE')).toHaveAttribute('data-visited', 'true')
 
+  // TE-07: the Tomcat connector steps are drawn as a SIMULATED node, distinct from the observed Servlet node.
+  await expect(page.getByTestId('layer-CONTAINER')).toHaveAttribute('data-observation', 'SIMULATED')
+  await expect(page.getByTestId('layer-CONTAINER-simulated')).toHaveText(/simulated/i)
+  await expect(page.getByTestId('layer-SERVLET')).toHaveAttribute('data-observation', 'OBSERVED')
+  await expect(page.getByTestId('layer-SERVLET-simulated')).toHaveCount(0)
+  await timeline.getByRole('button', { name: /Connector: accept \+ parse HTTP/ }).click()
+  await expect(page.getByTestId('simulated-note')).toContainText('educational simulation')
+
   // Regression (SQL tab crashed on queryParameters): the SQL panel must render the statements.
   await page.getByRole('tab', { name: 'SQL' }).click()
   const sql = page.getByRole('tabpanel')

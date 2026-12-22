@@ -19,6 +19,12 @@ The engine captures evidence from real Spring Boot requests and streams it to th
 | JDBC proxy and Hibernate lifecycle listeners | SQL, execution metadata, inserts, updates, deletes and changed fields |
 | datasource-proxy lifecycle callbacks + HikariCP pool MBean | Connection checkout and return: wait and hold times, connection id, active/idle/total/awaiting pool snapshot (TE-06, `POOL` layer) |
 
+## Simulated container steps (TE-07)
+
+Tomcat's work before the first Servlet Filter (connector accept, HTTP parsing, worker thread hand-off) happens before any application code runs, so it cannot be observed. `TraceFilter` still explains it: every trace starts with two `NOTE` events in the `CONTAINER` layer, both marked `SIMULATED`. Only the worker thread name in them is real.
+
+The execution graph draws a layer whose events are all simulated with a dotted purple border and a **Simulated** badge, distinct from the dashed border of inferred layers and the solid border of observed ones. The Inspector adds a note that the step was not measured. `layerObservation` in `frontend/src/lib/trace.ts` decides the style, and `durationByLayer` ignores simulated events.
+
 The store buffers events for the timeline and replay. The workspace updates its execution graph from the selected event, with SQL, entity changes, source references and teaching notes available alongside it. Explanation text follows the request language.
 
 ## Export and import (TE-02)

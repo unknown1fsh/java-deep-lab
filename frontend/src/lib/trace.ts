@@ -5,6 +5,7 @@ import type { Layer, ObservationType, TraceEvent, TraceStatus } from '@/types/tr
  * Labels and descriptions live in the i18n catalogs (lab.json `layers.*`, issue #33).
  */
 export const LAYER_META: Record<Layer, { color: string }> = {
+  CONTAINER: { color: '#a1a1aa' },
   SERVLET: { color: '#94a3b8' },
   SECURITY: { color: '#fb7146' },
   DISPATCHER: { color: '#3b82f6' },
@@ -148,6 +149,17 @@ export function layerPath(events: TraceEvent[]): { layers: Layer[]; transitions:
     previous = event.layer
   }
   return { layers, transitions: [...transitions.values()] }
+}
+
+/**
+ * How a graph node's events were obtained. SIMULATED only if every event is an educational simulation (e.g. the
+ * Tomcat connector steps), INFERRED if none was observed, otherwise OBSERVED. Null for a layer with no events.
+ */
+export function layerObservation(events: TraceEvent[]): ObservationType | null {
+  if (events.length === 0) return null
+  if (events.every((e) => e.observationType === 'SIMULATED')) return 'SIMULATED'
+  if (events.every((e) => e.observationType !== 'OBSERVED')) return 'INFERRED'
+  return 'OBSERVED'
 }
 
 /**

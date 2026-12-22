@@ -64,6 +64,11 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
         </div>
         <h3 className="text-sm font-semibold">{event.title}</h3>
         {event.observationType === 'INFERRED' && <p className="mt-1 text-[11px] text-warn">{t('inspector.inferredNote')}</p>}
+        {event.observationType === 'SIMULATED' && (
+          <p data-testid="simulated-note" className="mt-1 text-[11px] text-sim">
+            {t('inspector.simulatedNote')}
+          </p>
+        )}
       </div>
 
       <dl>

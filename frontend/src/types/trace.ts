@@ -1,4 +1,5 @@
 export const LAYERS = [
+  'CONTAINER',
   'SERVLET',
   'SECURITY',
   'DISPATCHER',

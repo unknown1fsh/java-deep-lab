@@ -9,6 +9,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Trace engine metrics in Actuator and a lab warning when events are dropped (TE-08).
 - An optional OpenTelemetry bridge (`otel` profile) that exports requests over OTLP with the same trace id as the learning trace, and an "Open in Jaeger" link in the Inspector (TE-04).
 - A WebSocket control channel that moves the threads of concurrency labs one step at a time, with run ownership per connection and cleanup of abandoned runs (TE-05).
+- Simulated Tomcat connector and worker thread steps at the start of every trace, drawn in the execution graph as a separate `CONTAINER` node with a dotted border and a Simulated badge (TE-07).
 
 ## [0.1.0] - 2026-12-20
 

@@ -33,6 +33,10 @@
     "dismiss": "Kapat"
   },
   "layers": {
+    "CONTAINER": {
+      "label": "Connector",
+      "description": "Tomcat NIO connector ve worker thread havuzu, ilk Servlet Filter'dan önce (simülasyon)"
+    },
     "SERVLET": {
       "label": "Servlet / Tomcat",
       "description": "Tomcat worker thread, Servlet Filter zinciri"
@@ -166,6 +170,7 @@
     "notSelectedBody": "Timeline'dan bir event seç ya da Replay ile adım adım ilerle.",
     "openInJaeger": "Jaeger'da aç",
     "inferredNote": "Bu event doğrudan ölçülmedi; çevresindeki gözlemlenen event'lerden çıkarıldı (ör. validator veya HandlerAdapter iç adımı).",
+    "simulatedNote": "Bu adım eğitim amaçlı bir simülasyondur. İlk Servlet Filter'dan önce Tomcat içinde olur; uygulama bunu ölçemez. Yalnızca thread adı gibi değerler gerçektir.",
     "rows": {
       "class": "Sınıf",
       "method": "Method",
@@ -198,6 +203,7 @@
     "nodeEvents": "{{count}} event",
     "nodeEventsFailed": "{{count}} event · hata",
     "nodeEventsInferred": "{{count}} event · çıkarım",
+    "nodeEventsSimulated": "{{count}} event · simülasyon",
     "notVisited": "ulaşılmadı"
   },
   "scenario": {

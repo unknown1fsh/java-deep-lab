@@ -50,7 +50,7 @@ hassas veri sızdırmadan frontend'e akıtmak.
 ### Gözlemlenemeyenler (bilerek)
 
 - Private method'lar ve aynı sınıf içi çağrılar (self-invocation): proxy'den geçmez → event yok. Bu, AOP lab'ının öğretim konusudur.
-- Servlet container'ın iç işleyişi (Tomcat connector, thread pool kuyruğu): şimdilik event yok; `NOTE` olarak SIMULATED anlatım Phase 2'de.
+- Servlet container'ın iç işleyişi (Tomcat connector, HTTP ayrıştırma, worker thread devri): uygulama kodundan önce olduğu için ölçülemez. TE-07 ile `TraceFilter` her trace'in başına `CONTAINER` katmanında iki `NOTE` event'i ekler; ikisi de `SIMULATED` olarak işaretlidir ve yalnızca içlerindeki worker thread adı gerçektir. Yürütme grafiği tüm event'leri simülasyon olan katmanı noktalı mor kenarlık ve **Simülasyon** rozetiyle çizer (çıkarım katmanları kesikli, gözlemlenenler düz kenarlıklıdır); Inspector adımın ölçülmediğini belirten bir not gösterir.
 
 ## 3. Trace context ve thread sınırları
 

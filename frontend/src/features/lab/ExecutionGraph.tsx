@@ -14,9 +14,9 @@ import '@xyflow/react/dist/style.css'
 import { Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/panel'
-import { LAYER_META, layerPath } from '@/lib/trace'
+import { LAYER_META, layerObservation, layerPath } from '@/lib/trace'
 import { cn } from '@/lib/utils'
-import { LAYERS, type Layer, type TraceEvent } from '@/types/trace'
+import { LAYERS, type Layer, type ObservationType, type TraceEvent } from '@/types/trace'
 
 interface LayerNodeData extends Record<string, unknown> {
   layer: Layer
@@ -24,37 +24,43 @@ interface LayerNodeData extends Record<string, unknown> {
   visited: boolean
   active: boolean
   failed: boolean
-  inferredOnly: boolean
+  observation: ObservationType | null
 }
 
-const COLUMNS = 7
+const COLUMNS = 5
 const X_GAP = 190
 const Y_GAP = 130
 
-/** Snake layout: request goes left→right on row 0, deeper layers right→left on row 1. */
+/** Snake layout in request depth order: even rows run left→right, odd rows right→left, so neighbours stay adjacent. */
 function position(layer: Layer) {
   const index = LAYERS.indexOf(layer)
   const row = Math.floor(index / COLUMNS)
-  const column = row === 0 ? index : COLUMNS - 1 - (index - COLUMNS)
+  const offset = index % COLUMNS
+  const column = row % 2 === 0 ? offset : COLUMNS - 1 - offset
   return { x: column * X_GAP, y: row * Y_GAP }
 }
 
 const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData>>) {
   const { t } = useTranslation('lab')
   const meta = LAYER_META[data.layer]
+  const simulated = data.observation === 'SIMULATED'
   return (
     <div
       key={data.active ? `active-${data.count}` : 'idle'}
       data-testid={`layer-${data.layer}`}
       data-visited={data.visited}
       data-failed={data.failed}
+      data-observation={data.observation ?? undefined}
       className={cn(
         'w-40 rounded-lg border-2 bg-surface px-3 py-2 text-left shadow-sm transition-opacity',
         !data.visited && 'text-muted',
         data.active && 'node-active',
-        data.inferredOnly && 'border-dashed',
+        data.observation === 'INFERRED' && 'border-dashed',
+        simulated && 'border-dotted bg-sim/10',
       )}
-      style={{ borderColor: data.failed ? 'var(--err)' : data.visited ? meta.color : 'var(--border)' }}
+      style={{
+        borderColor: data.failed ? 'var(--err)' : simulated ? 'var(--sim)' : data.visited ? meta.color : 'var(--border)',
+      }}
       title={t(`layers.${data.layer}.description`)}
     >
       {(['Top', 'Bottom', 'Left', 'Right'] as const).flatMap((side) => [
@@ -64,14 +70,24 @@ const LayerNode = memo(function LayerNode({ data }: NodeProps<Node<LayerNodeData
       <div className="flex items-center gap-1.5">
         <span className="size-2 shrink-0 rounded-full" style={{ background: meta.color }} aria-hidden />
         <span className="truncate text-xs font-semibold">{t(`layers.${data.layer}.label`)}</span>
+        {simulated && (
+          <span
+            data-testid={`layer-${data.layer}-simulated`}
+            className="ml-auto shrink-0 rounded border border-dotted border-sim px-1 text-[9px] font-semibold uppercase text-sim"
+          >
+            {t('observations.SIMULATED.label')}
+          </span>
+        )}
       </div>
       <p className="mt-0.5 font-mono text-[10px] text-muted">
         {data.visited
           ? data.failed
             ? t('graph.nodeEventsFailed', { count: data.count })
-            : data.inferredOnly
-              ? t('graph.nodeEventsInferred', { count: data.count })
-              : t('graph.nodeEvents', { count: data.count })
+            : simulated
+              ? t('graph.nodeEventsSimulated', { count: data.count })
+              : data.observation === 'INFERRED'
+                ? t('graph.nodeEventsInferred', { count: data.count })
+                : t('graph.nodeEvents', { count: data.count })
           : t('graph.notVisited')}
       </p>
     </div>
@@ -100,6 +116,7 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
     const { transitions } = layerPath(upTo)
     const nodes: Node<LayerNodeData>[] = LAYERS.map((layer) => {
       const inLayer = upTo.filter((e) => e.layer === layer)
+      const observation = layerObservation(inLayer)
       return {
         id: layer,
         type: 'layer',
@@ -110,7 +127,9 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
             ? 'graph.notVisited'
             : inLayer.some((event) => event.status === 'FAILED')
               ? 'graph.nodeEventsFailed'
-              : 'graph.nodeEvents',
+              : observation === 'SIMULATED'
+                ? 'graph.nodeEventsSimulated'
+                : 'graph.nodeEvents',
           { count: inLayer.length },
         )}`,
         data: {
@@ -119,7 +138,7 @@ export function ExecutionGraph({ events, current }: { events: TraceEvent[]; curr
           visited: inLayer.length > 0,
           active: current?.layer === layer,
           failed: inLayer.some((e) => e.status === 'FAILED'),
-          inferredOnly: inLayer.length > 0 && inLayer.every((e) => e.observationType !== 'OBSERVED'),
+          observation,
         },
       }
     })
