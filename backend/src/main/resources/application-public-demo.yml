@@ -1,0 +1,58 @@
+# Profile "public-demo" (#38): an internet-facing demo. Run it alone: --spring.profiles.active=public-demo
+# Visitors can run every lab, but cannot reset data on demand, read other visitors' traces or flood the server.
+# See SECURITY.md "Public demo" for what each setting protects against.
+server:
+  # Behind a reverse proxy (Railway, nginx): trust X-Forwarded-For/-Proto from internal proxies only, so rate limits
+  # see the client IP and HSTS is sent on HTTPS.
+  forward-headers-strategy: native
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${JDL_DB_POOL_SIZE:5}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+lab:
+  trace:
+    enabled: true
+    # Each visitor sees only traces of their own X-Lab-Session; "all" and "anonymous" are closed.
+    session-isolation: true
+    max-traces: 200
+    max-events-per-trace: 600
+    retention: 10m
+    replay-buffer-size: 1000
+    stream-queue-capacity: 5000
+  security:
+    demo:
+      # Synthetic demo users only (admin, manager, customer, auditor, locked.user); there are no real accounts.
+      enabled: true
+      password: ${LAB_DEMO_PASSWORD:DeepLab!2026}
+    content-security-policy: >-
+      default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
+      font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none';
+      frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  public-demo:
+    enabled: true
+    data-reset-interval: ${LAB_DEMO_RESET_INTERVAL:15m}
+    max-request-bytes: 16384
+    rate-limit:
+      window: 1m
+      per-ip: ${LAB_RATE_LIMIT_PER_IP:120}
+      per-session: ${LAB_RATE_LIMIT_PER_SESSION:120}
+      login-per-ip: 5
+  stepper:
+    max-runs: 20

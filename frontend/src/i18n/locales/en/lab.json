@@ -218,6 +218,7 @@
     "listAria": "Scenario list",
     "reset": "Reset",
     "resetTitle": "Restore the lab data to its synthetic initial state (admin)",
+    "autoReset": "Data resets every {{count}} min",
     "resetSuccess": "Lab data restored to its initial state.",
     "resetFailed": "Reset failed: HTTP {{status}}",
     "resetError": "Reset failed: {{message}}",

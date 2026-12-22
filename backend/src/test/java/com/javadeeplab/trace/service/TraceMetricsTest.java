@@ -93,7 +93,7 @@ class TraceMetricsTest {
             }
             return r;
         });
-        return standaloneSetup(new TraceController(stream, store, ""))
+        return standaloneSetup(new TraceController(stream, store, new TraceAccessPolicy(false, store), ""))
                 .build()
                 .perform(request)
                 .andReturn()

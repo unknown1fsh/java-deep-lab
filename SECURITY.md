@@ -19,3 +19,19 @@ Reports may cover backend authentication, authorization and validation, exposure
 Demo accounts and demo login are designed for the local `education` profile. Intentionally demonstrated lab failures and attacks requiring physical or administrative access to a user's machine are outside this policy's scope.
 
 Use the `education` profile on a local machine. Keep `.env`, real credentials, and `LAB_JWT_SECRET` out of version control.
+
+## Public demo
+
+Never expose the `education` profile to the internet. An internet-facing demo runs the `public-demo` profile alone (`--spring.profiles.active=public-demo`). Weaknesses of this profile are in scope.
+
+| Protection | Setting |
+| --- | --- |
+| Only the synthetic demo users exist (`admin`, `manager`, `customer`, `auditor`, `locked.user`); there are no real accounts | `lab.security.demo.*` |
+| Visitors cannot reset lab data. Every resettable lab returns to its seed data every 15 minutes | `lab.public-demo.data-reset-interval`, `LAB_DEMO_RESET_INTERVAL` |
+| Trace isolation: a visitor reads only traces of their own `X-Lab-Session`, a 128-bit random id per tab. Shared channels (`all`, `anonymous`) and ids shorter than 24 characters are refused. Another session's trace answers 404, like a missing one. The trace store keeps 200 traces for 10 minutes | `lab.trace.session-isolation`, `lab.trace.max-traces`, `lab.trace.retention` |
+| Rate limits on `/api/**` per client IP (120/min) and per lab session (120/min); password logins limited to 5/min per IP. Excess requests get `429` with `Retry-After` | `lab.public-demo.rate-limit.*` |
+| Request bodies over 16 KiB get `413` | `lab.public-demo.max-request-bytes` |
+| Swagger UI and OpenAPI docs are off; Actuator exposes only `health` without details | `springdoc.*`, `management.*` |
+| Security headers: `Content-Security-Policy`, `Strict-Transport-Security` on HTTPS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` | `lab.security.content-security-policy` |
+
+Behind a reverse proxy the profile trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from internal proxy addresses (`server.forward-headers-strategy=native`). Rate limits are kept in memory per instance. CI runs an OWASP ZAP baseline scan against this profile and fails on any high-risk alert.

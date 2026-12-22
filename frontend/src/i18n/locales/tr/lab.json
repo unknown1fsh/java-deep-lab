@@ -218,6 +218,7 @@
     "listAria": "Senaryo listesi",
     "reset": "Reset",
     "resetTitle": "Lab verisini sentetik başlangıç verisine döndür (admin)",
+    "autoReset": "Veri her {{count}} dk sıfırlanır",
     "resetSuccess": "Lab verisi başlangıç durumuna döndü.",
     "resetFailed": "Reset başarısız: HTTP {{status}}",
     "resetError": "Reset başarısız: {{message}}",

@@ -2,7 +2,6 @@ package com.javadeeplab.trace.controller;
 
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +22,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.javadeeplab.trace.model.TraceEvent;
 import com.javadeeplab.trace.model.TraceLinks;
 import com.javadeeplab.trace.model.TraceSummary;
+import com.javadeeplab.trace.service.TraceAccessPolicy;
 import com.javadeeplab.trace.service.TraceStore;
 import com.javadeeplab.trace.service.TraceStreamService;
 
@@ -39,16 +39,21 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "Learning Trace Engine", description = "Canlı execution trace akışı, replay ve export")
 public class TraceController {
 
-    private static final Pattern CHANNEL = Pattern.compile("[A-Za-z0-9._:-]{1,64}");
+    private static final String SESSION_HEADER = "X-Lab-Session";
 
     private final TraceStreamService streamService;
     private final TraceStore store;
+    private final TraceAccessPolicy access;
     private final TraceLinks links;
 
     public TraceController(
-            TraceStreamService streamService, TraceStore store, @Value("${lab.trace.jaeger-url:}") String jaegerUrl) {
+            TraceStreamService streamService,
+            TraceStore store,
+            TraceAccessPolicy access,
+            @Value("${lab.trace.jaeger-url:}") String jaegerUrl) {
         this.streamService = streamService;
         this.store = store;
+        this.access = access;
         String base = jaegerUrl.endsWith("/") ? jaegerUrl.substring(0, jaegerUrl.length() - 1) : jaegerUrl;
         this.links = new TraceLinks(base.isBlank() ? null : base + "/trace/{traceId}");
     }
@@ -60,25 +65,33 @@ public class TraceController {
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(
             @RequestParam String session, @RequestHeader(name = "Last-Event-ID", required = false) String lastEventId) {
-        return streamService.subscribe(validChannel(session), parseId(lastEventId));
+        return streamService.subscribe(access.readableChannel(session), parseId(lastEventId));
     }
 
     @Operation(summary = "Son trace'lerin özetleri")
     @GetMapping
     public List<TraceSummary> list(
             @RequestParam(required = false) String session, @RequestParam(defaultValue = "50") int limit) {
-        return store.summaries(session == null ? null : validChannel(session), Math.clamp(limit, 1, 300));
+        return store.summaries(access.listChannel(session), Math.clamp(limit, 1, 300));
     }
 
     @Operation(summary = "Bir trace'in tüm event'leri (replay)")
     @GetMapping("/{traceId}")
-    public List<TraceEvent> events(@PathVariable String traceId) {
+    public List<TraceEvent> events(
+            @PathVariable String traceId,
+            @RequestHeader(name = SESSION_HEADER, required = false) String sessionHeader,
+            @RequestParam(name = "session", required = false) String sessionParam) {
+        requireReadable(traceId, sessionHeader, sessionParam);
         return store.events(traceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     @Operation(summary = "Trace'i JSON dosyası olarak indir")
     @GetMapping("/{traceId}/export")
-    public ResponseEntity<Map<String, Object>> export(@PathVariable String traceId) {
+    public ResponseEntity<Map<String, Object>> export(
+            @PathVariable String traceId,
+            @RequestHeader(name = SESSION_HEADER, required = false) String sessionHeader,
+            @RequestParam(name = "session", required = false) String sessionParam) {
+        requireReadable(traceId, sessionHeader, sessionParam);
         List<TraceEvent> events =
                 store.events(traceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         TraceSummary summary = store.summary(traceId).orElseThrow();
@@ -90,7 +103,7 @@ public class TraceController {
     @Operation(summary = "Bir oturumun trace'lerini temizle")
     @DeleteMapping
     public Map<String, Integer> clear(@RequestParam String session) {
-        return Map.of("removed", store.clear(validChannel(session)));
+        return Map.of("removed", store.clear(access.readableChannel(session)));
     }
 
     @Operation(
@@ -114,11 +127,11 @@ public class TraceController {
                 streamService.droppedEvents() + store.droppedByLimit() + store.droppedWithoutTrace());
     }
 
-    private static String validChannel(String channel) {
-        if (!CHANNEL.matcher(channel).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid session id");
+    /** The export link is a plain download, so the session may come as a query parameter instead of a header. */
+    private void requireReadable(String traceId, String sessionHeader, String sessionParam) {
+        if (!access.canRead(traceId, sessionHeader != null ? sessionHeader : sessionParam)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return channel;
     }
 
     private static Long parseId(String value) {

@@ -27,6 +27,10 @@ The execution graph draws a layer whose events are all simulated with a dotted p
 
 The store buffers events for the timeline and replay. The workspace updates its execution graph from the selected event, with SQL, entity changes, source references and teaching notes available alongside it. Explanation text follows the request language.
 
+## Session isolation (#38)
+
+Locally every channel is readable, including `session=all`. The `public-demo` profile sets `lab.trace.session-isolation=true`. Then streaming, listing and clearing need a private session id of at least 24 characters, the shared `all` and `anonymous` channels are refused, and `GET /api/v1/traces/{id}` and its export answer `404` unless the request's `X-Lab-Session` header (or `session` query parameter, for the download link) is the session that produced the trace. `TraceAccessPolicy` enforces this; `PublicDemoProfileIntegrationTest` guards it.
+
 ## Export and import (TE-02)
 
 `GET /api/v1/traces/{id}/export` downloads a trace as a JSON file (`java-deep-lab-trace/v1`: format, summary, events) — attach it to an issue or a mentoring discussion. The player's import button loads such a file back: it is validated against the trace contract (format string, enum fields, a single trace) and, on success, opens in replay mode with the same graph and timeline; the trace strip marks imported traces. A rejected file shows an error naming the problem, and the file never touches the timeline.

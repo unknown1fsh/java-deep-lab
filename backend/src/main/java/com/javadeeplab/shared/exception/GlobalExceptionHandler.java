@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.javadeeplab.trace.model.EventType;
@@ -156,6 +157,16 @@ public class GlobalExceptionHandler {
                         "No endpoint " + request.getMethod() + " " + request.getRequestURI(),
                         request.getRequestURI()),
                 ex);
+    }
+
+    /** Framework-level status signals (e.g. an unknown trace id) keep their status instead of becoming a 500. */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
+        ErrorCode code = ex.getStatusCode().value() == 404
+                ? ErrorCode.RESOURCE_NOT_FOUND
+                : ex.getStatusCode().is4xxClientError() ? ErrorCode.MALFORMED_REQUEST : ErrorCode.INTERNAL_ERROR;
+        String detail = ex.getReason() != null ? ex.getReason() : code.title();
+        return respond(problems.create(code, ex.getStatusCode(), detail, request.getRequestURI()), ex);
     }
 
     @ExceptionHandler(Exception.class)
