@@ -8,6 +8,7 @@ import { parseImportedTrace, TraceImportError } from '@/lib/traceImport'
 import { cn } from '@/lib/utils'
 import { useTraceStore } from '@/stores/traceStore'
 import { LAYERS, type Layer, type ObservationType, type TraceStatus } from '@/types/trace'
+import { labSessionId } from '@/lib/session'
 
 const SPEEDS = [0.5, 1, 2, 4]
 const STATUSES: TraceStatus[] = ['SUCCESS', 'FAILED', 'STARTED', 'INFO']
@@ -164,7 +165,7 @@ export function PlayerControls({ total, index, traceId }: { total: number; index
         </Button>
         {traceId && (
           <a
-            href={`/api/v1/traces/${traceId}/export`}
+            href={`/api/v1/traces/${traceId}/export?session=${encodeURIComponent(labSessionId())}`}
             download={`trace-${traceId}.json`}
             className="inline-flex size-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
             aria-label={t('player.download')}

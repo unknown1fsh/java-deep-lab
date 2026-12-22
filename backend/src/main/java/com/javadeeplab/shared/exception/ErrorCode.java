@@ -18,6 +18,8 @@ public enum ErrorCode {
     PRODUCT_VERSION_CONFLICT(HttpStatus.CONFLICT, "Product was modified by someone else"),
     DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "Data integrity violation"),
     LABORATORY_NOT_RESETTABLE(HttpStatus.BAD_REQUEST, "Laboratory cannot be reset"),
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
+    REQUEST_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Request too large"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
     private final HttpStatus status;

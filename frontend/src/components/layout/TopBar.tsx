@@ -6,6 +6,7 @@ import { changeLanguage, SUPPORTED_LANGUAGES, type Language } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useTraceStore, type StreamStatus } from '@/stores/traceStore'
 import { useUiStore } from '@/stores/uiStore'
+import { maskSessionId } from '@/lib/session'
 
 function streamLabel(status: StreamStatus, t: ReturnType<typeof useTranslation>['t']): string {
   switch (status) {
@@ -70,7 +71,7 @@ export function TopBar({ sessionId }: { sessionId: string }) {
       </button>
       <div className="ml-auto flex items-center gap-3">
         <span className="hidden font-mono text-[11px] text-muted md:inline" title={t('topbar.sessionTitle')}>
-          session: {sessionId}
+          session: {maskSessionId(sessionId)}
         </span>
         <span
           className={cn(

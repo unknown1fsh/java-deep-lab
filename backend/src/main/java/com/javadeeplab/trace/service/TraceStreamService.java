@@ -3,7 +3,9 @@ package com.javadeeplab.trace.service;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,7 +53,12 @@ public class TraceStreamService {
     private final TraceProperties properties;
     private final BlockingQueue<TraceEvent> queue;
     private final Map<String, Set<SseEmitter>> subscribers = new ConcurrentHashMap<>();
-    private final Map<String, Deque<TraceEvent>> replayBuffers = new ConcurrentHashMap<>();
+    /**
+     * Replay buffers of the most recently active sessions only: every browser tab is a new session, so an unbounded map
+     * would grow for as long as the server runs (#38). Access-ordered; the least recently used session is dropped.
+     */
+    private final Map<String, Deque<TraceEvent>> replayBuffers;
+
     private final AtomicLong droppedEvents = new AtomicLong();
     /** Running total per lab session; only sessions that lost events have an entry. */
     private final Map<String, AtomicLong> droppedBySession = new ConcurrentHashMap<>();
@@ -63,6 +70,21 @@ public class TraceStreamService {
     public TraceStreamService(TraceProperties properties) {
         this.properties = properties;
         this.queue = new ArrayBlockingQueue<>(properties.streamQueueCapacity());
+        int maxSessions = Math.max(1, properties.maxTraces());
+        this.replayBuffers = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Deque<TraceEvent>> eldest) {
+                return size() > maxSessions;
+            }
+        });
+    }
+
+    int replaySessions() {
+        return replayBuffers.size();
+    }
+
+    int subscribedChannels() {
+        return subscribers.size();
     }
 
     @PostConstruct
@@ -92,15 +114,27 @@ public class TraceStreamService {
 
     /** Remembers that a session lost an event; the dispatcher tells its browser. Never blocks the caller. */
     public void reportDropped(String labSessionId) {
+        if (!droppedBySession.containsKey(labSessionId) && droppedBySession.size() >= properties.maxTraces()) {
+            // Bounded like the replay buffers (#38): the running totals are only a hint for the browser.
+            droppedBySession.clear();
+        }
         droppedBySession.computeIfAbsent(labSessionId, key -> new AtomicLong()).incrementAndGet();
         pendingDropNotices.add(labSessionId);
     }
 
     public SseEmitter subscribe(String channel, Long lastEventId) {
         SseEmitter emitter = new SseEmitter(properties.emitterTimeout().toMillis());
-        Set<SseEmitter> channelSubscribers = subscribers.computeIfAbsent(channel, key -> new CopyOnWriteArraySet<>());
-        channelSubscribers.add(emitter);
-        Runnable remove = () -> channelSubscribers.remove(emitter);
+        // compute/computeIfPresent are atomic per key: a channel's set is removed when its last emitter leaves, and a
+        // new subscriber can never be added to a set that was just removed.
+        subscribers.compute(channel, (key, set) -> {
+            Set<SseEmitter> channelSubscribers = set != null ? set : new CopyOnWriteArraySet<>();
+            channelSubscribers.add(emitter);
+            return channelSubscribers;
+        });
+        Runnable remove = () -> subscribers.computeIfPresent(channel, (key, set) -> {
+            set.remove(emitter);
+            return set.isEmpty() ? null : set;
+        });
         emitter.onCompletion(remove);
         emitter.onTimeout(remove);
         emitter.onError(ex -> remove.run());
@@ -201,7 +235,13 @@ public class TraceStreamService {
     private SseEmitter.SseEventBuilder droppedNotice(String channel) {
         return SseEmitter.event()
                 .name("dropped")
-                .data(Map.of("total", droppedBySession.get(channel).get()), MediaType.APPLICATION_JSON);
+                .data(
+                        Map.of(
+                                "total",
+                                droppedBySession
+                                        .getOrDefault(channel, new AtomicLong())
+                                        .get()),
+                        MediaType.APPLICATION_JSON);
     }
 
     private void replay(SseEmitter emitter, String channel, long lastEventId) {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getJson } from '@/lib/api'
 import type { LaboratoryCatalog, LaboratoryDefinition, SourceFile } from '@/types/laboratory'
 import type { TraceLinks } from '@/types/trace'
+import type { RuntimeInfo } from '@/types/runtime'
 
 export function useCatalog() {
   const { i18n } = useTranslation()
@@ -45,6 +46,16 @@ export function useTraceLinks() {
   return useQuery({
     queryKey: ['trace-links'],
     queryFn: () => getJson<TraceLinks>('/api/v1/traces/links'),
+    staleTime: Infinity,
+    retry: false,
+  })
+}
+
+/** How the server runs (#38): in the public demo lab data resets on a schedule and the reset button is hidden. */
+export function useRuntimeInfo() {
+  return useQuery({
+    queryKey: ['runtime'],
+    queryFn: () => getJson<RuntimeInfo>('/api/v1/runtime'),
     staleTime: Infinity,
     retry: false,
   })

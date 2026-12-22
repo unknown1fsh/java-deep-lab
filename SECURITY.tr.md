@@ -53,3 +53,19 @@ Kapsam dışı:
 
 - `.env`, gerçek parola ve `LAB_JWT_SECRET` değerini commit etme; `.env.example` yalnızca yer tutucu içerir.
 - Uygulamayı internete açık bir sunucuda `education` profiliyle çalıştırma.
+
+## Herkese açık demo
+
+İnternete açık bir demo yalnızca `public-demo` profiliyle çalışır (`--spring.profiles.active=public-demo`). Bu profildeki zayıflıklar kapsam içindedir.
+
+| Koruma | Ayar |
+| --- | --- |
+| Yalnızca sentetik demo kullanıcıları var (`admin`, `manager`, `customer`, `auditor`, `locked.user`); gerçek hesap yok | `lab.security.demo.*` |
+| Ziyaretçi lab verisini sıfırlayamaz. Sıfırlanabilen her lab 15 dakikada bir başlangıç verisine döner | `lab.public-demo.data-reset-interval`, `LAB_DEMO_RESET_INTERVAL` |
+| Trace izolasyonu: ziyaretçi yalnızca kendi `X-Lab-Session` trace'lerini okur (sekme başına 128 bit rastgele kimlik). Ortak kanallar (`all`, `anonymous`) ve 24 karakterden kısa kimlikler reddedilir. Başka oturumun trace'i, olmayan bir trace gibi 404 döner. Export dosyası session kimliği olmadan iner, arayüz kimliğin yalnızca ilk karakterlerini gösterir. Trace deposu 200 trace'i 10 dakika tutar; replay tamponları en son 200 oturum için tutulur | `lab.trace.session-isolation`, `lab.trace.max-traces`, `lab.trace.retention` |
+| `/api/**` için istemci IP'si (120/dk) ve lab oturumu (120/dk) başına istek sınırı; parola ile giriş IP başına 5/dk. Aşan istek `Retry-After` ile `429` alır | `lab.public-demo.rate-limit.*` |
+| 16 KiB'den büyük istek gövdesi `413` alır | `lab.public-demo.max-request-bytes` |
+| Swagger UI ve OpenAPI dokümanı kapalı; Actuator yalnızca ayrıntısız `health` gösterir | `springdoc.*`, `management.*` |
+| Güvenlik başlıkları: `Content-Security-Policy`, HTTPS'te `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` | `lab.security.content-security-policy` |
+
+Ters proxy arkasında profil `X-Forwarded-For` ve `X-Forwarded-Proto` başlıklarına yalnızca iç ağ proxy adreslerinden gelirse güvenir (`server.forward-headers-strategy=native`). Tomcat tüm özel ve loopback adresleri iç proxy sayar; aynı ağda başka makineler varsa proxy aralığını `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` ile sabitle ve ingress'in `X-Forwarded-For` başlığını ezmesini sağla. İstek sınırları her sunucu örneğinin belleğinde tutulur. CI bu profile karşı OWASP ZAP baseline taraması çalıştırır ve yüksek riskli bir uyarıda başarısız olur.

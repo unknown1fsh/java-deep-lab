@@ -2,6 +2,7 @@ package com.javadeeplab.identity.security;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,6 +18,8 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -41,33 +44,51 @@ public class SecurityConfig {
     SecurityFilterChain apiSecurityFilterChain(
             HttpSecurity http,
             JwtAuthenticationConverter jwtAuthenticationConverter,
-            ProblemDetailSecurityHandlers problemHandlers)
+            ProblemDetailSecurityHandlers problemHandlers,
+            @Value("${lab.public-demo.enabled:false}") boolean publicDemo,
+            @Value("${lab.security.content-security-policy:}") String contentSecurityPolicy)
             throws Exception {
+        http.headers(headers -> {
+            headers.referrerPolicy(referrer ->
+                    referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
+            headers.addHeaderWriter(
+                    new StaticHeadersWriter("Permissions-Policy", "camera=(), microphone=(), geolocation=()"));
+            if (!contentSecurityPolicy.isBlank()) {
+                headers.contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy));
+            }
+        });
         http.csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(
-                        auth -> auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login")
-                                .permitAll()
-                                .requestMatchers(
-                                        "/api/v1/traces/**",
-                                        "/api/v1/sources/**",
-                                        "/api/v1/security/filter-chain",
-                                        // Lab control channel (TE-05): runs are owned by the connection, not by a user.
-                                        "/api/v1/lab-control")
-                                .permitAll()
-                                .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
-                                .permitAll()
-                                .requestMatchers(
-                                        "/v3/api-docs/**",
-                                        "/swagger-ui/**",
-                                        "/swagger-ui.html",
-                                        "/actuator/health/**",
-                                        "/actuator/info",
-                                        "/error")
-                                .permitAll()
-                                .anyRequest()
-                                .authenticated())
+                .authorizeHttpRequests(auth -> {
+                    if (publicDemo) {
+                        // Public demo (#38): data returns to its seed on a schedule; visitors cannot trigger resets.
+                        auth.requestMatchers(HttpMethod.POST, "/api/v1/laboratories/*/reset")
+                                .denyAll();
+                    }
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login")
+                            .permitAll()
+                            .requestMatchers(
+                                    "/api/v1/traces/**",
+                                    "/api/v1/sources/**",
+                                    "/api/v1/security/filter-chain",
+                                    // Lab control channel (TE-05): runs are owned by the connection, not by a user.
+                                    "/api/v1/lab-control",
+                                    "/api/v1/runtime")
+                            .permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
+                            .permitAll()
+                            .requestMatchers(
+                                    "/v3/api-docs/**",
+                                    "/swagger-ui/**",
+                                    "/swagger-ui.html",
+                                    "/actuator/health/**",
+                                    "/actuator/info",
+                                    "/error")
+                            .permitAll()
+                            .anyRequest()
+                            .authenticated();
+                })
                 .oauth2ResourceServer(
                         oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                                 .authenticationEntryPoint(problemHandlers)

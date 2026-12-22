@@ -10,6 +10,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - An optional OpenTelemetry bridge (`otel` profile) that exports requests over OTLP with the same trace id as the learning trace, and an "Open in Jaeger" link in the Inspector (TE-04).
 - A WebSocket control channel that moves the threads of concurrency labs one step at a time, with run ownership per connection and cleanup of abandoned runs (TE-05).
 - Simulated Tomcat connector and worker thread steps at the start of every trace, drawn in the execution graph as a separate `CONTAINER` node with a dotted border and a Simulated badge (TE-07).
+- A hardened `public-demo` profile for an internet-facing demo: per-session trace isolation, rate limits with `429`, a request size limit, a scheduled data reset in place of the reset endpoint, security headers, and an OWASP ZAP baseline scan in CI (#38).
+
+### Fixed
+
+- A `ResponseStatusException` (for example an unknown trace id) now keeps its status in the problem response instead of becoming a `500`.
 
 ## [0.1.0] - 2026-12-20
 

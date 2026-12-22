@@ -26,6 +26,7 @@ public record TraceProperties(
             "/api/v1/sources",
             "/api/v1/laboratories",
             "/api/v1/security/filter-chain",
-            "/api/v1/lab-control"
+            "/api/v1/lab-control",
+            "/api/v1/runtime"
         })
         List<String> excludedPathPrefixes) {}

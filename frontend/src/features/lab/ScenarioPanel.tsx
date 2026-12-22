@@ -10,6 +10,7 @@ import { request } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useTraceStore } from '@/stores/traceStore'
 import type { LaboratoryDefinition, Scenario } from '@/types/laboratory'
+import { useRuntimeInfo } from '@/hooks/queries'
 
 const KIND_COLOR: Record<Scenario['kind'], string> = {
   HAPPY: 'var(--ok)',
@@ -61,6 +62,7 @@ export function ScenarioPanel({
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  const runtime = useRuntimeInfo().data
   const resetLab = async () => {
     setResetMessage(null)
     try {
@@ -88,11 +90,16 @@ export function ScenarioPanel({
       <PanelHeader
         title={t('scenario.header')}
         actions={
-          lab.resettable && (
+          lab.resettable &&
+          (runtime?.publicDemo ? (
+            <span data-testid="auto-reset-note" className="text-[11px] text-muted">
+              {t('scenario.autoReset', { count: runtime.dataResetMinutes ?? 15 })}
+            </span>
+          ) : (
             <Button size="sm" variant="ghost" onClick={resetLab} title={t('scenario.resetTitle')}>
               <RotateCcw /> {t('scenario.reset')}
             </Button>
-          )
+          ))
         }
       />
       {resetMessage && <p className="shrink-0 border-b border-border px-3 py-1 text-[11px] text-muted">{resetMessage}</p>}
