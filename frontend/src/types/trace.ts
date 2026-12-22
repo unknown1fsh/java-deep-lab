@@ -92,3 +92,9 @@ export interface TraceSummary {
   startedAt: string
   completed: boolean
 }
+
+/** GET /api/v1/traces/links (TE-04). */
+export interface TraceLinks {
+  /** URL template with a {traceId} placeholder; null when the OpenTelemetry bridge is off. */
+  jaegerTraceUrl: string | null
+}

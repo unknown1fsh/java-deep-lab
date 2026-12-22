@@ -1,0 +1,19 @@
+# Profile "otel" (TE-04): export every request as an OpenTelemetry trace over OTLP/HTTP, e.g. to Jaeger.
+# Start Jaeger (all-in-one: OTLP on 4318, UI on 16686), then run with --spring.profiles.active=education,otel.
+# The learning trace adopts the OpenTelemetry trace id, so the Inspector's "Open in Jaeger" link finds the same trace.
+management:
+  opentelemetry:
+    enabled: true
+    tracing:
+      export:
+        otlp:
+          endpoint: ${LAB_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  tracing:
+    export:
+      enabled: true
+    sampling:
+      probability: 1.0
+
+lab:
+  trace:
+    jaeger-url: ${LAB_JAEGER_URL:http://localhost:16686}

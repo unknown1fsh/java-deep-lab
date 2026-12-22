@@ -52,6 +52,13 @@ management:
     health:
       probes:
         enabled: true
+  # OpenTelemetry bridge (TE-04): off unless the "otel" profile is active. Off means a no-op OpenTelemetry
+  # SDK and no exporter: no span leaves the process and no collector or Jaeger is needed.
+  opentelemetry:
+    enabled: false
+  tracing:
+    export:
+      enabled: false
 
 springdoc:
   swagger-ui:

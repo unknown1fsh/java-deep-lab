@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -22,6 +23,8 @@ import com.javadeeplab.trace.service.TraceRecorder;
 import com.javadeeplab.trace.service.TraceStore;
 import com.javadeeplab.trace.service.TraceText;
 
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +33,10 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * First traced hop. Runs before Spring Security's {@code DelegatingFilterProxy} (order -100), so even requests that
  * security rejects (401/403) produce a trace.
+ * <p>
+ * It also runs after Spring Boot's {@code ServerHttpObservationFilter} (order HIGHEST_PRECEDENCE + 1), so when the
+ * OpenTelemetry bridge is on (profile {@code otel}, TE-04) the request's span is already current and the learning
+ * trace takes over its trace id: {@code X-Trace-Id} and the Jaeger trace are the same id.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
@@ -47,13 +54,19 @@ public class TraceFilter extends OncePerRequestFilter {
     private final TraceStore store;
     private final TraceProperties properties;
     private final LocaleResolver localeResolver;
+    private final ObjectProvider<Tracer> tracer;
 
     public TraceFilter(
-            TraceRecorder recorder, TraceStore store, TraceProperties properties, LocaleResolver localeResolver) {
+            TraceRecorder recorder,
+            TraceStore store,
+            TraceProperties properties,
+            LocaleResolver localeResolver,
+            ObjectProvider<Tracer> tracer) {
         this.recorder = recorder;
         this.store = store;
         this.properties = properties;
         this.localeResolver = localeResolver;
+        this.tracer = tracer;
     }
 
     @Override
@@ -72,10 +85,27 @@ public class TraceFilter extends OncePerRequestFilter {
         return excluded && !labAction;
     }
 
+    /**
+     * Trace id of the current OpenTelemetry span, or null when tracing is off (the no-op tracer has no span).
+     * <p>
+     * Only a root span started by this server counts. A span continued from an incoming {@code traceparent} header
+     * carries a trace id the caller chose, and the trace store is keyed by trace id: adopting it would let one
+     * client overwrite another session's trace. Such requests keep a fresh learning trace id.
+     */
+    private String currentOpenTelemetryTraceId() {
+        Tracer current = tracer.getIfAvailable();
+        Span span = current == null ? null : current.currentSpan();
+        if (span == null || span.context().parentId() != null) {
+            return null;
+        }
+        return span.context().traceId();
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        TraceContext context = new TraceContext(
+        TraceContext context = TraceContext.withTraceId(
+                currentOpenTelemetryTraceId(),
                 safe(request.getHeader(LAB_SESSION_HEADER), ANONYMOUS_CHANNEL),
                 safe(request.getHeader(LAB_ID_HEADER), null),
                 safe(request.getHeader(LAB_SCENARIO_HEADER), null));

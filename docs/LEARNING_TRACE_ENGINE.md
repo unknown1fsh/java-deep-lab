@@ -41,6 +41,25 @@ The engine never blocks a request to deliver an event, so under load it drops ev
 
 A session that loses events also receives a `dropped` stream message with its running total, and the lab shows a warning that the trace is incomplete.
 
+## OpenTelemetry bridge and Jaeger (TE-04)
+
+The learning trace is built for teaching; OpenTelemetry is what production tools speak. The `otel` profile connects the two: every request also becomes an OpenTelemetry trace, exported over OTLP/HTTP, and the learning trace uses the **same trace id**. The Inspector then shows an **Open in Jaeger** link next to the trace id.
+
+```bash
+# Jaeger all-in-one (single binary from jaegertracing.io, no Docker needed): OTLP on 4318, UI on 16686
+./mvnw spring-boot:run -Dspring-boot.run.profiles=education,otel
+```
+
+| Setting | Default with `otel` |
+| --- | --- |
+| `LAB_OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` |
+| `LAB_JAEGER_URL` | `http://localhost:16686` |
+
+- **Off by default.** Without the profile, `management.opentelemetry.enabled` and `management.tracing.export.enabled` are false: the SDK is a no-op, no exporter exists, nothing is sent and no collector or Jaeger is needed. `GET /api/v1/traces/links` answers `{"jaegerTraceUrl": null}` and the Inspector shows no link.
+- **How the ids match.** `TraceFilter` runs inside Spring Boot's `ServerHttpObservationFilter`, so the request's server span is already current; the learning trace takes its trace id, and `X-Trace-Id` is the id Jaeger shows.
+- **Incoming `traceparent`.** A request that continues a caller's trace keeps the caller's id in OpenTelemetry, as distributed tracing should, but gets a fresh learning trace id. The trace store is keyed by trace id, and a caller-chosen id could otherwise overwrite another session's trace.
+- Only spans are exported: no OTLP metrics or logs. `OpenTelemetryBridgeIntegrationTest` checks the matching ids with an in-memory exporter; `ProductCrudLabIntegrationTest#openTelemetryBridgeIsOffByDefault` checks the default.
+
 ## Lab control channel (TE-05)
 
 Concurrency labs let the learner move real threads forward one step at a time. The browser opens a WebSocket at `/api/v1/lab-control` and sends JSON commands; the server answers each one with the run's state.

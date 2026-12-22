@@ -84,6 +84,25 @@ Giriş yapmış kullanıcılar `/actuator/metrics/{ad}` üzerinden okur:
 | `lab.trace.stream.queue.size` / `.capacity` | Akış kuyruğunun doluluğu |
 | `lab.trace.store.traces` / `.capacity` | Trace store'un doluluğu |
 
+### OpenTelemetry köprüsü ve Jaeger (TE-04)
+
+Learning trace öğretmek için tasarlandı. Production araçları ise OpenTelemetry konuşur. `otel` profili ikisini birleştirir: her istek ayrıca bir OpenTelemetry trace'i olur ve OTLP/HTTP ile gönderilir. Learning trace de **aynı trace id'yi** kullanır. Inspector bu durumda trace id'nin yanında **Jaeger'da aç** bağlantısını gösterir.
+
+```bash
+# Jaeger all-in-one (jaegertracing.io'dan tek dosya, Docker gerekmez): OTLP 4318'de, arayüz 16686'da
+./mvnw spring-boot:run -Dspring-boot.run.profiles=education,otel
+```
+
+| Ayar | `otel` ile varsayılan |
+|---|---|
+| `LAB_OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` |
+| `LAB_JAEGER_URL` | `http://localhost:16686` |
+
+- **Varsayılan olarak kapalı.** Profil yokken `management.opentelemetry.enabled` ve `management.tracing.export.enabled` false olur. SDK no-op çalışır, exporter yoktur, dışarıya hiçbir şey gönderilmez. Collector veya Jaeger gerekmez. `GET /api/v1/traces/links` `{"jaegerTraceUrl": null}` döner ve Inspector bağlantı göstermez.
+- **Id'ler nasıl eşleşir?** `TraceFilter`, Spring Boot'un `ServerHttpObservationFilter`'ı içinde çalışır. İsteğin server span'i o anda zaten aktiftir. Learning trace onun trace id'sini alır, böylece `X-Trace-Id` Jaeger'ın gösterdiği id olur.
+- **Gelen `traceparent`.** Çağıranın trace'ini sürdüren bir istekte OpenTelemetry çağıranın id'sini korur; dağıtık tracing'de olması gereken budur. Learning trace ise yeni bir id alır. Trace store trace id'ye göre tutulduğu için, çağıranın seçtiği bir id başka bir oturumun trace'inin üzerine yazabilirdi.
+- Yalnızca span'ler gönderilir; OTLP metrik veya log yoktur. Eşleşen id'leri `OpenTelemetryBridgeIntegrationTest` bellek içi bir exporter ile, varsayılanı `ProductCrudLabIntegrationTest#openTelemetryBridgeIsOffByDefault` test eder.
+
 ### Lab kontrol kanalı (TE-05)
 
 Concurrency lab'larında öğrenci gerçek thread'leri adım adım ilerletir. Tarayıcı `/api/v1/lab-control` adresinde bir WebSocket açar ve JSON komutlar gönderir. Sunucu her komuta run'ın son durumuyla cevap verir.

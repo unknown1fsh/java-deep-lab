@@ -164,6 +164,7 @@
   "inspector": {
     "notSelectedTitle": "No event selected",
     "notSelectedBody": "Pick an event from the timeline, or step through with Replay.",
+    "openInJaeger": "Open in Jaeger",
     "inferredNote": "This event was not measured directly; it was inferred from surrounding observed events (e.g. a validator or HandlerAdapter internal step).",
     "rows": {
       "class": "Class",
@@ -173,6 +174,7 @@
       "time": "Time",
       "duration": "Duration",
       "transaction": "Transaction",
+      "trace": "Trace",
       "span": "Span",
       "parameters": "Parameters"
     },
