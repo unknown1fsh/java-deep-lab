@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.javadeeplab.trace.model.TraceEvent;
+import com.javadeeplab.trace.model.TraceLinks;
 import com.javadeeplab.trace.model.TraceSummary;
 import com.javadeeplab.trace.service.TraceStore;
 import com.javadeeplab.trace.service.TraceStreamService;
@@ -41,10 +43,14 @@ public class TraceController {
 
     private final TraceStreamService streamService;
     private final TraceStore store;
+    private final TraceLinks links;
 
-    public TraceController(TraceStreamService streamService, TraceStore store) {
+    public TraceController(
+            TraceStreamService streamService, TraceStore store, @Value("${lab.trace.jaeger-url:}") String jaegerUrl) {
         this.streamService = streamService;
         this.store = store;
+        String base = jaegerUrl.endsWith("/") ? jaegerUrl.substring(0, jaegerUrl.length() - 1) : jaegerUrl;
+        this.links = new TraceLinks(base.isBlank() ? null : base + "/trace/{traceId}");
     }
 
     @Operation(
@@ -85,6 +91,15 @@ public class TraceController {
     @DeleteMapping
     public Map<String, Integer> clear(@RequestParam String session) {
         return Map.of("removed", store.clear(validChannel(session)));
+    }
+
+    @Operation(
+            summary = "Trace'ten dış araçlara bağlantılar",
+            description = "OpenTelemetry köprüsü (profil otel, TE-04) açıkken Jaeger'da aynı trace'in adresi; "
+                    + "kapalıyken null.")
+    @GetMapping("/links")
+    public TraceLinks links() {
+        return links;
     }
 
     @Operation(summary = "Trace engine durum bilgisi")

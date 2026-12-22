@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { getJson } from '@/lib/api'
 import type { LaboratoryCatalog, LaboratoryDefinition, SourceFile } from '@/types/laboratory'
+import type { TraceLinks } from '@/types/trace'
 
 export function useCatalog() {
   const { i18n } = useTranslation()
@@ -37,4 +38,19 @@ export function useSource(className: string | null) {
     staleTime: Infinity,
     retry: false,
   })
+}
+
+/** Links from a trace to external tools; jaegerTraceUrl is null unless the backend runs with the otel profile (TE-04). */
+export function useTraceLinks() {
+  return useQuery({
+    queryKey: ['trace-links'],
+    queryFn: () => getJson<TraceLinks>('/api/v1/traces/links'),
+    staleTime: Infinity,
+    retry: false,
+  })
+}
+
+/** Fills the {traceId} placeholder of a link template. */
+export function traceLink(template: string | null | undefined, traceId: string): string | null {
+  return template ? template.replace('{traceId}', encodeURIComponent(traceId)) : null
 }

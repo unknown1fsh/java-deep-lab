@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -39,6 +40,9 @@ import com.javadeeplab.trace.model.TraceEvent;
 import com.javadeeplab.trace.model.TraceSummary;
 import com.javadeeplab.trace.service.TraceStore;
 import com.jayway.jsonpath.JsonPath;
+
+import io.micrometer.tracing.Tracer;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 
 /**
  * Runs the Product CRUD Lab against a real PostgreSQL and checks both the HTTP contract and the trace the
@@ -62,6 +66,27 @@ class ProductCrudLabIntegrationTest {
 
     @Autowired
     private TraceStore traceStore;
+
+    @Autowired
+    private ApplicationContext context;
+
+    /** TE-04: without the "otel" profile the bridge is inert: no-op SDK, no exporter, nothing to connect to. */
+    @Test
+    void openTelemetryBridgeIsOffByDefault() throws Exception {
+        assertThat(context.getBeansOfType(SpanExporter.class)).isEmpty();
+        assertThat(context.getBean(Tracer.class).currentSpan()).isNull();
+        mvc.perform(get("/api/v1/traces/links"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jaegerTraceUrl").doesNotExist());
+        String traceId = mvc.perform(get("/api/v1/products").header("X-Lab-Session", newSession()))
+                .andReturn()
+                .getResponse()
+                .getHeader("X-Trace-Id");
+        assertThat(traceId)
+                .as("learning traces keep working on their own")
+                .matches("[0-9a-f]{32}")
+                .isNotEqualTo("0".repeat(32));
+    }
 
     @Test
     void problemDetailsUseTheRequestedLanguage() throws Exception {

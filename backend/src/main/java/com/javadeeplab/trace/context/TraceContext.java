@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -17,6 +18,9 @@ import lombok.Setter;
  */
 @Getter
 public class TraceContext {
+
+    private static final Pattern TRACE_ID = Pattern.compile("[0-9a-f]{32}");
+    private static final String INVALID_TRACE_ID = "0".repeat(32);
 
     private final String traceId;
     private final String labSessionId;
@@ -42,6 +46,19 @@ public class TraceContext {
 
     public TraceContext(String labSessionId, String laboratoryId, String scenarioId) {
         this(UUID.randomUUID().toString().replace("-", ""), labSessionId, laboratoryId, scenarioId);
+    }
+
+    /**
+     * A context that reuses an existing trace id, e.g. the OpenTelemetry trace of the same request (TE-04), so the
+     * learning trace and the Jaeger trace share one id. Falls back to a random id when {@code traceId} is not 32
+     * lowercase hex characters (both id formats use that shape) or is the all-zero id of a no-op span.
+     */
+    public static TraceContext withTraceId(
+            String traceId, String labSessionId, String laboratoryId, String scenarioId) {
+        if (traceId == null || !TRACE_ID.matcher(traceId).matches() || INVALID_TRACE_ID.equals(traceId)) {
+            return new TraceContext(labSessionId, laboratoryId, scenarioId);
+        }
+        return new TraceContext(traceId, labSessionId, laboratoryId, scenarioId);
     }
 
     private TraceContext(String traceId, String labSessionId, String laboratoryId, String scenarioId) {

@@ -343,3 +343,24 @@ test('Dropped events: the lab warns that the trace is incomplete (TE-08)', async
   await page.getByRole('button', { name: 'Dismiss' }).click()
   await expect(notice).toHaveCount(0)
 })
+
+test('Jaeger link: the Inspector links the event to the same trace in Jaeger (TE-04)', async ({ page }) => {
+  // With the otel profile the backend reports a Jaeger URL; here the default backend runs, so the answer is faked.
+  // That the learning trace id equals the OpenTelemetry trace id is covered by OpenTelemetryBridgeIntegrationTest.
+  await page.route('**/api/v1/traces/links', (route) =>
+    route.fulfill({ json: { jaegerTraceUrl: 'http://jaeger.test:16686/trace/{traceId}' } }),
+  )
+  const errors = trackPageErrors(page)
+  const patch = page.waitForResponse((response) => response.request().method() === 'PATCH')
+  await runScenario(page, 'PATCH: partial update and dirty checking', '200 PATCH /api/v1/products/3')
+  const traceId = (await patch).headers()['x-trace-id']
+  expect(traceId).toMatch(/^[0-9a-f]{32}$/)
+
+  const timeline = page.getByRole('list', { name: 'Trace events' })
+  await timeline.getByRole('button').first().click()
+  const link = page.getByRole('tabpanel').getByRole('link', { name: 'Open in Jaeger' })
+  await expect(link).toHaveAttribute('href', `http://jaeger.test:16686/trace/${traceId}`)
+  await expect(link).toHaveAttribute('target', '_blank')
+
+  expect(errors).toEqual([])
+})

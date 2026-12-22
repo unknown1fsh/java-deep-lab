@@ -164,6 +164,7 @@
   "inspector": {
     "notSelectedTitle": "Event seçilmedi",
     "notSelectedBody": "Timeline'dan bir event seç ya da Replay ile adım adım ilerle.",
+    "openInJaeger": "Jaeger'da aç",
     "inferredNote": "Bu event doğrudan ölçülmedi; çevresindeki gözlemlenen event'lerden çıkarıldı (ör. validator veya HandlerAdapter iç adımı).",
     "rows": {
       "class": "Sınıf",
@@ -173,6 +174,7 @@
       "time": "Zaman",
       "duration": "Süre",
       "transaction": "Transaction",
+      "trace": "Trace",
       "span": "Span",
       "parameters": "Parametreler"
     },

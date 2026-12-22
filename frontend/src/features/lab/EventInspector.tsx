@@ -1,9 +1,10 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { MousePointerClick } from 'lucide-react'
+import { ExternalLink, MousePointerClick } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { i18n } from '@/i18n'
 import { Badge, ObservationBadge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/panel'
+import { traceLink, useTraceLinks } from '@/hooks/queries'
 import { durationByLayer, LAYER_META, STATUS_COLOR } from '@/lib/trace'
 import { formatMicros, prettyJson } from '@/lib/utils'
 import type { TraceEvent } from '@/types/trace'
@@ -36,6 +37,7 @@ function Code({ title, text }: { title: string; text: string | null }) {
 /** Data Inspector: everything the backend recorded for one event, plus Hibernate before/after diffs. */
 export function EventInspector({ event, traceEvents }: { event: TraceEvent | null; traceEvents: TraceEvent[] }) {
   const { t } = useTranslation('lab')
+  const { data: links } = useTraceLinks()
   if (!event) {
     return (
       <EmptyState icon={<MousePointerClick />} title={t('inspector.notSelectedTitle')}>
@@ -49,6 +51,7 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
     ? Object.fromEntries(Object.entries(event.data).filter(([key]) => !['changes', 'before', 'after'].includes(key)))
     : null
   const layerDurations = durationByLayer(traceEvents)
+  const jaegerUrl = traceLink(links?.jaegerTraceUrl, event.traceId)
 
   return (
     <div className="space-y-4 p-3 text-xs">
@@ -78,6 +81,20 @@ export function EventInspector({ event, traceEvents }: { event: TraceEvent | nul
             {event.transactionStatus ? ` · ${event.transactionStatus}` : ''}
           </Row>
         )}
+        <Row label={t('inspector.rows.trace')}>
+          {event.traceId}
+          {jaegerUrl && (
+            <a
+              href={jaegerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 inline-flex items-center gap-1 font-sans text-accent-2 underline-offset-2 hover:underline"
+            >
+              <ExternalLink className="size-3" aria-hidden="true" />
+              {t('inspector.openInJaeger')}
+            </a>
+          )}
+        </Row>
         <Row label={t('inspector.rows.span')}>
           {event.spanId}
           {event.parentSpanId ? ` ← ${event.parentSpanId}` : ''}
