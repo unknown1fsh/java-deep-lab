@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { labSessionId, newLabSessionId } from './session'
+import { labSessionId, maskSessionId, newLabSessionId } from './session'
 
 describe('labSessionId', () => {
   beforeEach(() => sessionStorage.clear())
@@ -17,5 +17,11 @@ describe('labSessionId', () => {
 
   it('never repeats', () => {
     expect(newLabSessionId()).not.toBe(newLabSessionId())
+  })
+
+  it('masks the id for display', () => {
+    const id = newLabSessionId()
+    expect(maskSessionId(id)).toBe(`${id.slice(0, 12)}…`)
+    expect(maskSessionId(id)).not.toContain(id.slice(12))
   })
 })

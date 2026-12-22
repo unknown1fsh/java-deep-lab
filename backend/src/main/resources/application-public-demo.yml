@@ -5,6 +5,11 @@ server:
   # Behind a reverse proxy (Railway, nginx): trust X-Forwarded-For/-Proto from internal proxies only, so rate limits
   # see the client IP and HSTS is sent on HTTPS.
   forward-headers-strategy: native
+  # Tomcat trusts private and loopback addresses as proxies by default. If other hosts share that network, pin the
+  # real proxy range with SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES (a regex), and make the ingress overwrite X-Forwarded-For.
+  tomcat:
+    # Bytes Tomcat reads and discards from a rejected request body before closing the connection.
+    max-swallow-size: 64KB
 
 spring:
   datasource:

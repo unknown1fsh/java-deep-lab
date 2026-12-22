@@ -9,14 +9,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * In-memory fixed-window counter. Each key gets {@code limit} hits per window; the window starts with the key's first
  * hit. Enough for a single-instance demo; several instances would each count on their own.
  *
- * <p>The number of tracked keys is capped: when the cap is reached, expired windows are dropped first and, if that is
- * not enough, every counter is reset. Resetting lets a flood of fresh keys through for one window rather than letting
- * it exhaust memory.
+ * <p>Memory is bounded by {@code maxKeys}. When the map is full, expired windows are dropped first; if it is still
+ * full, the new key is not tracked and its hit is allowed. Live budgets are never discarded, so a flood of fresh keys
+ * cannot reset the limits of clients already being counted. The cap is soft under concurrency: a few concurrent new
+ * keys may pass it, never an unbounded number.
  */
 public final class FixedWindowRateLimiter {
 
     /** Outcome of one hit; {@code retryAfter} is how long until the key's window resets. */
     public record Decision(boolean allowed, Duration retryAfter) {}
+
+    private static final Decision ALLOWED = new Decision(true, Duration.ZERO);
 
     private final Duration window;
     private final int maxKeys;
@@ -34,8 +37,8 @@ public final class FixedWindowRateLimiter {
 
     public Decision hit(String key, int limit) {
         long now = clock.millis();
-        if (!windows.containsKey(key) && windows.size() >= maxKeys) {
-            evict(now);
+        if (!windows.containsKey(key) && windows.size() >= maxKeys && !evictExpired(now)) {
+            return ALLOWED;
         }
         Window current = windows.compute(key, (k, existing) -> {
             if (existing == null || now - existing.start >= window.toMillis()) {
@@ -44,7 +47,7 @@ public final class FixedWindowRateLimiter {
             return new Window(existing.start, existing.count + 1);
         });
         if (current.count <= limit) {
-            return new Decision(true, Duration.ZERO);
+            return ALLOWED;
         }
         long remaining = Math.max(1, current.start + window.toMillis() - now);
         return new Decision(false, Duration.ofMillis(remaining));
@@ -54,11 +57,10 @@ public final class FixedWindowRateLimiter {
         return windows.size();
     }
 
-    private synchronized void evict(long now) {
+    /** Drops expired windows; true if there is room for a new key afterwards. */
+    private synchronized boolean evictExpired(long now) {
         windows.entrySet().removeIf(entry -> now - entry.getValue().start >= window.toMillis());
-        if (windows.size() >= maxKeys) {
-            windows.clear();
-        }
+        return windows.size() < maxKeys;
     }
 
     private record Window(long start, int count) {}

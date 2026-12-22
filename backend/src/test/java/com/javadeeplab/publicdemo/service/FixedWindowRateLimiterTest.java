@@ -50,12 +50,19 @@ class FixedWindowRateLimiterTest {
     }
 
     @Test
-    void aFloodOfFreshKeysCannotGrowTheMapPastItsCap() {
+    void aFloodOfFreshKeysNeitherGrowsTheMapNorResetsLiveBudgets() {
         FixedWindowRateLimiter limiter = new FixedWindowRateLimiter(Duration.ofMinutes(1), 50, clock);
+        limiter.hit("login:victim", 1);
+        assertThat(limiter.hit("login:victim", 1).allowed()).isFalse();
+
         for (int i = 0; i < 1_000; i++) {
-            limiter.hit("ip:" + i, 1);
+            limiter.hit("session:" + i, 1);
         }
+
         assertThat(limiter.trackedKeys()).isLessThanOrEqualTo(50);
+        assertThat(limiter.hit("login:victim", 1).allowed())
+                .as("the flood did not wipe an exhausted budget")
+                .isFalse();
     }
 
     private static final class MutableClock extends Clock {

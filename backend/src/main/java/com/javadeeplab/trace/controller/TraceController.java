@@ -92,9 +92,9 @@ public class TraceController {
             @RequestHeader(name = SESSION_HEADER, required = false) String sessionHeader,
             @RequestParam(name = "session", required = false) String sessionParam) {
         requireReadable(traceId, sessionHeader, sessionParam);
-        List<TraceEvent> events =
-                store.events(traceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        TraceSummary summary = store.summary(traceId).orElseThrow();
+        List<TraceEvent> events = access.forExport(
+                store.events(traceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        TraceSummary summary = access.forExport(store.summary(traceId).orElseThrow());
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"trace-" + traceId + ".json\"")
                 .body(Map.of("format", "java-deep-lab-trace/v1", "summary", summary, "events", events));

@@ -86,6 +86,25 @@ class TraceMetricsTest {
         assertThat(subscribe("s1", null).getContentAsString()).doesNotContain("event:dropped");
     }
 
+    /** #38: every tab is a new session, so per-session replay buffers must not grow for the server's lifetime. */
+    @Test
+    void keepsReplayBuffersOnlyForTheMostRecentSessions() throws Exception {
+        stream.startDispatcher();
+        for (int i = 1; i <= 50; i++) {
+            stream.publish(event(i, "s" + i));
+        }
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(5));
+        while (stream.queuedEvents() > 0 && Instant.now().isBefore(deadline)) {
+            Thread.sleep(20);
+        }
+        Thread.sleep(50);
+
+        assertThat(stream.replaySessions()).isEqualTo(properties.maxTraces());
+        // The newest session still replays what its tab missed.
+        assertThat(subscribe("s50", "0").getContentAsString()).contains("\"labSessionId\":\"s50\"");
+        assertThat(subscribe("s1", "0").getContentAsString()).doesNotContain("\"labSessionId\":\"s1\"");
+    }
+
     private MockHttpServletResponse subscribe(String session, String lastEventId) throws Exception {
         var request = get("/api/v1/traces/stream").param("session", session).with((MockHttpServletRequest r) -> {
             if (lastEventId != null) {

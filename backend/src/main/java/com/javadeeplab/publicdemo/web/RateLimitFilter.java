@@ -2,9 +2,6 @@ package com.javadeeplab.publicdemo.web;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.core.Ordered;
@@ -12,6 +9,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import com.javadeeplab.publicdemo.config.PublicDemoProperties;
 import com.javadeeplab.publicdemo.service.FixedWindowRateLimiter;
@@ -27,6 +25,11 @@ import jakarta.servlet.http.HttpServletResponse;
  * logins. Runs before the trace filter, so a rejected request costs no trace memory. Only {@code /api/**} and
  * {@code /actuator/**} are counted; static frontend files are not.
  *
+ * <p>Each budget has its own counter map, so a flood of fresh session ids can never affect the login budget. The IP
+ * budget is checked first: a client over it is rejected before any session or login counter is created for it.
+ * Paths are matched decoded and without the context path, like Spring MVC maps them, so an encoded spelling of the
+ * same endpoint is counted too.
+ *
  * <p>The IP is {@link HttpServletRequest#getRemoteAddr()}. Behind a reverse proxy the profile sets
  * {@code server.forward-headers-strategy=native}, so Tomcat replaces it with the client address from
  * {@code X-Forwarded-For} sent by a trusted (internal) proxy.
@@ -38,39 +41,50 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static final String LOGIN_PATH = "/api/v1/auth/login";
     private static final String SESSION_HEADER = "X-Lab-Session";
+    private static final String SESSION_PARAMETER = "session";
     private static final int MAX_SESSION_KEY_LENGTH = 64;
+    private static final UrlPathHelper PATHS = new UrlPathHelper();
 
     private final PublicDemoProperties.RateLimit limits;
-    private final FixedWindowRateLimiter limiter;
+    private final FixedWindowRateLimiter perIp;
+    private final FixedWindowRateLimiter perSession;
+    private final FixedWindowRateLimiter loginPerIp;
     private final ProblemResponseWriter problems;
 
     public RateLimitFilter(PublicDemoProperties properties, ProblemResponseWriter problems) {
         this.limits = properties.rateLimit();
-        this.limiter = new FixedWindowRateLimiter(limits.window(), limits.maxTrackedClients(), Clock.systemUTC());
+        Clock clock = Clock.systemUTC();
+        this.perIp = new FixedWindowRateLimiter(limits.window(), limits.maxTrackedClients(), clock);
+        this.perSession = new FixedWindowRateLimiter(limits.window(), limits.maxTrackedClients(), clock);
+        this.loginPerIp = new FixedWindowRateLimiter(limits.window(), limits.maxTrackedClients(), clock);
         this.problems = problems;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = path(request);
         return !path.startsWith("/api/") && !path.startsWith("/actuator/");
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        Duration retryAfter = Duration.ZERO;
-        for (Budget budget : budgets(request)) {
-            FixedWindowRateLimiter.Decision decision = limiter.hit(budget.key(), budget.limit());
-            if (!decision.allowed() && decision.retryAfter().compareTo(retryAfter) > 0) {
-                retryAfter = decision.retryAfter();
+        String ip = request.getRemoteAddr();
+        FixedWindowRateLimiter.Decision decision = perIp.hit(ip, limits.perIp());
+        if (decision.allowed()) {
+            String session = session(request);
+            if (session != null) {
+                decision = perSession.hit(session, limits.perSession());
             }
         }
-        if (retryAfter.isZero()) {
+        if (decision.allowed() && "POST".equals(request.getMethod()) && LOGIN_PATH.equals(path(request))) {
+            decision = loginPerIp.hit(ip, limits.loginPerIp());
+        }
+        if (decision.allowed()) {
             chain.doFilter(request, response);
             return;
         }
-        long seconds = Math.max(1, (retryAfter.toMillis() + 999) / 1000);
+        long seconds = Math.max(1, (decision.retryAfter().toMillis() + 999) / 1000);
         response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
         problems.write(
                 request,
@@ -79,19 +93,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 "Too many requests from this client. Try again in " + seconds + " seconds.");
     }
 
-    private List<Budget> budgets(HttpServletRequest request) {
-        String ip = request.getRemoteAddr();
-        List<Budget> budgets = new ArrayList<>(3);
-        budgets.add(new Budget("ip:" + ip, limits.perIp()));
+    /** The session the request acts for: the header, or the query parameter the SSE stream and export link use. */
+    private static String session(HttpServletRequest request) {
         String session = request.getHeader(SESSION_HEADER);
-        if (session != null && !session.isBlank() && session.length() <= MAX_SESSION_KEY_LENGTH) {
-            budgets.add(new Budget("session:" + session, limits.perSession()));
+        // Query parameter only for body-less methods: getParameter() would parse a form body before the size limit.
+        if ((session == null || session.isBlank())
+                && ("GET".equals(request.getMethod()) || "DELETE".equals(request.getMethod()))) {
+            session = request.getParameter(SESSION_PARAMETER);
         }
-        if ("POST".equals(request.getMethod()) && LOGIN_PATH.equals(request.getRequestURI())) {
-            budgets.add(new Budget("login:" + ip, limits.loginPerIp()));
-        }
-        return budgets;
+        return session == null || session.isBlank() || session.length() > MAX_SESSION_KEY_LENGTH ? null : session;
     }
 
-    private record Budget(String key, int limit) {}
+    private static String path(HttpServletRequest request) {
+        return PATHS.getPathWithinApplication(request);
+    }
 }

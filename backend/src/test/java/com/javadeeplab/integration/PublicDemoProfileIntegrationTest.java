@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -83,7 +84,12 @@ class PublicDemoProfileIntegrationTest {
         mvc.perform(from(ip, get("/api/v1/traces/" + traceId)).header("X-Lab-Session", alice))
                 .andExpect(status().isOk());
         mvc.perform(from(ip, get("/api/v1/traces/" + traceId + "/export")).param("session", alice))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                // An export is made to be shared, so it must not carry the session id that unlocks the other traces.
+                .andExpect(jsonPath("$.summary.labSessionId").doesNotExist())
+                .andExpect(jsonPath("$.events[0].labSessionId").doesNotExist())
+                .andExpect(result ->
+                        assertThat(result.getResponse().getContentAsString()).doesNotContain(alice));
         // Another session gets the same answer as for a trace that does not exist.
         mvc.perform(from(ip, get("/api/v1/traces/" + traceId)).header("X-Lab-Session", bob))
                 .andExpect(status().isNotFound());
@@ -136,7 +142,9 @@ class PublicDemoProfileIntegrationTest {
     void passwordGuessingIsLimitedPerIp() throws Exception {
         String ip = nextIp();
         for (int i = 0; i < 3; i++) {
-            mvc.perform(from(ip, post("/api/v1/auth/login"))
+            // An encoded spelling of the same endpoint counts against the same budget.
+            String path = i % 2 == 0 ? "/api/v1/auth/login" : "/api/v1/auth/%6Cogin";
+            mvc.perform(from(ip, post(URI.create(path)))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"username\":\"admin\",\"password\":\"guess-" + i + "\"}"))
                     .andExpect(status().isUnauthorized());

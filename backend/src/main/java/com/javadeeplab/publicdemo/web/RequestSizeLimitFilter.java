@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.javadeeplab.publicdemo.config.PublicDemoProperties;
 import com.javadeeplab.shared.exception.ErrorCode;
+import com.javadeeplab.shared.exception.RequestBodyTooLargeException;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
@@ -113,7 +114,7 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
         private void count(int n) throws IOException {
             read += n;
             if (read > maxBytes) {
-                throw new IOException("Request body exceeds " + maxBytes + " bytes");
+                throw new RequestBodyTooLargeException(maxBytes);
             }
         }
 

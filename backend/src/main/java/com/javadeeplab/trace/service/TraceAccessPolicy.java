@@ -1,5 +1,6 @@
 package com.javadeeplab.trace.service;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -9,6 +10,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.javadeeplab.trace.instrumentation.TraceFilter;
+import com.javadeeplab.trace.model.TraceEvent;
+import com.javadeeplab.trace.model.TraceSummary;
 
 /**
  * Who may read which traces.
@@ -75,6 +78,38 @@ public class TraceAccessPolicy {
         return store.summary(traceId)
                 .map(summary -> Objects.equals(summary.labSessionId(), session))
                 .orElse(false);
+    }
+
+    /**
+     * Under isolation the session id is the key to a visitor's traces, and an export is made to be shared: it leaves
+     * without the session id, so posting it cannot hand out access to the visitor's other traces.
+     */
+    public List<TraceEvent> forExport(List<TraceEvent> events) {
+        if (!sessionIsolation) {
+            return events;
+        }
+        return events.stream()
+                .map(event -> event.toBuilder().labSessionId(null).build())
+                .toList();
+    }
+
+    public TraceSummary forExport(TraceSummary summary) {
+        if (!sessionIsolation) {
+            return summary;
+        }
+        return new TraceSummary(
+                summary.traceId(),
+                null,
+                summary.laboratoryId(),
+                summary.scenarioId(),
+                summary.httpMethod(),
+                summary.path(),
+                summary.httpStatus(),
+                summary.durationMicros(),
+                summary.eventCount(),
+                summary.sqlCount(),
+                summary.startedAt(),
+                summary.completed());
     }
 
     private static boolean isPrivate(String channel) {

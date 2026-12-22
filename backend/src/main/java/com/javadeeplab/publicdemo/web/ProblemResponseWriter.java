@@ -30,6 +30,9 @@ class ProblemResponseWriter {
             throws IOException {
         ProblemDetail problem = problems.create(
                 code, code.status(), detail, request.getRequestURI(), RequestLocaleResolver.resolve(request));
+        // These responses end the chain before Spring Security adds its headers; keep the essential ones.
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Cache-Control", "no-store");
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         objectMapper.writeValue(response.getOutputStream(), problem);
