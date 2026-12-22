@@ -41,6 +41,27 @@ The engine never blocks a request to deliver an event, so under load it drops ev
 
 A session that loses events also receives a `dropped` stream message with its running total, and the lab shows a warning that the trace is incomplete.
 
+## Lab control channel (TE-05)
+
+Concurrency labs let the learner move real threads forward one step at a time. The browser opens a WebSocket at `/api/v1/lab-control` and sends JSON commands; the server answers each one with the run's state.
+
+| Client sends | Server answers |
+| --- | --- |
+| *(on connect)* | `{"type":"ready","scenarios":["lost-update"],"idleTimeoutSeconds":120}` |
+| `{"type":"start","scenario":"lost-update"}` | `{"type":"state","run":{…}}`: every thread parked at its first step |
+| `{"type":"step","runId":"…","thread":"A"}` | `{"type":"state","run":{…}}` after thread A ran exactly one step |
+| `{"type":"cancel","runId":"…"}` | `{"type":"cancelled","runId":"…"}` |
+| | `{"type":"expired","runId":"…"}` when an abandoned run was cleaned up |
+| | `{"type":"error","code":"RUN_NOT_FOUND",…}` for a command that cannot run; the connection stays open |
+
+A run is real platform threads, each parked on a semaphore at `Checkpoint.reach(step)`, so `jvmState` in the snapshot is the thread's actual `Thread.State` (`WAITING` while parked, `TERMINATED` once done). The reference scenario `lost-update` runs `counter++` on two threads; interleaving `A:read, B:read, A:write, B:write` ends with `counter = 1` and the verdict `LOST_UPDATE`.
+
+- **Ownership:** a run belongs to the WebSocket connection that started it. Another connection, even from the same lab session, gets `RUN_NOT_FOUND`, the same answer as for a run that does not exist, so run ids cannot be probed. The handshake accepts only the CORS origins and the page's own origin.
+- **Cleanup:** closing the connection stops its runs at once. A run without a command for `lab.stepper.idle-timeout` (2 minutes) is stopped, its threads are interrupted, and the client receives `expired`. A finished run is released immediately. A step that does not finish within `lab.stepper.step-timeout` (2 seconds) stops the run for good. Stepping, cancelling and expiry share one lock per run, so a run is never stopped in the middle of a step.
+- **Limits:** `lab.stepper.max-runs-per-connection` (3) and `lab.stepper.max-runs` (40 across the server), because every run owns real threads, and `lab.stepper.max-starts-per-minute` (20 per connection, `RATE_LIMITED`) so start/cancel loops cannot churn threads. Commands larger than `lab.stepper.max-message-bytes` are refused.
+
+Plain WebSocket is used instead of STOMP: one client per run and no topic to fan out, so a broker would add a protocol layer and nothing else. `frontend/src/lib/labControl.ts` is the typed client. `StepperServiceImplTest` and `LabControlWebSocketIntegrationTest` cover the timeout and ownership rules.
+
 ## Sensitive data and contract compatibility
 
 Keep sensitive fields masked in events and exports. When adding an event, verify that its provenance is accurate and update Java and TypeScript types and fixtures together. See the [trace contract](../contract/trace/README.md) for the fixture workflow.

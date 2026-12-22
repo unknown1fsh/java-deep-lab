@@ -68,6 +68,12 @@ lab:
     retention: 30m
     replay-buffer-size: 2000
     stream-queue-capacity: 10000
+  stepper:
+    idle-timeout: 2m
+    cleanup-interval: 15s
+    max-runs-per-connection: 3
+    max-runs: 40
+    max-starts-per-minute: 20
   security:
     jwt-secret: ${LAB_JWT_SECRET:}
     issuer: java-deep-lab

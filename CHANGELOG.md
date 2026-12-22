@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Added
 
 - Trace engine metrics in Actuator and a lab warning when events are dropped (TE-08).
+- A WebSocket control channel that moves the threads of concurrency labs one step at a time, with run ownership per connection and cleanup of abandoned runs (TE-05).
 
 ## [0.1.0] - 2026-12-20
 
