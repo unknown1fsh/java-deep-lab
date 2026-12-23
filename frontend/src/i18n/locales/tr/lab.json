@@ -294,6 +294,7 @@
     "pointsTo": "şunu gösterir",
     "emptyTitle": "Henüz bellek görüntüsü yok",
     "emptyBody": "Bir senaryo çalıştır: her metot çağrısı stack ve heap'in içeriğini kaydeder.",
-    "legend": "Her harf heap'teki bir nesnedir. Aynı harfi taşıyan iki değişken aynı referansı tutar."
+    "legend": "Her harf heap'teki bir nesnedir. Aynı harfi taşıyan iki değişken aynı referansı tutar.",
+    "comparison": "Karşılaştırma sonuçları"
   }
 }

@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- The String Pool & Integer Cache lab (JC-02): `==` and `equals` on literals, `new String`, `intern()`, compile-time and run-time concatenation, and boxed `127` vs. `128`, answered by the server JVM, with the comparison shown in the Memory tab (#84).
 - The first Java Core lab, Pass-by-Value (JC-01): `swap()`, mutate vs. reassign and return-the-new-values run real Java code, and a new Memory tab draws the stack frames and heap objects of each call with the objects' real identity hashes (#79).
 - Trace engine metrics in Actuator and a lab warning when events are dropped (TE-08).
 - An optional OpenTelemetry bridge (`otel` profile) that exports requests over OTLP with the same trace id as the learning trace, and an "Open in Jaeger" link in the Inspector (TE-04).

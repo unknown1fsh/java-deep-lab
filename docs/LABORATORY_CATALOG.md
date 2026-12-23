@@ -28,6 +28,19 @@ The first Java Core lab (JC-01). Each request runs a real Java method on two `Bo
 
 See the [definition](../backend/src/main/resources/laboratories/labs/pass-by-value.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/pass-by-value.tr.json).
 
+## String Pool & Integer Cache Lab (Java Core)
+
+JC-02 compares two values with `==` and `equals` in the server JVM. Both answers are computed while the code runs, never written in advance, and the memory view shows whether the two variables point to one object or two.
+
+| Scenario | Kind | What the JVM answers |
+| --- | --- | --- |
+| `strings-compared-with-double-equals` | BREAK | two literals share one pooled object; `new String("java")` is a second object, so `==` is false |
+| `intern-returns-the-pooled-string` | FIX | `intern()` returns the pooled object and `==` becomes true |
+| `compile-time-vs-runtime-concat` | COMPARE | `"ja" + "va"` is folded into the literal; `prefix + "va"` builds a new String |
+| `integer-cache-boundary` | BREAK | `127` comes from the Integer cache twice; `128` gives two objects with the default cache |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/string-pool-integer-cache.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/string-pool-integer-cache.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

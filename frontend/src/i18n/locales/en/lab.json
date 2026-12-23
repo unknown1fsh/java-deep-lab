@@ -294,6 +294,7 @@
     "pointsTo": "points to",
     "emptyTitle": "No memory snapshot yet",
     "emptyBody": "Run a scenario: each method call records what the stack and the heap hold.",
-    "legend": "Each letter is one object on the heap. Two variables with the same letter hold the same reference."
+    "legend": "Each letter is one object on the heap. Two variables with the same letter hold the same reference.",
+    "comparison": "Comparison results"
   }
 }
