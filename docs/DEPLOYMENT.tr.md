@@ -10,7 +10,7 @@ Herkese açık demo Heroku'da **tek dyno ve tek PostgreSQL veritabanı** olarak 
 | Profil | `public-demo` ([SECURITY.tr.md](../SECURITY.tr.md#herkese-açık-demo)): trace izolasyonu, istek sınırları, zamanlı veri sıfırlama. |
 | Veritabanı | Heroku Postgres. `DATABASE_URL` açılışta JDBC ayarlarına çevrilir (`DatabaseUrlEnvironmentPostProcessor`, TLS zorunlu). |
 | Port | Heroku `PORT` değişkenini verir; `application.yml` onu okur. |
-| Bellek | `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC`: 512 MB'lık dyno'da yaklaşık 300 MB heap. |
+| Bellek | `-Xmx256m -XX:+UseSerialGC`: sabit heap; Heroku'da RAM yüzdesi 512 MB kotayı aştı (R14). |
 
 ## Maliyet
 
@@ -73,4 +73,5 @@ Bunlar yoksa iş dağıtımı atlar; fork'lar yeşil kalır.
 | --- | --- | --- |
 | Açılış (frontend'li jar, `public-demo`, `DATABASE_URL`) | 7–9 sn | yerel, JDK 21 |
 | Bir senaryodan sonra bellek, 300 MB heap | yaklaşık 360 MB çalışma kümesi | yerel |
-| Basic dyno'da açılış ve boşta bellek | ilk dağıtımdan sonra ölçülecek | Heroku |
+| Basic dyno'da açılış | 11–14 sn (Spring), süreç başladıktan yaklaşık 12 sn sonra hazır | Heroku, 2026-12-23 |
+| Basic dyno'da bellek, 256 MB heap | boşta 385 MB, canlı duman testinden sonra 405 MB, kota 512 MB | Heroku `log-runtime-metrics` |

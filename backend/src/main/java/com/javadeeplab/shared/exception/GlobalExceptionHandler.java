@@ -21,6 +21,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
@@ -179,6 +180,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(response.getStatusCode())
                 .headers(ex.getHeaders())
                 .body(response.getBody());
+    }
+
+    /**
+     * The client went away (closed tab, reconnecting SSE stream). The response is no longer usable, so there is
+     * nothing to write: answering with a ProblemDetail would fail again on a {@code text/event-stream} response.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientGone(AsyncRequestNotUsableException ex, HttpServletRequest request) {
+        log.debug("Client disconnected from {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

@@ -10,7 +10,7 @@ The public demo runs on Heroku as **one dyno and one PostgreSQL database**. The 
 | Profile | `public-demo` ([SECURITY.md](../SECURITY.md#public-demo)): trace isolation, rate limits, scheduled data reset. |
 | Database | Heroku Postgres. `DATABASE_URL` becomes the JDBC settings at startup (`DatabaseUrlEnvironmentPostProcessor`, TLS required). |
 | Port | Heroku sets `PORT`; `application.yml` reads it. |
-| Memory | `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC`: about 300 MB heap on a 512 MB dyno. |
+| Memory | `-Xmx256m -XX:+UseSerialGC`: a fixed heap, because a RAM percentage overshot the 512 MB quota on Heroku (R14). |
 
 ## Cost
 
@@ -73,4 +73,5 @@ Without them the job skips the deploy, so forks stay green.
 | --- | --- | --- |
 | Startup (jar with frontend, `public-demo`, `DATABASE_URL`) | 7–9 s | local, JDK 21 |
 | Memory after a scenario run, 300 MB heap | about 360 MB working set | local |
-| Startup and idle memory on the Basic dyno | measured after the first deploy | Heroku |
+| Startup on the Basic dyno | 11–14 s (Spring), up about 12 s after the process starts | Heroku, 2026-12-23 |
+| Memory on the Basic dyno, 256 MB heap | 385 MB idle, 405 MB after the live smoke, quota 512 MB | Heroku `log-runtime-metrics` |

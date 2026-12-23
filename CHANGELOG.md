@@ -15,6 +15,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- Heroku image: the Dockerfile moved to the repo root (Heroku builds from the Dockerfile's folder), and the JVM runs a fixed 256 MB heap after a RAM percentage overshot the 512 MB dyno quota (R14) (#37).
+- A client that closes an SSE stream is no longer logged as an unhandled server error (#37).
 - A `ResponseStatusException` (for example an unknown trace id) now keeps its status in the problem response instead of becoming a `500`.
 
 ## [0.1.0] - 2026-12-20

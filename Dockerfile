@@ -27,9 +27,10 @@ RUN useradd --system --uid 10001 deeplab
 WORKDIR /app
 COPY --from=backend /workspace/app.jar app.jar
 USER deeplab
-# Sized for a 512 MB dyno: about 300 MB heap, the rest for metaspace, code cache, thread stacks and the OS.
+# Sized for a 512 MB dyno with a fixed 256 MB heap: on Heroku a RAM percentage overshot the quota (R14), and the
+# fixed heap measured 385 MB idle and 405 MB after the live smoke. The rest is metaspace, code cache and stacks.
 # Serial GC has the smallest footprint on one or two cores; exit on OOM so the platform restarts a clean JVM.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
+ENV JAVA_TOOL_OPTIONS="-Xmx256m -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=48m -XX:MaxMetaspaceSize=160m -XX:+ExitOnOutOfMemoryError"
 ENV SPRING_PROFILES_ACTIVE=public-demo
 # Heroku sets PORT; application.yml reads it (8080 when unset).
 EXPOSE 8080
