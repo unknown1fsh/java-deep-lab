@@ -9,7 +9,9 @@
 
 Gerçek Spring Boot isteklerini çalıştır, Servlet katmanından PostgreSQL’e kadar adım adım izle ve SQL’in ne zaman çalıştığını gör.
 
-[![CI](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Canlı demo](https://img.shields.io/badge/canl%C4%B1%20demo-javadeeplab.dev-2ea44f)](https://javadeeplab.dev)
+
+**Canlı dene:** [javadeeplab.dev](https://javadeeplab.dev). Herkese açık demo verilerini 15 dakikada bir sıfırlar.
 
 <!-- section:demo -->
 ## Bir isteği çalışırken izle

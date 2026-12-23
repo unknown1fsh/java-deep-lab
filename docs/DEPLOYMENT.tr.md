@@ -74,4 +74,4 @@ Bunlar yoksa iş dağıtımı atlar; fork'lar yeşil kalır.
 | Açılış (frontend'li jar, `public-demo`, `DATABASE_URL`) | 7–9 sn | yerel, JDK 21 |
 | Bir senaryodan sonra bellek, 300 MB heap | yaklaşık 360 MB çalışma kümesi | yerel |
 | Basic dyno'da açılış | 11–14 sn (Spring), süreç başladıktan yaklaşık 12 sn sonra hazır | Heroku, 2026-12-23 |
-| Basic dyno'da bellek, 256 MB heap | boşta 385 MB, canlı duman testinden sonra 405 MB, kota 512 MB | Heroku `log-runtime-metrics` |
+| Basic dyno'da bellek, 256 MB heap | boşta 362 MB, canlı duman testinden sonra 381 MB, kota 512 MB | Heroku `log-runtime-metrics` |
