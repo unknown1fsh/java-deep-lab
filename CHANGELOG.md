@@ -14,6 +14,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A one-dyno Heroku deployment for the public demo: the frontend is served from the Spring Boot jar (one origin, client-route fallback, hashed assets cached for a year), `DATABASE_URL` and `PORT` are read at startup, CI builds and smoke-tests the deploy image under a 512 MB limit, and `main` deploys to Heroku with a live Playwright smoke test (#37).
 - The public demo is live at [javadeeplab.dev](https://javadeeplab.dev), on Heroku with automatic TLS, and the READMEs link to it (#37).
 - A Heroku cost guard, hourly and before every deploy: anything outside the approved setup or a low or expiring credit puts the demo in maintenance mode with 0 dynos, and can delete paid add-ons. A monthly cap stops the demo before one calendar month can cost more than its $13 credit (#37).
+- Protection mode for the public demo: a flood, many rate-limited clients or a burst of failed logins puts the whole site behind a bilingual maintenance page (`503`, `Retry-After`) until the traffic has been quiet for 10 minutes (#37).
 
 ### Fixed
 
