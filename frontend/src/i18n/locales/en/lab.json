@@ -11,7 +11,8 @@
       "mentor": "Mentor",
       "theory": "Theory",
       "interview": "Interview",
-      "compare": "Compare"
+      "compare": "Compare",
+      "memory": "Memory"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -25,7 +26,8 @@
       "mentor": "Mentor",
       "theory": "Theory",
       "interview": "Interview",
-      "compare": "Trace comparison"
+      "compare": "Trace comparison",
+      "memory": "Memory view"
     }
   },
   "dropped": {
@@ -284,5 +286,14 @@
     "alignedTitle": "Aligned step by step",
     "headerLabel": "Compared traces",
     "summaryLabel": "Summary differences"
+  },
+  "memory": {
+    "label": "Stack and heap at the selected event",
+    "stack": "Stack",
+    "heap": "Heap",
+    "pointsTo": "points to",
+    "emptyTitle": "No memory snapshot yet",
+    "emptyBody": "Run a scenario: each method call records what the stack and the heap hold.",
+    "legend": "Each letter is one object on the heap. Two variables with the same letter hold the same reference."
   }
 }

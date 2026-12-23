@@ -1,0 +1,213 @@
+{
+  "id": "pass-by-value",
+  "title": "Pass-by-Value Lab",
+  "category": "Java Core",
+  "difficulty": "Beginner",
+  "status": "AVAILABLE",
+  "description": "Watch Java copy references into a method's parameters, with real object identities from this JVM, and see why swap() cannot swap.",
+  "prerequisites": [
+    "Basic Java syntax: classes, objects and methods"
+  ],
+  "learningObjectives": [
+    "Explain why Java is always pass-by-value, including for objects.",
+    "Tell apart changing an object through a parameter from pointing a parameter at another object.",
+    "Read object identities on the stack and the heap and decide which variables share an object.",
+    "Return new values instead of trying to change the caller's variables."
+  ],
+  "theoryContent": [
+    {
+      "title": "Values on the stack, objects on the heap",
+      "body": "Every method call gets a stack frame with its own local variables and parameters. A variable of a class type does not hold the object; it holds a reference, a value that points to an object on the heap. Two variables can hold the same reference and so point to the same object."
+    },
+    {
+      "title": "Pass-by-value, always",
+      "body": "When you call a method, Java copies the value of each argument into the method's parameter. For an int that value is the number; for an object it is the reference. The method gets its own copy of the reference, never the caller's variable itself. This is why Java is pass-by-value for both primitives and objects."
+    },
+    {
+      "title": "Mutate vs. reassign",
+      "body": "Through its copy of the reference a method can reach the shared object and change it, and the caller sees the change. Assigning a new object to the parameter only changes the method's copy; the caller's variable still points to the original object."
+    },
+    {
+      "title": "What the refs mean",
+      "body": "The memory view shows System.identityHashCode of each object in hex. It is not a memory address, but within one run two variables with the same ref point to the same object. The values are read in this JVM while the code runs, so the events are OBSERVED."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "swap-does-not-swap",
+      "title": "swap() does not swap",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Call swap(a, b) and look at a and b afterwards. The method swapped its own copies; the caller's variables did not move.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Call swap(a, b)",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/pass-by-value/swap",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "METHOD_ENTER",
+        "NOTE",
+        "METHOD_EXIT",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "swap() exchanged x and y, its copies of the references. a and b in the caller kept their refs.",
+        "why": "Java passes the value of a and b, which are references, not the variables themselves.",
+        "underTheHood": "Each call gets a new stack frame. x and y live in swap()'s frame and disappear when it returns.",
+        "alternative": "Return the new order and let the caller assign it, or swap the contents of a shared holder.",
+        "productionRisk": "Code that expects a helper to replace the caller's object, for example a list or a DTO, silently keeps the old one.",
+        "interviewAngle": "Is Java pass-by-reference for objects? Explain with swap()."
+      }
+    },
+    {
+      "id": "mutate-vs-reassign",
+      "title": "Mutate vs. reassign",
+      "kind": "HAPPY",
+      "teachingStep": "DIAGNOSE",
+      "description": "Run rename(box), which changes the shared object, then replace(box), which points the parameter at a new object. Compare what the caller sees.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Call rename(box): change the object",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/pass-by-value/mutate",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "Call replace(box): assign a new object",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/pass-by-value/reassign",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "METHOD_ENTER",
+        "NOTE",
+        "METHOD_EXIT",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "rename() changed the label of the object a points to; the caller sees Grace. replace() pointed box at a new object; the caller still sees Ada.",
+        "why": "Both methods got a copy of the reference. Following it reaches the shared object; overwriting it changes only the copy.",
+        "underTheHood": "setLabel() writes a field of the heap object. box = new Box(...) writes the local variable in replace()'s frame.",
+        "alternative": "Make objects immutable (records, final fields) so methods cannot change shared state by surprise.",
+        "productionRisk": "A method that mutates an argument can change data the caller still uses, such as a cached entity or a shared collection.",
+        "interviewAngle": "Why does changing a field of a parameter affect the caller but assigning the parameter does not?"
+      }
+    },
+    {
+      "id": "return-the-new-values",
+      "title": "Fix: return the new values",
+      "kind": "FIX",
+      "teachingStep": "EXECUTE",
+      "description": "swapped(a, b) returns the references in the new order and the caller assigns them. Now a and b really point to each other's objects.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Call swapped(a, b) and assign the result",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/pass-by-value/return-new",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "METHOD_ENTER",
+        "NOTE",
+        "METHOD_EXIT",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The method returned the two references; the caller assigned them to a and b.",
+        "why": "Only the code that owns a variable can assign it. Returning a value hands the decision back to the caller.",
+        "underTheHood": "The returned array holds copies of the same references; no object was copied.",
+        "alternative": "Return a record such as Pair(first, second) for readability.",
+        "productionRisk": "Low: the data flow is explicit and easy to test.",
+        "interviewAngle": "How would you write a method that needs to give the caller two new values in Java?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real Java code in the server JVM. The trace shows the caller's frame and the called method's frame with the real identity hash of every object, before and after the call.",
+  "expectedErrors": [],
+  "visualizations": [
+    "memory-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.javacore.passbyvalue.service.impl.PassByValueExamples",
+    "com.javadeeplab.javacore.passbyvalue.service.impl.PassByValueServiceImpl",
+    "com.javadeeplab.javacore.passbyvalue.service.impl.MemoryProbe"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Is Java pass-by-value or pass-by-reference?",
+      "answer": "Always pass-by-value. For objects the value that is copied is the reference, so a method can change the object but cannot make the caller's variable point somewhere else.",
+      "followUps": [
+        "What does swap(a, b) do to the caller's variables?"
+      ]
+    },
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "A method receives a List and calls list.add(x). Does the caller see the new element?",
+      "answer": "Yes. The method's parameter and the caller's variable point to the same list object, and add() changes that object.",
+      "followUps": [
+        "And if the method does list = new ArrayList<>()?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How do immutable types help with this?",
+      "answer": "If an object cannot change, a method that receives it cannot surprise the caller. To give back a different value it must return a new object, which makes the data flow explicit.",
+      "followUps": [
+        "Why are String and Integer safe to pass around?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Swap through a holder",
+      "description": "Write a swap that works by passing an object that holds both values, for example a two-element array, and swapping its contents.",
+      "hint": "The method cannot reassign the caller's variables, but it can change an object both of them share.",
+      "solution": "void swap(Box[] pair) { Box t = pair[0]; pair[0] = pair[1]; pair[1] = t; } The caller then reads pair[0] and pair[1]."
+    },
+    {
+      "title": "Predict the refs",
+      "description": "Before running mutate-vs-reassign, write down which refs the caller's a will show after each step. Then compare with the memory view.",
+      "hint": "Only new Box(...) creates a new ref.",
+      "solution": "After rename(): a keeps its ref and shows Grace. After replace(): a keeps its ref and shows Ada; the new Box has a different ref and only replace() pointed to it."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Run swap-does-not-swap and find the frame where x and y change but a and b do not.",
+    "Run mutate-vs-reassign and explain the difference in one sentence.",
+    "Run the fix scenario."
+  ],
+  "resettable": false
+}

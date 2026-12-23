@@ -1,7 +1,16 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useOutletContext, useParams, useSearchParams } from 'react-router'
 import { Group, Panel as ResizablePanel, Separator } from 'react-resizable-panels'
-import { BookOpen, Database, FileCode, GitCompareArrows, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
+import {
+  BookOpen,
+  Database,
+  FileCode,
+  GitCompareArrows,
+  GraduationCap,
+  Lightbulb,
+  MemoryStick,
+  MousePointerClick,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
@@ -11,6 +20,7 @@ import { ComparePanel } from './ComparePanel'
 import { DroppedEventsNotice } from './DroppedEventsNotice'
 import { EventInspector } from './EventInspector'
 import { ExecutionGraph } from './ExecutionGraph'
+import { MemoryView } from './MemoryView'
 import { MentorPanel } from './MentorPanel'
 import { PlayerControls } from './PlayerControls'
 import { ScenarioPanel } from './ScenarioPanel'
@@ -41,7 +51,8 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  const [tab, setTab] = useState('inspector')
+  // null until the user picks a tab: labs with a memory view open on it, the rest on the inspector.
+  const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
   if (isLoading) return <EmptyState title={t('lab.loading')} />
@@ -52,6 +63,7 @@ export function LabPage() {
   const scenarioId = searchParams.get('scenario') ?? lab.scenarios[0]?.id ?? ''
   const scenario = lab.scenarios.find((s) => s.id === scenarioId) ?? lab.scenarios[0] ?? null
   const allEvents = trace?.events ?? []
+  const hasMemory = lab.visualizations?.includes('memory-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
   const resetKeys = [trace?.traceId, current?.id] as const
   const context = { labId, scenarioId: scenario?.id, traceId: trace?.traceId, eventId: current?.id }
@@ -67,6 +79,7 @@ export function LabPage() {
       | 'graph'
       | 'player'
       | 'timeline'
+      | 'memory'
       | 'inspector'
       | 'sql'
       | 'source'
@@ -114,9 +127,22 @@ export function LabPage() {
       <ResizablePanel defaultSize="30%" minSize="280px">
         <div className="h-full bg-surface">
           <Tabs
-            value={tab}
+            value={tab ?? (hasMemory ? 'memory' : 'inspector')}
             onChange={setTab}
             items={[
+              ...(hasMemory
+                ? [
+                    {
+                      id: 'memory',
+                      label: (
+                        <>
+                          <MemoryStick /> {t('lab.tabs.memory')}
+                        </>
+                      ),
+                      content: guard(p('memory'), <MemoryView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
               {
                 id: 'inspector',
                 label: (

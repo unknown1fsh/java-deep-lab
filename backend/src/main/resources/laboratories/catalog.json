@@ -25,9 +25,11 @@
           "title": "Java Core",
           "icon": "coffee",
           "phase": 3,
-          "status": "PLANNED",
+          "status": "PARTIAL",
           "description": "Primitive/reference, pass-by-value, String pool, Integer cache, BigDecimal, Date-Time",
-          "laboratoryIds": []
+          "laboratoryIds": [
+            "pass-by-value"
+          ]
         },
         {
           "id": "collections",

@@ -11,7 +11,8 @@
       "mentor": "Mentor",
       "theory": "Teori",
       "interview": "Mülakat",
-      "compare": "Karşılaştır"
+      "compare": "Karşılaştır",
+      "memory": "Bellek"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -25,7 +26,8 @@
       "mentor": "Mentor",
       "theory": "Teori",
       "interview": "Mülakat",
-      "compare": "Trace karşılaştırması"
+      "compare": "Trace karşılaştırması",
+      "memory": "Bellek görünümü"
     }
   },
   "dropped": {
@@ -284,5 +286,14 @@
     "alignedTitle": "Adım adım hizalı",
     "headerLabel": "Karşılaştırılan trace’ler",
     "summaryLabel": "Özet farkları"
+  },
+  "memory": {
+    "label": "Seçili olaydaki stack ve heap",
+    "stack": "Stack",
+    "heap": "Heap",
+    "pointsTo": "şunu gösterir",
+    "emptyTitle": "Henüz bellek görüntüsü yok",
+    "emptyBody": "Bir senaryo çalıştır: her metot çağrısı stack ve heap'in içeriğini kaydeder.",
+    "legend": "Her harf heap'teki bir nesnedir. Aynı harfi taşıyan iki değişken aynı referansı tutar."
   }
 }
