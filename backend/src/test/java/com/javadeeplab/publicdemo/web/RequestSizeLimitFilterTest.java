@@ -24,8 +24,8 @@ import jakarta.servlet.http.HttpServletRequest;
 class RequestSizeLimitFilterTest {
 
     private final ProblemResponseWriter problems = mock(ProblemResponseWriter.class);
-    private final RequestSizeLimitFilter filter =
-            new RequestSizeLimitFilter(new PublicDemoProperties(true, Duration.ofMinutes(15), 10, null), problems);
+    private final RequestSizeLimitFilter filter = new RequestSizeLimitFilter(
+            new PublicDemoProperties(true, Duration.ofMinutes(15), 10, null, null), problems);
 
     /** A chunked body has no Content-Length to reject up front; reading past the limit must fail as "too large". */
     @Test
