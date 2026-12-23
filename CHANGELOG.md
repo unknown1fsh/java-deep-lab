@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- The first Java Core lab, Pass-by-Value (JC-01): `swap()`, mutate vs. reassign and return-the-new-values run real Java code, and a new Memory tab draws the stack frames and heap objects of each call with the objects' real identity hashes (#79).
 - Trace engine metrics in Actuator and a lab warning when events are dropped (TE-08).
 - An optional OpenTelemetry bridge (`otel` profile) that exports requests over OTLP with the same trace id as the learning trace, and an "Open in Jaeger" link in the Inspector (TE-04).
 - A WebSocket control channel that moves the threads of concurrency labs one step at a time, with run ownership per connection and cleanup of abandoned runs (TE-05).

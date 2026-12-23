@@ -79,7 +79,9 @@ public class SecurityConfig {
                                     "/api/v1/security/filter-chain",
                                     // Lab control channel (TE-05): runs are owned by the connection, not by a user.
                                     "/api/v1/lab-control",
-                                    "/api/v1/runtime")
+                                    "/api/v1/runtime",
+                                    // Java Core labs (JC-*): in-memory experiments, nothing stored, no user data.
+                                    "/api/v1/labs/java-core/**")
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
                             .permitAll()

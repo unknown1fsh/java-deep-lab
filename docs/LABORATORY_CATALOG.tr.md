@@ -151,3 +151,13 @@ expected (HTTP status, events that must appear), explanation`.
 | `delete-product-forbidden` | BREAK | manager | 403, controller'a hiç ulaşılmaz |
 | `delete-product` | HAPPY | admin | 204, DELETE, commit |
 | `unauthenticated-request` | BREAK | (token yok) | 401, sadece servlet + security katmanları |
+
+## Pass-by-Value Lab (Java Core, JC-01)
+
+Her istek iki `Box` nesnesi üzerinde gerçek bir Java metodu çalıştırır; çağrıdan önce, metodun içinde ve sonra stack frame'lerini ve heap nesnelerini kaydeder. Referans, nesnenin gerçek `System.identityHashCode` değeridir: bellek görünümü simülasyon değil, gözlemdir. Giriş gerektirmez.
+
+| Senaryo id | Tür | Bellek görünümünde görülen |
+|---|---|---|
+| `swap-does-not-swap` | BREAK | `swap()` içinde `x` ve `y` yer değiştirir; çağıranın `a` ve `b` referansları aynı kalır |
+| `mutate-vs-reassign` | HAPPY | `rename()` paylaşılan nesneyi değiştirir, çağıran bunu görür; `replace()` yalnızca kopyayı başka nesneye yönlendirir |
+| `return-the-new-values` | FIX | metot referansları yeni sırayla döndürür, çağıran onları atar |
