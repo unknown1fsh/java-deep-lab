@@ -72,6 +72,9 @@ jobs:
       - name: Check bilingual README structure and asset budget
         run: python3 scripts/check-readme.py
 
+      - name: Test the Heroku cost guard
+        run: python3 -m unittest scripts/test_heroku_cost_guard.py
+
       - name: Check markdown links
         uses: lycheeverse/lychee-action@v2
         with:
@@ -324,6 +327,14 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         with:
           fetch-depth: 0
+
+      # The cost guard runs first: a deploy never happens outside the approved setup or on low credit,
+      # and never restarts a demo the guard stopped (exit 3). See docs/DEPLOYMENT.md, "Cost guard".
+      - name: Heroku cost guard
+        if: steps.config.outputs.ready == 'true'
+        env:
+          COST_GUARD_DELETE_PAID_ADDONS: ${{ vars.COST_GUARD_DELETE_PAID_ADDONS }}
+        run: python3 scripts/heroku_cost_guard.py --require-running
 
       # heroku.yml makes Heroku build the root Dockerfile; the push returns once the release is live.
       - name: Push to Heroku

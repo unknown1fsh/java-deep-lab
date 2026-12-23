@@ -21,3 +21,5 @@ Thumbs.db
 
 # Built frontend copied into the jar by the deploy image (root Dockerfile)
 backend/src/main/resources/static/
+
+__pycache__/
