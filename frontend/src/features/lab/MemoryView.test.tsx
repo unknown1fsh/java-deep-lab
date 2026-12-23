@@ -49,6 +49,22 @@ describe('MemoryView', () => {
     expect(screen.getByText('"Linus"')).toBeInTheDocument()
   })
 
+  it('shows the == and equals answers when the event carries a comparison', () => {
+    const compared = {
+      ...swapExit,
+      data: { ...swapExit.data, comparison: { sameReference: false, equal: true } },
+    } as unknown as TraceEvent
+    render(<MemoryView events={[compared]} index={0} />)
+    const results = screen.getByLabelText('Comparison results')
+    expect(within(results).getByText('left == right').nextSibling).toHaveTextContent('false')
+    expect(within(results).getByText('left.equals(right)').nextSibling).toHaveTextContent('true')
+  })
+
+  it('shows no comparison for an event without one', () => {
+    render(<MemoryView events={[swapExit]} index={0} />)
+    expect(screen.queryByLabelText('Comparison results')).toBeNull()
+  })
+
   it('explains itself when the trace has no memory snapshot', () => {
     render(<MemoryView events={[response]} index={0} />)
     expect(screen.getByText('No memory snapshot yet')).toBeInTheDocument()

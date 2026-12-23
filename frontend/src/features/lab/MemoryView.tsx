@@ -18,6 +18,17 @@ const TONES = [
   'text-sim border-sim/60',
 ]
 
+/** `event.data.comparison` of the String pool and Integer cache lab (issue #84). */
+interface Comparison {
+  sameReference: boolean
+  equal: boolean
+}
+
+function isComparison(value: unknown): value is Comparison {
+  const v = value as Comparison | null
+  return !!v && typeof v.sameReference === 'boolean' && typeof v.equal === 'boolean'
+}
+
 function isSnapshot(value: unknown): value is MemorySnapshot {
   const v = value as MemorySnapshot | null
   return !!v && Array.isArray(v.frames) && Array.isArray(v.objects)
@@ -43,6 +54,7 @@ export function MemoryView({ events, index }: { events: TraceEvent[]; index: num
     )
   }
   const { event, memory } = found
+  const comparison = isComparison(event.data?.comparison) ? event.data.comparison : null
   const label = new Map(
     memory.objects.map((o, i) => [o.ref, { letter: String.fromCharCode(65 + i), tone: TONES[i % TONES.length] }]),
   )
@@ -60,6 +72,24 @@ export function MemoryView({ events, index }: { events: TraceEvent[]; index: num
   return (
     <div className="space-y-3 p-3 text-xs" aria-label={t('memory.label')}>
       <p className="font-semibold">{event.title}</p>
+      {comparison && (
+        <dl className="flex gap-2 font-mono" aria-label={t('memory.comparison')}>
+          {(
+            [
+              ['left == right', comparison.sameReference],
+              ['left.equals(right)', comparison.equal],
+            ] as const
+          ).map(([label, value]) => (
+            <div
+              key={label}
+              className={`flex gap-1.5 rounded-md border px-2 py-1 ${value ? 'border-ok/60 text-ok' : 'border-err/60 text-err'}`}
+            >
+              <dt>{label}</dt>
+              <dd className="font-semibold">{String(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <section>
           <p className="mb-1 text-[11px] font-semibold text-muted uppercase">{t('memory.stack')}</p>

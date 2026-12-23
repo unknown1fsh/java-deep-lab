@@ -161,3 +161,14 @@ Her istek iki `Box` nesnesi üzerinde gerçek bir Java metodu çalıştırır; �
 | `swap-does-not-swap` | BREAK | `swap()` içinde `x` ve `y` yer değiştirir; çağıranın `a` ve `b` referansları aynı kalır |
 | `mutate-vs-reassign` | HAPPY | `rename()` paylaşılan nesneyi değiştirir, çağıran bunu görür; `replace()` yalnızca kopyayı başka nesneye yönlendirir |
 | `return-the-new-values` | FIX | metot referansları yeni sırayla döndürür, çağıran onları atar |
+
+## String Pool & Integer Cache Lab (Java Core, JC-02)
+
+İki değeri sunucu JVM'inde `==` ve `equals` ile karşılaştırır. İki sonuç da kod çalışırken hesaplanır, önceden yazılmaz; bellek görünümü iki değişkenin tek bir nesneyi mi yoksa iki nesneyi mi gösterdiğini çizer.
+
+| Senaryo id | Tür | JVM'in cevabı |
+|---|---|---|
+| `strings-compared-with-double-equals` | BREAK | iki literal havuzdaki tek nesneyi paylaşır; `new String("java")` ikinci bir nesnedir, `==` false |
+| `intern-returns-the-pooled-string` | FIX | `intern()` havuzdaki nesneyi döndürür, `==` true olur |
+| `compile-time-vs-runtime-concat` | COMPARE | `"ja" + "va"` literale katlanır; `prefix + "va"` yeni bir String üretir |
+| `integer-cache-boundary` | BREAK | `127` iki kez Integer önbelleğinden gelir; varsayılan önbellekte `128` iki nesne verir |

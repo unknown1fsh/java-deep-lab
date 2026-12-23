@@ -1,0 +1,255 @@
+{
+  "id": "string-pool-integer-cache",
+  "title": "String Pool & Integer Cache Lab",
+  "category": "Java Core",
+  "difficulty": "Beginner",
+  "status": "AVAILABLE",
+  "description": "Compare strings and boxed integers with == and equals in a real JVM, and see when two values share one object and when they do not.",
+  "prerequisites": [
+    "Pass-by-Value Lab: variables hold references"
+  ],
+  "learningObjectives": [
+    "Tell apart reference equality (==) from value equality (equals).",
+    "Explain when string literals share one pooled object and when a String is new.",
+    "Explain the Integer cache and why 127 and 128 behave differently with ==.",
+    "Choose equals (or unboxing) for value comparisons in real code."
+  ],
+  "theoryContent": [
+    {
+      "title": "== compares references, equals compares values",
+      "body": "For objects, == is true only when both sides hold the same reference, that is, point to the same object. equals is a method each class defines; String and Integer compare their contents. Two different objects can be equal without being the same object."
+    },
+    {
+      "title": "The string pool",
+      "body": "The JVM keeps one String object for each distinct string literal it has resolved. Every \"java\" in your code resolves to the same pooled object. new String(...) and strings built at run time are ordinary heap objects outside the pool; intern() returns the pooled object for the same text."
+    },
+    {
+      "title": "Constant folding",
+      "body": "An expression made only of compile-time constants, such as \"ja\" + \"va\" or a final String constant, is computed by javac and stored as one literal. As soon as a variable that is not a constant takes part, the concatenation runs at run time and creates a new String."
+    },
+    {
+      "title": "The Integer cache",
+      "body": "Autoboxing calls Integer.valueOf, which returns cached objects for -128 to 127. Outside that range it creates a new Integer each time. The upper bound can be raised with -XX:AutoBoxCacheMax, so == on boxed numbers can even change between JVM settings. The lab measures the answer instead of assuming it."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "strings-compared-with-double-equals",
+      "title": "== on strings: right by luck, then wrong",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Compare two literals with ==, which happens to be true, then a new String with a literal, which is false although the text is the same.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare two literals",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/two-literals",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "Compare new String with a literal",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/new-string",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Two literals gave one ref, so == was true. new String gave a second object, so == was false while equals stayed true.",
+        "why": "== compares references. The first comparison was true only because the pool returned the same object for both literals.",
+        "underTheHood": "Literals are resolved through the string pool; new always allocates a new object on the heap.",
+        "alternative": "Compare strings with equals, or Objects.equals when either side can be null.",
+        "productionRisk": "A check like role == \"ADMIN\" passes in tests with literals and fails for a value read from a request or a database.",
+        "interviewAngle": "Why can s == \"java\" be true in one place and false in another for the same text?"
+      }
+    },
+    {
+      "id": "intern-returns-the-pooled-string",
+      "title": "Fix for identity: intern()",
+      "kind": "FIX",
+      "teachingStep": "EXECUTE",
+      "description": "Call intern() on a new String. It returns the pooled object, so == with the literal becomes true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare new String(...).intern() with a literal",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/intern",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "intern() returned the pooled \"java\"; left and right now share one ref.",
+        "why": "intern() looks the text up in the pool and returns the object stored there.",
+        "underTheHood": "The pool lives on the heap; strings in it that nothing references can be garbage collected like any other object.",
+        "alternative": "For comparing text, equals is still the fix. intern() is for saving memory when the same values repeat millions of times.",
+        "productionRisk": "Calling intern() on every value adds a lookup on a shared table and can slow hot paths.",
+        "interviewAngle": "When would you call intern(), and why is it not the way to compare strings?"
+      }
+    },
+    {
+      "id": "compile-time-vs-runtime-concat",
+      "title": "Compile-time vs. run-time concatenation",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Build \"java\" from two constants, then from a variable. Use Compare to put the two traces side by side.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "\"ja\" + \"va\": two constants",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/compile-time-concat",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "prefix + \"va\": a variable",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/runtime-concat",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "\"ja\" + \"va\" shared the literal's ref. prefix + \"va\" built a new String with the same text.",
+        "why": "javac folds constant expressions into one literal; an expression with a non-constant variable is evaluated when the code runs.",
+        "underTheHood": "Run-time concatenation compiles to invokedynamic with StringConcatFactory (Java 9+), which returns a new String.",
+        "alternative": "Do not rely on either for identity; compare with equals.",
+        "productionRisk": "Code that passes in a test with literals breaks when one part comes from configuration or user input.",
+        "interviewAngle": "Is final String prefix = \"ja\"; prefix + \"va\" == \"java\" true? Why?"
+      }
+    },
+    {
+      "id": "integer-cache-boundary",
+      "title": "Integer cache: 127 vs. 128",
+      "kind": "BREAK",
+      "teachingStep": "DIAGNOSE",
+      "description": "Autobox 127 twice, then 128 twice, and compare each pair with ==.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Integer 127 == Integer 127",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/integer-127",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "Integer 128 == Integer 128",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/identity/integer-128",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "127 came from the Integer cache twice, so == was true. 128 is past the default cache and gave two objects, so == was false.",
+        "why": "Integer.valueOf returns cached objects for -128 to 127 and new objects outside that range.",
+        "underTheHood": "The cache is filled when the Integer class loads; -XX:AutoBoxCacheMax can raise its upper bound.",
+        "alternative": "Use equals, compare int values (intValue() or unboxing), or keep primitives where null is not needed.",
+        "productionRisk": "A comparison of two Long ids with == works for small ids in tests and fails in production once ids pass 127.",
+        "interviewAngle": "Why does Integer a = 128, b = 128; a == b give false while 127 gives true?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real Java code in the server JVM. The trace shows both variables and the objects they point to, with real identity hashes, and the results of == and equals as this JVM computed them.",
+  "expectedErrors": [],
+  "visualizations": [
+    "memory-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.javacore.identity.service.impl.IdentityExamples",
+    "com.javadeeplab.javacore.identity.service.impl.IdentityServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the difference between == and equals for objects?",
+      "answer": "== checks whether both references point to the same object. equals checks whether two objects are meaningfully equal, as defined by the class; String and Integer compare their contents.",
+      "followUps": [
+        "What does equals do if a class does not override it?"
+      ]
+    },
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Integer a = 127, b = 127; Integer c = 128, d = 128; what are a == b and c == d?",
+      "answer": "By default a == b is true because valueOf returns the cached object for -128..127, and c == d is false because 128 creates two objects. With -XX:AutoBoxCacheMax raised, c == d can be true.",
+      "followUps": [
+        "How do you compare them safely?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How many String objects does new String(\"java\") create?",
+      "answer": "One new String on the heap each time it runs. The literal \"java\" is a pooled String that exists once, resolved the first time the code runs.",
+      "followUps": [
+        "What does intern() return for it?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Make the constant fold",
+      "description": "Change runtimeConcat so that prefix + \"va\" == \"java\" is true without calling intern().",
+      "hint": "The compiler folds only constant variables: final, of a primitive or String type, initialized with a constant.",
+      "solution": "final String prefix = \"ja\"; String left = prefix + \"va\"; Now prefix is a constant variable and javac folds the expression into \"java\"."
+    },
+    {
+      "title": "Find the == bug",
+      "description": "Long ids are compared with if (order.getCustomerId() == customer.getId()). When does it fail?",
+      "hint": "Think about the Long cache and when ids get large.",
+      "solution": "Both are Long objects. For ids from -128 to 127 they come from the cache and == happens to work; above that it compares two different objects and fails. Use Objects.equals or compare long values."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Run the == on strings scenario and explain why the first comparison was true.",
+    "Run the Integer cache scenario and give the range of the default cache.",
+    "Explain in one sentence why compile-time and run-time concatenation differ."
+  ],
+  "resettable": false
+}

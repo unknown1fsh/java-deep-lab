@@ -28,7 +28,8 @@
           "status": "PARTIAL",
           "description": "Primitive/reference, pass-by-value, String pool, Integer cache, BigDecimal, Date-Time",
           "laboratoryIds": [
-            "pass-by-value"
+            "pass-by-value",
+            "string-pool-integer-cache"
           ]
         },
         {
