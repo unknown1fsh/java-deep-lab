@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint'
 // Issue #8: frontend quality gate — ESLint (typescript-eslint, react-hooks, jsx-a11y) + Prettier
 // (via eslint-config-prettier, which only turns off conflicting stylistic rules).
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'playwright-report', 'test-results', 'e2e-report'] },
+  { ignores: ['dist', 'node_modules', 'playwright-report', 'test-results', 'e2e-report', 'playwright-report-live'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
@@ -24,7 +24,7 @@ export default tseslint.config(
   },
   {
     // Vitest setup files and tests: jsdom globals.
-    files: ['src/test/**', '**/*.test.{ts,tsx}', 'e2e/**'],
+    files: ['src/test/**', '**/*.test.{ts,tsx}', 'e2e/**', 'e2e-live/**'],
     languageOptions: { globals: { ...globals.node, ...globals.vitest } },
   },
   {

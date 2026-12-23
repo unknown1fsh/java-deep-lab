@@ -3,6 +3,7 @@ backend/target/
 frontend/dist/
 frontend/node_modules/
 frontend/playwright-report/
+frontend/playwright-report-live/
 frontend/test-results/
 
 # IDE: shared run configurations live in backend/.run and frontend/.vscode (committed)
@@ -17,3 +18,6 @@ frontend/test-results/
 # OS
 .DS_Store
 Thumbs.db
+
+# Built frontend copied into the jar by the deploy image (docker/app.Dockerfile)
+backend/src/main/resources/static/

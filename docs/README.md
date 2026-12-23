@@ -9,6 +9,7 @@
 | Learning Trace Engine | [English](LEARNING_TRACE_ENGINE.md) | [Türkçe](LEARNING_TRACE_ENGINE.tr.md) |
 | Local Postgres | [English](../backend/LOCAL_POSTGRES.md) | [Türkçe](../backend/LOCAL_POSTGRES.tr.md) |
 | Laboratory Catalog | [English](LABORATORY_CATALOG.md) | [Türkçe](LABORATORY_CATALOG.tr.md) |
+| Deployment | [English](DEPLOYMENT.md) | [Türkçe](DEPLOYMENT.tr.md) |
 
 ## Türkçe belgeler
 
