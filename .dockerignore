@@ -1,0 +1,10 @@
+.git
+.github
+**/node_modules
+**/target
+frontend/dist
+frontend/playwright-report*
+frontend/test-results
+backend/src/main/resources/static
+docs
+*.md

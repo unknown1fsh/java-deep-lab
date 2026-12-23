@@ -29,6 +29,10 @@ spring:
       pageable:
         max-page-size: 100
         default-page-size: 20
+  web:
+    resources:
+      # SpaWebConfig serves the built frontend (and the client-route fallback) instead of Boot's default handler.
+      add-mappings: false
   mvc:
     problemdetails:
       enabled: true
@@ -37,7 +41,8 @@ spring:
       enabled: false
 
 server:
-  port: ${SERVER_PORT:8080}
+  # PORT is set by platforms such as Heroku; SERVER_PORT stays the local override.
+  port: ${PORT:${SERVER_PORT:8080}}
   shutdown: graceful
   error:
     include-stacktrace: never

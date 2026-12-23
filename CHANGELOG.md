@@ -11,6 +11,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A WebSocket control channel that moves the threads of concurrency labs one step at a time, with run ownership per connection and cleanup of abandoned runs (TE-05).
 - Simulated Tomcat connector and worker thread steps at the start of every trace, drawn in the execution graph as a separate `CONTAINER` node with a dotted border and a Simulated badge (TE-07).
 - A hardened `public-demo` profile for an internet-facing demo: per-session trace isolation, rate limits with `429`, a request size limit, a scheduled data reset in place of the reset endpoint, security headers, and an OWASP ZAP baseline scan in CI (#38).
+- A one-dyno Heroku deployment for the public demo: the frontend is served from the Spring Boot jar (one origin, client-route fallback, hashed assets cached for a year), `DATABASE_URL` and `PORT` are read at startup, CI builds and smoke-tests the deploy image under a 512 MB limit, and `main` deploys to Heroku with a live Playwright smoke test (#37).
 
 ### Fixed
 

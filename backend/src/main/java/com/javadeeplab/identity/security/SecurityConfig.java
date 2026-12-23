@@ -23,10 +23,12 @@ import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.util.UrlPathHelper;
 
 import com.javadeeplab.identity.config.IdentityProperties;
 
 import io.micrometer.observation.ObservationRegistry;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Stateless bearer-token security (docs/SECURITY_ARCHITECTURE.md).
@@ -39,6 +41,9 @@ import io.micrometer.observation.ObservationRegistry;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    private static final UrlPathHelper PATH_HELPER = UrlPathHelper.defaultInstance;
+    private static final List<String> BACKEND_PATHS = List.of("/api/", "/actuator", "/v3/", "/swagger-ui");
 
     @Bean
     SecurityFilterChain apiSecurityFilterChain(
@@ -86,6 +91,9 @@ public class SecurityConfig {
                                     "/actuator/info",
                                     "/error")
                             .permitAll()
+                            // The built frontend (SpaWebConfig): public pages and assets, never an API path.
+                            .requestMatchers(SecurityConfig::isFrontendRequest)
+                            .permitAll()
                             .anyRequest()
                             .authenticated();
                 })
@@ -96,6 +104,16 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(problemHandlers).accessDeniedHandler(problemHandlers));
         return http.build();
+    }
+
+    /** GET/HEAD outside the backend's own paths: static frontend files and client-side routes. */
+    static boolean isFrontendRequest(HttpServletRequest request) {
+        String method = request.getMethod();
+        if (!HttpMethod.GET.matches(method) && !HttpMethod.HEAD.matches(method)) {
+            return false;
+        }
+        String path = PATH_HELPER.getPathWithinApplication(request);
+        return BACKEND_PATHS.stream().noneMatch(path::startsWith);
     }
 
     /** {bcrypt} by default; the prefix makes future algorithm migration (e.g. Argon2) possible. */
