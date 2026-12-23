@@ -1,6 +1,10 @@
 spring:
   application:
     name: java-deep-lab
+  lifecycle:
+    # Graceful shutdown waits for open requests, and a trace SSE stream stays open for minutes. Stop waiting before
+    # Heroku's 30 s SIGTERM deadline (R12), so a deploy restarts cleanly instead of being killed.
+    timeout-per-shutdown-phase: 20s
   messages:
     fallback-to-system-locale: false
   profiles:
