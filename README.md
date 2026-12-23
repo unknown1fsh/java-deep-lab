@@ -9,7 +9,9 @@
 
 Run real Spring Boot requests, follow them from the servlet layer to PostgreSQL, and see exactly when SQL runs.
 
-[![CI](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/unknown1fsh/java-deep-lab/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Live demo](https://img.shields.io/badge/live%20demo-javadeeplab.dev-2ea44f)](https://javadeeplab.dev)
+
+**Try it live:** [javadeeplab.dev](https://javadeeplab.dev). The public demo resets its data every 15 minutes.
 
 <!-- section:demo -->
 ## See a request run

@@ -74,4 +74,4 @@ Without them the job skips the deploy, so forks stay green.
 | Startup (jar with frontend, `public-demo`, `DATABASE_URL`) | 7–9 s | local, JDK 21 |
 | Memory after a scenario run, 300 MB heap | about 360 MB working set | local |
 | Startup on the Basic dyno | 11–14 s (Spring), up about 12 s after the process starts | Heroku, 2026-12-23 |
-| Memory on the Basic dyno, 256 MB heap | 385 MB idle, 405 MB after the live smoke, quota 512 MB | Heroku `log-runtime-metrics` |
+| Memory on the Basic dyno, 256 MB heap | 362 MB idle, 381 MB after the live smoke, quota 512 MB | Heroku `log-runtime-metrics` |
