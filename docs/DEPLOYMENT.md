@@ -34,6 +34,7 @@ Heroku has no spending cap, so [`scripts/heroku_cost_guard.py`](../scripts/herok
 | Another app, another process type, more than 1 web dyno, a size other than Basic | Stop |
 | A paid add-on other than Postgres Essential-0, or an add-on without a price | Stop, and the add-on is flagged |
 | Projected month above $12 | Stop |
+| This month heading above $12.50: charges so far plus the rest of the month at the current rate (the $13 monthly credit minus a 50¢ margin, because anything above it goes to the card) | Stop; purge if even the database alone would cross it |
 | Credit (minus the open invoice) below 2 months of the projected cost, or expiring within 45 days | Stop |
 | Credit below 1 month, expiring within 10 days, or no credit left | Purge |
 

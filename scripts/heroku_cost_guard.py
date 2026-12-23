@@ -38,6 +38,8 @@ class Config:
     allowed_formation: dict[str, tuple[int, str]]  # process type -> (max quantity, size, lower case)
     allowed_addons: frozenset[str]  # plan names
     max_monthly_cents: int
+    monthly_credit_cents: int  # the free credit each calendar month; above it the card is charged
+    monthly_margin_cents: int  # kept unused below that credit (the guard runs hourly)
     min_runway_months: float  # stage 1 when the credit covers fewer months than this
     stop_days_before_expiry: int  # stage 1 this many days before the credit expires
     purge_days_before_expiry: int  # stage 2 this many days before the credit expires
@@ -56,6 +58,8 @@ class Config:
                 p.strip() for p in env.get("COST_GUARD_ADDONS", "heroku-postgresql:essential-0").split(",") if p.strip()
             ),
             max_monthly_cents=int(env.get("COST_GUARD_MAX_MONTHLY_CENTS", "1200")),
+            monthly_credit_cents=int(env.get("COST_GUARD_MONTHLY_CREDIT_CENTS", "1300")),
+            monthly_margin_cents=int(env.get("COST_GUARD_MONTHLY_MARGIN_CENTS", "50")),
             min_runway_months=float(env.get("COST_GUARD_MIN_RUNWAY_MONTHS", "2")),
             stop_days_before_expiry=int(env.get("COST_GUARD_STOP_DAYS", "45")),
             purge_days_before_expiry=int(env.get("COST_GUARD_PURGE_DAYS", "10")),
@@ -72,7 +76,7 @@ class Snapshot:
     addons: list[dict]  # {"id", "app", "plan", "cents"} (cents None = unknown price)
     dyno_cents: dict[str, int | None]  # size (lower case) -> monthly cents
     credits: list[dict]  # {"balance", "expires_at"}
-    open_charges_cents: int  # charges of the newest invoice, counted against the credit
+    open_charges_cents: int  # charges so far this calendar month (the current month's invoice)
     now: datetime
 
 
@@ -83,6 +87,7 @@ class Decision:
     unexpected_addons: list[dict] = field(default_factory=list)
     monthly_cents: int = 0
     remaining_cents: int = 0
+    month_end_cents: int = 0  # this month's charges so far plus the rest of the month at the current rate
 
     def trip(self, stage: int, reason: str) -> None:
         self.stage = max(self.stage, stage)
@@ -127,6 +132,18 @@ def decide(cfg: Config, s: Snapshot) -> Decision:
     if monthly > cfg.max_monthly_cents:
         d.trip(1, f"projected month {monthly} cents is above the budget of {cfg.max_monthly_cents} cents")
 
+    # The monthly cap: the card is charged as soon as one calendar month costs more than that month's credit.
+    rest = _rest_of_month(s.now)
+    addons_only = sum(a["cents"] or 0 for a in s.addons)
+    d.month_end_cents = s.open_charges_cents + round(monthly * rest)
+    cap = cfg.monthly_credit_cents - cfg.monthly_margin_cents
+    if s.open_charges_cents + round(addons_only * rest) > cap:
+        d.trip(2, f"this month would exceed the monthly credit even with every dyno off "
+                  f"({s.open_charges_cents} cents so far)")
+    elif d.month_end_cents > cap:
+        d.trip(1, f"this month is heading for {d.month_end_cents} cents, above the monthly credit of "
+                  f"{cfg.monthly_credit_cents} cents minus a {cfg.monthly_margin_cents} cent margin")
+
     live = [c for c in s.credits if c["balance"] > 0 and _parse(c["expires_at"]) > s.now]
     d.remaining_cents = sum(c["balance"] for c in live) - s.open_charges_cents
     if not live:
@@ -144,8 +161,21 @@ def decide(cfg: Config, s: Snapshot) -> Decision:
     return d
 
 
+def _rest_of_month(now: datetime) -> float:
+    """Fraction of the current calendar month (UTC) still ahead."""
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    nxt = start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
+    return (nxt - now) / (nxt - start)
+
+
 def _parse(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
+def _this_month_charges(invoices: list[dict], now: datetime) -> int:
+    """Charges on the invoice of the current calendar month (amounts are in cents, like credit balances)."""
+    month = now.strftime("%Y-%m")
+    return sum(int(i["charges_total"]) for i in invoices if str(i["period_start"]).startswith(month))
 
 
 def is_stopped(s: Snapshot) -> bool:
@@ -182,7 +212,8 @@ class Heroku:
     def snapshot(self) -> Snapshot:
         apps = self.call("GET", "/apps")
         formations = {a["name"]: self.call("GET", f"/apps/{a['name']}/formation") for a in apps}
-        invoices = sorted(self.call("GET", "/account/invoices"), key=lambda i: i["period_start"])
+        invoices = self.call("GET", "/account/invoices")
+        now = datetime.now(timezone.utc)
         return Snapshot(
             apps=[{"name": a["name"], "maintenance": a["maintenance"]} for a in apps],
             formations={
@@ -200,8 +231,8 @@ class Heroku:
             ],
             dyno_cents={d["name"].lower(): (d.get("cost") or {}).get("cents") for d in self.call("GET", "/dyno-sizes")},
             credits=[{"balance": c["balance"], "expires_at": c["expires_at"]} for c in self.call("GET", "/account/credits")],
-            open_charges_cents=invoices[-1]["charges_total"] if invoices else 0,
-            now=datetime.now(timezone.utc),
+            open_charges_cents=_this_month_charges(invoices, now),
+            now=now,
         )
 
     def stop(self, s: Snapshot) -> list[str]:
@@ -233,7 +264,8 @@ def main(argv: list[str]) -> int:
         d = decide(cfg, snap)
         stopped = is_stopped(snap)
         out.append(f"Projected month: {d.monthly_cents / 100:.2f} USD; credit left after open charges: "
-                   f"{d.remaining_cents / 100:.2f} USD")
+                   f"{d.remaining_cents / 100:.2f} USD; this month heading for {d.month_end_cents / 100:.2f} USD "
+                   f"of the {cfg.monthly_credit_cents / 100:.2f} USD monthly credit")
         out += [f"- {r}" for r in d.reasons]
         if d.stage == 0:
             if not stopped:
