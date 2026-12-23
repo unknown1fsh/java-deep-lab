@@ -34,6 +34,7 @@ Heroku'da harcama tavanı yok; tavanı [`scripts/heroku_cost_guard.py`](../scrip
 | Başka bir uygulama, başka bir süreç türü, 1'den fazla web dyno'su, Basic dışında bir boyut | Durdur |
 | Postgres Essential-0 dışında ücretli bir eklenti ya da fiyatı olmayan bir eklenti | Durdur, eklenti raporlanır |
 | Aylık tahmin 12 $'ın üstünde | Durdur |
+| Bu ay 12,50 $'ı geçecek: şimdiye kadarki masraf + ayın kalanı mevcut hızla (aylık 13 $ kredi eksi 50 ¢ pay; üstü karttan çekilir) | Durdur; yalnız veritabanıyla bile geçecekse temizle |
 | Kredi (açık fatura düşülünce) 2 aylık tahminin altında ya da 45 gün içinde bitiyor | Durdur |
 | Kredi 1 aylığın altında, 10 gün içinde bitiyor ya da hiç kalmadı | Temizle |
 

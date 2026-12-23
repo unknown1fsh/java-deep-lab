@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from heroku_cost_guard import Config, Snapshot, decide, is_stopped  # noqa: E402
+from heroku_cost_guard import Config, Snapshot, _this_month_charges, decide, is_stopped  # noqa: E402
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 CFG = Config.from_env({"HEROKU_APP_NAME": "javadeeplab"})
@@ -98,6 +98,35 @@ class DecideTest(unittest.TestCase):
         self.assertTrue(is_stopped(s))
         d = decide(CFG, s)
         self.assertEqual((d.stage, d.monthly_cents), (0, 500))
+
+
+class MonthlyCreditTest(unittest.TestCase):
+    """The card is charged once a calendar month costs more than its $13 credit."""
+
+    def test_a_full_month_of_the_approved_setup_fits(self):
+        d = decide(CFG, snap(now=datetime(2026, 12, 1, tzinfo=timezone.utc)))
+        self.assertEqual(d.stage, 0, d.reasons)
+        self.assertEqual(d.month_end_cents, 1200)
+
+    def test_charges_heading_over_the_monthly_credit_stop_the_demo(self):
+        # 23 December: 10 USD already charged + 9/31 of a 12 USD month = 13.48 USD > 12.50 USD
+        d = decide(CFG, snap(open_charges_cents=1000))
+        self.assertEqual(d.stage, 1)
+        self.assertTrue(any("monthly credit" in r for r in d.reasons), d.reasons)
+
+    def test_over_the_monthly_credit_even_with_dynos_off_purges(self):
+        # 12 USD so far + 9/31 of the 5 USD database = 13.45 USD > 12.50 USD
+        self.assertEqual(decide(CFG, snap(open_charges_cents=1200)).stage, 2)
+
+    def test_the_stopped_demo_fits_the_month(self):
+        s = snap(apps=[{"name": "javadeeplab", "maintenance": True}],
+                 formations={"javadeeplab": [{"type": "web", "quantity": 0, "size": "Basic"}]}, open_charges_cents=1000)
+        self.assertEqual(decide(CFG, s).stage, 0)
+
+    def test_only_the_current_month_invoice_counts(self):
+        invoices = [{"period_start": "2026-11-01", "charges_total": 1200},
+                    {"period_start": "2026-12-01", "charges_total": 300}]
+        self.assertEqual(_this_month_charges(invoices, NOW), 300)
 
 
 if __name__ == "__main__":
