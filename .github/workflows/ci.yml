@@ -224,7 +224,7 @@ jobs:
 
       # Issue #37: the exact image Heroku builds from heroku.yml (frontend inside the jar, one origin).
       - name: Build deploy image
-        run: docker build -f docker/app.Dockerfile -t java-deep-lab:ci .
+        run: docker build -t java-deep-lab:ci .
 
       # Started the way Heroku starts it: DATABASE_URL and PORT only, in a 512 MB memory limit.
       - name: Start deploy image
@@ -325,7 +325,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # heroku.yml makes Heroku build docker/app.Dockerfile; the push returns once the release is live.
+      # heroku.yml makes Heroku build the root Dockerfile; the push returns once the release is live.
       - name: Push to Heroku
         if: steps.config.outputs.ready == 'true'
         run: git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP_NAME}.git" HEAD:refs/heads/main

@@ -1,5 +1,5 @@
-# Heroku container stack (#37): Heroku builds docker/app.Dockerfile and runs its CMD as the web process.
+# Heroku container stack (#37): Heroku builds the root Dockerfile (its folder is the build context) and runs its CMD as the web process.
 # Setup and costs: docs/DEPLOYMENT.md
 build:
   docker:
-    web: docker/app.Dockerfile
+    web: Dockerfile

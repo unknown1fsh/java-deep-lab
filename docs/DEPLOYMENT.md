@@ -6,7 +6,7 @@ The public demo runs on Heroku as **one dyno and one PostgreSQL database**. The 
 
 | Piece | What it is |
 | --- | --- |
-| Image | `docker/app.Dockerfile`, built by Heroku from `heroku.yml` (container stack). Local development needs no Docker. |
+| Image | `Dockerfile` at the repo root (Heroku uses the Dockerfile's folder as the build context), built by Heroku from `heroku.yml` (container stack). Local development needs no Docker. |
 | Profile | `public-demo` ([SECURITY.md](../SECURITY.md#public-demo)): trace isolation, rate limits, scheduled data reset. |
 | Database | Heroku Postgres. `DATABASE_URL` becomes the JDBC settings at startup (`DatabaseUrlEnvironmentPostProcessor`, TLS required). |
 | Port | Heroku sets `PORT`; `application.yml` reads it. |
