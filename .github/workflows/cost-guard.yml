@@ -1,0 +1,42 @@
+name: Heroku cost guard
+
+# Heroku has no spending cap: this workflow is the cap (#37). Every hour it checks the account and, if
+# anything is outside the approved setup or the credit runs low, puts the demo in maintenance mode and
+# scales every dyno to 0. A trip fails the run, so GitHub emails the repository owner.
+# Rules and thresholds: docs/DEPLOYMENT.md, "Cost guard".
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what the guard would do"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heroku-cost-guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Cost guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+      HEROKU_APP_NAME: ${{ vars.HEROKU_APP_NAME }}
+      COST_GUARD_DELETE_PAID_ADDONS: ${{ vars.COST_GUARD_DELETE_PAID_ADDONS }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the guard
+        run: python3 -m unittest scripts/test_heroku_cost_guard.py
+
+      - name: Check the Heroku account
+        if: env.HEROKU_API_KEY != '' && env.HEROKU_APP_NAME != ''
+        run: python3 scripts/heroku_cost_guard.py ${{ inputs.dry_run && '--dry-run' || '' }}

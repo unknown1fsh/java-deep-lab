@@ -20,10 +20,29 @@ Herkese açık demo Heroku'da **tek dyno ve tek PostgreSQL veritabanı** olarak 
 | Veritabanı | Heroku Postgres Essential-0 | 5 $ |
 | **Toplam** | | **12 $** |
 
-Heroku her kaynağı saniye bazında, aylık tavanla ücretlendirir; trafik faturayı artırmaz, yalnızca kaynak eklemek veya ölçeklemek artırır. GitHub Student Developer Pack kredisi (ayda 13 $) bunu karşılar. Bu kurulumun kuralları:
+Heroku her kaynağı saniye bazında, aylık tavanla ücretlendirir; trafik faturayı artırmaz, yalnızca kaynak eklemek veya ölçeklemek artırır. GitHub Student Developer Pack kredisi bunu karşılar: 312 $ (24 × 13 $), 2028-11-30'a kadar geçerli. Bu kurulumun kuralları:
 
 - Başka eklenti eklenmez, dyno ölçeklenmez: üçüncü taraf eklentiler öğrenci kredisinden karşılanmaz.
 - Eco planı seçilmez: boşta uyur, ilk ziyaretçi soğuk açılışı bekler.
+
+### Maliyet koruması
+
+Heroku'da harcama tavanı yok; tavanı [`scripts/heroku_cost_guard.py`](../scripts/heroku_cost_guard.py) koyar. Hesabı Platform API ile okur (uygulamalar, dyno düzeni, eklentiler ve fiyatları, kredi bakiyesi ve bitiş tarihi, açık fatura) ve şüphede durdurur: fiyatı bilinmeyen bir kaynak da tetikler.
+
+| Tetikleyici | Eylem |
+| --- | --- |
+| Başka bir uygulama, başka bir süreç türü, 1'den fazla web dyno'su, Basic dışında bir boyut | Durdur |
+| Postgres Essential-0 dışında ücretli bir eklenti ya da fiyatı olmayan bir eklenti | Durdur, eklenti raporlanır |
+| Aylık tahmin 12 $'ın üstünde | Durdur |
+| Kredi (açık fatura düşülünce) 2 aylık tahminin altında ya da 45 gün içinde bitiyor | Durdur |
+| Kredi 1 aylığın altında, 10 gün içinde bitiyor ya da hiç kalmadı | Temizle |
+
+- **Durdur:** bakım modu açılır, ziyaretçiler Heroku'nun bakım sayfasını görür; tüm uygulamaların bütün dyno'ları 0'a indirilir. Dyno ücreti biter.
+- **Temizle:** önce durdurur, sonra ücretli eklentileri siler (dyno'lar kapalıyken veritabanı ücretlenmeye devam eder). Yalnızca depo değişkeni `COST_GUARD_DELETE_PAID_ADDONS` `true` ise siler; değilse başarısız çalışma bunun elle yapılmasını ister. Demo veritabanında yalnızca sentetik veri vardır.
+
+Saatte bir ([`cost-guard.yml`](../.github/workflows/cost-guard.yml)) ve her deploy'dan önce çalışır. Tetiklenince çalışma başarısız olur, GitHub sahibine e-posta atar. Durdurulan demo durdurulmuş kalır: koruma onu yeniden başlatmaz, deploy işi de üstüne deploy etmez (çıkış kodu 3). Sebebi giderdikten sonra yeniden açmak için `heroku maintenance:off -a APP` ve `heroku ps:scale web=1:basic -a APP`. Ne yapacağını görmek için `python3 scripts/heroku_cost_guard.py --dry-run`.
+
+GitHub, 60 gün hareket olmayan depoda zamanlanmış iş akışlarını duraklatır. Depo sayfasında uyarı çıkar; iş akışını Actions sekmesinden yeniden açın.
 
 ## Tek seferlik kurulum
 
