@@ -6,7 +6,7 @@ Herkese açık demo Heroku'da **tek dyno ve tek PostgreSQL veritabanı** olarak 
 
 | Parça | Nedir |
 | --- | --- |
-| İmaj | `docker/app.Dockerfile`; Heroku bunu `heroku.yml` ile derler (container stack). Yerel geliştirme Docker gerektirmez. |
+| İmaj | Repo kökündeki `Dockerfile` (Heroku, build context olarak Dockerfile'ın klasörünü kullanır); Heroku bunu `heroku.yml` ile derler (container stack). Yerel geliştirme Docker gerektirmez. |
 | Profil | `public-demo` ([SECURITY.tr.md](../SECURITY.tr.md#herkese-açık-demo)): trace izolasyonu, istek sınırları, zamanlı veri sıfırlama. |
 | Veritabanı | Heroku Postgres. `DATABASE_URL` açılışta JDBC ayarlarına çevrilir (`DatabaseUrlEnvironmentPostProcessor`, TLS zorunlu). |
 | Port | Heroku `PORT` değişkenini verir; `application.yml` onu okur. |
