@@ -241,8 +241,9 @@ class RaceServiceImplTest {
                         .containsOnlyKeys("seq", "lane", "action", "value", "note"));
         assertThat(steps.getFirst())
                 .containsEntry("seq", 1)
-                .containsEntry("lane", "worker-A")
                 .containsEntry("action", "START");
+        // Which thread the scheduler starts first is not fixed; only the order around the barrier is.
+        assertThat(steps.getFirst().get("lane")).isIn("worker-A", "worker-B");
         assertThat(steps)
                 .filteredOn(step -> step.get("action").equals("READ"))
                 .allSatisfy(
