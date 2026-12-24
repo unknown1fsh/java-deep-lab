@@ -7,7 +7,7 @@ test('limit(2) short-circuits and leaves four elements untouched', async ({ page
 
   await page.goto('/labs/stream-pipeline')
   await expect(page.getByRole('heading', { level: 1, name: 'Stream Pipeline Lab' })).toBeVisible()
-  await page.getByRole('list', { name: 'Scenario list' }).getByRole('button', { name: 'Short-circuiting stops the pull' }).click()
+  await page.getByRole('list', { name: 'Scenario list' }).getByRole('button', { name: 'limit(2) stops pulling' }).click()
   await page.getByRole('button', { name: /Run scenario/ }).click()
 
   await expect(page.getByRole('list', { name: 'Results' }).getByLabel('Unexpected outcome')).toHaveCount(0)
