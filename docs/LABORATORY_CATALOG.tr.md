@@ -278,3 +278,16 @@ CC-01 sunucu JVM'inde paylaşılan bir sayaç üzerinde gerçek platform iş par
 | `unsynchronized-loop` | COMPARE | dört şerit 10 000 düz `counter++` etrafında START ve END: beklenen 40 000, gerçek çalıştırmaya göre değişir ve en fazla 40 000 |
 
 Tanım: [race-condition.json](../backend/src/main/resources/laboratories/labs/race-condition.json), Türkçe katman: [race-condition.tr.json](../backend/src/main/resources/laboratories/labs/i18n/race-condition.tr.json).
+
+## Sanal ve Platform İş Parçacıkları Lab'ı (Concurrency)
+
+CC-02 aynı işi sunucu JVM'inde sanal iş parçacıklarında ve sınırlı bir platform iş parçacığı havuzunda çalıştırır ve iki duvar saati süresini de `System.nanoTime()` ile ölçer. `blocking-tasks`, her biri 50 ms uyuyan 2 000 görevi `Executors.newVirtualThreadPerTaskExecutor()` ve `Executors.newFixedThreadPool(100)` ile gönderir: sanal çalıştırma yaklaşık tek bir uykuda biterken platform havuzu en az `ceil(2000 / 100) * 50 = 1000 ms` sürer; lab iki süreyi, hızlanma katsayısını ve teorik en az süreyi raporlar. `carrier-threads`, 5 ms uyuyup sonra `Thread.currentThread().toString()` ve `isVirtual()` bildiren 200 sanal iş parçacığı çalıştırır ve `@` işaretinden sonraki farklı taşıyıcı adlarını `Runtime.getRuntime().availableProcessors()` değerinin yanında sayar. `cpu-bound`, `2 * availableProcessors` sabit CPU döngüsünü ikisinde de çalıştırır ve süreleri beklenti olmadan raporlar: sanal iş parçacıkları CPU işini hızlandırmaz. `synchronized-pinning`, `synchronized` içinde 20 ms uyuyan `availableProcessors * 4` sanal iş parçacığı çalıştırır; Java feature sürümünü, duvar saati süresini ve JEP 491'in var olup olmadığını (Java 24+) raporlar. Her deney Hesap sekmesindeki olgularla bir `GÖZLEMLENEN` not izler; tek bir semaphore aynı anda bir deneye izin verir ve ikinci istek `409 VIRTUAL_THREADS_LAB_BUSY` alır.
+
+| Senaryo id | Tür | Çalışan JVM'in ölçtüğü |
+| --- | --- | --- |
+| `blocking-tasks` | COMPARE | 2 000 × 50 ms uyku: sanal iş parçacıkları yaklaşık 50 ms, 100 platform iş parçacığından oluşan sabit havuz en az 1000 ms, hızlanma katsayısı ve "sanal platform süresinin yarısından hızlı" kesin kontrolü |
+| `carrier-threads` | HAPPY | 200 sanal iş parçacığı, tümünde `isVirtual()` true, `1 <= taşıyıcı <= availableProcessors` farklı taşıyıcı platform iş parçacığı |
+| `cpu-bound` | BREAK | `2 * işlemci` CPU döngüsü sanal iş parçacıklarında ve `işlemci` kadar platform havuzunda: yaklaşık aynı süre, oran bilgilendirme amaçlı |
+| `synchronized-pinning` | COMPARE | `synchronized` içinde uyuyan `4 * işlemci` sanal iş parçacığı: duvar saati süresi ve `Runtime.version().feature()` değerinden JEP 491 olgusu (Java 24+) |
+
+Tanım: [virtual-threads.json](../backend/src/main/resources/laboratories/labs/virtual-threads.json), Türkçe katman: [virtual-threads.tr.json](../backend/src/main/resources/laboratories/labs/i18n/virtual-threads.tr.json).

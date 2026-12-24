@@ -151,6 +151,20 @@ CC-01 runs real platform threads in the server JVM against a shared counter and 
 See the [definition](../backend/src/main/resources/laboratories/labs/race-condition.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/race-condition.tr.json).
 
 
+## Virtual vs Platform Threads Lab (Concurrency)
+
+CC-02 runs the same work on virtual threads and on a bounded platform-thread pool in the server JVM and measures both wall times with `System.nanoTime()`. `blocking-tasks` submits 2 000 tasks that each sleep 50 ms to `Executors.newVirtualThreadPerTaskExecutor()` and to `Executors.newFixedThreadPool(100)`: the virtual run finishes in about one sleep while the platform pool needs at least `ceil(2000 / 100) * 50 = 1000 ms`, and the lab reports both times, the speedup factor and the theoretical minimum. `carrier-threads` runs 200 virtual threads that sleep 5 ms and then report `Thread.currentThread().toString()` and `isVirtual()`, counting the distinct carrier names after `@` next to `Runtime.getRuntime().availableProcessors()`. `cpu-bound` runs `2 * availableProcessors` fixed CPU loops on both and reports the times and their ratio without an expectation: virtual threads do not make CPU work faster. `synchronized-pinning` runs `availableProcessors * 4` virtual threads sleeping 20 ms inside `synchronized` and reports the Java feature version, the wall time and whether JEP 491 is present (Java 24+). Every experiment traces one `OBSERVED` note with the facts in the Calculations tab; one semaphore allows a single experiment at a time and a second request gets `409 VIRTUAL_THREADS_LAB_BUSY`.
+
+| Scenario | Kind | What the running JVM measured |
+| --- | --- | --- |
+| `blocking-tasks` | COMPARE | 2 000 × 50 ms sleeps: virtual threads about 50 ms, fixed pool of 100 platform threads at least 1000 ms, speedup factor and "virtual faster than half the platform time" exact |
+| `carrier-threads` | HAPPY | 200 virtual threads, all `isVirtual()` true, on `1 <= carriers <= availableProcessors` distinct carrier platform threads |
+| `cpu-bound` | BREAK | `2 * processors` CPU loops on virtual threads vs a platform pool of `processors`: about the same time, ratio informational |
+| `synchronized-pinning` | COMPARE | `4 * processors` virtual threads sleeping inside `synchronized`: wall time and the JEP 491 fact from `Runtime.version().feature()` (Java 24+) |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/virtual-threads.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/virtual-threads.tr.json).
+
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

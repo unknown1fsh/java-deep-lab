@@ -77,7 +77,8 @@
           "status": "PARTIAL",
           "description": "Thread timeline, race condition, deadlock, virtual threads",
           "laboratoryIds": [
-            "race-condition"
+            "race-condition",
+            "virtual-threads"
           ]
         }
       ]
