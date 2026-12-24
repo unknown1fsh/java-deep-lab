@@ -1,0 +1,199 @@
+{
+  "id": "bean-graph",
+  "title": "Bean Dependency Graph Lab",
+  "category": "Spring Core",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Read the real running ApplicationContext as a bean dependency graph, then run two isolated child contexts: one shows that a singleton, a prototype, an injected prototype and an ObjectProvider behave differently, and one shows why A(B b) and B(A a) constructor injection cannot start until @Lazy on one side breaks the cycle.",
+  "prerequisites": [
+    "Spring IoC basics: the container creates beans and injects their dependencies",
+    "Thread Timeline & Race Condition Lab: reading an observed trace note and checking facts in the Calculations tab"
+  ],
+  "learningObjectives": [
+    "Describe how Spring wires controllers, services, repositories and configuration classes through constructor injection.",
+    "Explain why a singleton returns the same instance on every getBean while a prototype returns a new one, and why an injected prototype stays frozen inside its holder.",
+    "Use ObjectProvider.getObject() to obtain a fresh prototype from a singleton on demand.",
+    "Explain why constructor injection forms an unresolvable cycle and how a @Lazy proxy on one side breaks it."
+  ],
+  "theoryContent": [
+    {
+      "title": "The context is a graph of beans and dependencies",
+      "body": "When Spring Boot starts, component scanning and @Bean methods register bean definitions in the BeanFactory. Each bean declares its dependencies through constructor parameters, and Spring resolves those dependencies by type before handing the bean out. A controller that takes a service in its constructor therefore creates a directed edge from the controller bean to the service bean. Reading the real BeanFactory shows the wiring the running application actually has, not a diagram somebody drew by hand. The lab filters the graph to classes under com.javadeeplab and leaves out identity, security, configuration-properties holders and framework beans, sorts nodes by module and bean name and caps the drawing at 120 nodes."
+    },
+    {
+      "title": "Scopes: singleton, prototype and the frozen prototype",
+      "body": "A singleton bean is created once per container and every getBean returns the same instance. A prototype bean is created on every lookup, so two getBean calls return two different objects. The subtle case is dependency injection into a singleton: Spring resolves the prototype once while creating the singleton and stores that instance in the holder. Every later call through the holder sees that same frozen object, even though the bean is marked prototype. If the singleton needs a new prototype on each use, it must ask the container through ObjectProvider.getObject() (or inject a scoped proxy) instead of holding a directly injected prototype."
+    },
+    {
+      "title": "Constructor cycles and @Lazy",
+      "body": "Constructor injection requires a bean to receive all its constructor arguments before it exists. If A needs B and B needs A in their constructors, neither can be created first: Spring detects that a bean is already in creation and throws BeanCurrentlyInCreationException, which is wrapped in a BeanCreationException and fails the refresh. Setter or field injection can sometimes resolve a cycle because the object exists before its fields are set, but constructor cycles are a design smell. Marking one constructor parameter @Lazy makes Spring inject a proxy instead of the real bean, so the context can start and the real object is resolved only when a method on the proxy is called."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "application-graph",
+      "title": "The real application context as a graph",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Inspect the running ConfigurableListableBeanFactory and return its laboratory beans and dependency edges. Observe nodes sorted by module and bean name with their type and scope, the edge from RaceController to RaceService, and the checked facts in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read the running application context as a bean dependency graph",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/beans/application-graph",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The lab inspected the bean definitions of the running application context, kept the beans whose target class is under com.javadeeplab and is not an identity, security or configuration-properties bean, and returned their nodes and dependency edges. The RaceController bean has an edge to the RaceService bean and every included bean is a singleton.",
+        "why": "Spring resolves constructor parameters by type when it creates each bean, so the dependency graph is the real wiring of the application. Filtering keeps the picture focused on the lab's own modules and avoids drawing infrastructure or security beans that are not part of the lesson.",
+        "underTheHood": "The service receives the ConfigurableListableBeanFactory of the running context. For each bean definition name it calls getType(name), unwraps CGLIB classes with ClassUtils.getUserClass, checks the package and annotations, reads the scope from the bean definition and collects getDependenciesForBean(name) filtered to included nodes. Nodes are sorted by module then bean name, deduplicated edges without self-edges are sorted, and more than 120 nodes set truncated to true.",
+        "alternative": "A hand-written diagram or an annotation scan of source files shows only what you expect; reading the live BeanFactory shows what was really registered, including generated repository proxies and @Bean methods. Actuator's beans endpoint and Spring Boot's condition evaluation report are other live views of the same container.",
+        "productionRisk": "Unintended dependencies in a large context make startup slow and hide cycles between services. Reviewing the real graph helps spot a controller that depends on a repository, a service that pulls in half the application, or a bean that is unexpectedly prototype-scoped.",
+        "interviewAngle": "How would you build a dependency graph of a running Spring application, and why is constructor injection easier to draw as a graph than field injection?"
+      }
+    },
+    {
+      "id": "bean-scopes",
+      "title": "Singleton, prototype and the frozen prototype",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Create a fresh child context with a singleton, a @Scope(\"prototype\") bean, a singleton holding an injected prototype and a singleton holding ObjectProvider<Proto>. Observe that the singleton is the same on two getBean calls, the prototype is different, the injected prototype is frozen inside its holder and ObjectProvider.getObject() returns a new instance every time.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run the four demo beans in a fresh child context and compare their instances",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/beans/bean-scopes",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Two getBean calls on the singleton returned the same instance, two getBean calls on the prototype returned different instances, the prototype stored by the holder was the same on both calls, and two ObjectProvider.getObject() calls returned different instances.",
+        "why": "A singleton is created once per container. A prototype is created on every lookup, but direct injection into a singleton happens only when that singleton is created, so the holder keeps one instance forever. ObjectProvider asks the container at call time, which is why it can hand out a fresh prototype each time.",
+        "underTheHood": "The experiment opens an AnnotationConfigApplicationContext, registers four static nested classes from BeanDemoComponents without any stereotype annotation and refreshes it inside try-with-resources so the context is closed before the request returns. The prototype class carries @Scope(\"prototype\"); the holder takes the prototype as a constructor parameter and the provider holder takes an ObjectProvider. Identity is compared with ==, and the same buildGraph routine reads the child context's own bean factory.",
+        "alternative": "Injecting a scoped proxy for the prototype (@Scope(value = \"prototype\", proxyMode = ScopedProxyMode.TARGET_CLASS)) also gives the singleton a fresh prototype on each method call, or you can call applicationContext.getBean(Prototype.class) manually. ObjectProvider is the type-safe, framework-native way without a proxy class.",
+        "productionRisk": "Holding an injected prototype inside a long-lived singleton is a classic Spring bug: the prototype silently lives forever and shared mutable state leaks between requests. Inject ObjectProvider or a scoped proxy when a singleton really needs a new instance per use.",
+        "interviewAngle": "Why does injecting a prototype bean into a singleton not give the singleton a new prototype on every call, and how do you fix it?"
+      }
+    },
+    {
+      "id": "circular-dependency",
+      "title": "A constructor cycle cannot start",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Refresh a child context with A(B b) and B(A a) constructor injection and observe BeanCurrentlyInCreationException in the cause chain, then refresh a second child context where B takes @Lazy A and observe that it starts with edges A to B and B to A.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "refresh a constructor cycle and then the same cycle with @Lazy on one side",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/beans/circular-dependency",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The first child context could not start: refresh() threw and its cause chain contained BeanCurrentlyInCreationException. The second child context, where B takes @Lazy A, refreshed successfully with both beans present and dependency edges in both directions.",
+        "why": "Constructor injection needs the complete argument list before a bean exists. A needs B to be constructed and B needs A, so neither can be first and Spring refuses to create either. @Lazy makes Spring inject a proxy for A into B, so B can be constructed without A; the real A is created when the proxy is first used.",
+        "underTheHood": "Both experiments run in their own AnnotationConfigApplicationContext registered with nested classes from BeanDemoComponents and closed in try-with-resources, so the failed context is cleaned up and nothing leaks into the main context. The failure is caught as RuntimeException and its cause chain is walked until BeanCurrentlyInCreationException is found; its simple name is recorded as the observed value. The graph is read from the successful @Lazy context and still shows both edges because the proxy keeps the dependency.",
+        "alternative": "Redesigning the classes to remove the cycle is better than hiding it: extract the shared logic into a third bean both classes depend on, or use setter injection so the object exists before its dependency is filled in. @Lazy is useful for rare genuine cycles but makes the wiring harder to follow.",
+        "productionRisk": "A constructor cycle usually fails at startup, which is safe, but adding @Lazy to silence it can leave a bean creation failure at first request time instead. Prefer breaking the cycle in the design so the application fails fast and stays readable.",
+        "interviewAngle": "Why can Spring not resolve a constructor cycle even though it can sometimes resolve a setter cycle, and what does @Lazy actually inject?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment reads real Spring context state and records two OBSERVED notes. The first note carries data.beanGraph with nodes, edges, nodeCount, edgeCount and truncated; the second carries data.calculations with the checked facts, each exact only when the observed value equals the expected one. application-graph reads the running application context, excludes identity, security and configuration-properties beans and includes the RaceController to RaceService edge. bean-scopes runs four demo beans in a fresh child context and reports singleton true, prototype false, injected prototype frozen true and ObjectProvider new instance true. circular-dependency catches BeanCurrentlyInCreationException from a constructor cycle, then starts the same cycle with @Lazy on one side and returns the two-bean graph with edges in both directions.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "bean-graph",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.springcore.beans.controller.BeanGraphController",
+    "com.javadeeplab.springcore.beans.service.impl.BeanGraphServiceImpl",
+    "com.javadeeplab.springcore.beans.service.impl.BeanDemoComponents"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the difference between a singleton bean and a prototype bean in Spring, and what does getBean return for each?",
+      "answer": "A singleton is created once per container, so two getBean calls return the same instance. A prototype is created on every lookup, so two getBean calls return different instances. The container does not manage a prototype after creation, so its destruction callback is not called.",
+      "followUps": [
+        "What happens when a singleton holds a prototype injected through its constructor?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does injecting a prototype bean into a singleton not give you a new prototype on every call, and how do you get a fresh one?",
+      "answer": "The prototype is resolved once while the singleton is being created and stored in its field, so every later call sees that same frozen instance. Inject ObjectProvider and call getObject() each time you need one, or inject a scoped proxy that delegates each method call to a fresh prototype.",
+      "followUps": [
+        "How does @Scope(proxyMode = ScopedProxyMode.TARGET_CLASS) solve the same problem?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "Why does constructor injection fail on a cycle between A and B, and what exactly does @Lazy on B's A parameter change?",
+      "answer": "Constructor injection needs every argument before the bean can be constructed, so A needs B and B needs A and neither can be created first; Spring detects the bean already in creation and throws BeanCurrentlyInCreationException. @Lazy injects a proxy for A into B, letting B finish construction; the proxy resolves the real A from the context only when a method on it is invoked.",
+      "followUps": [
+        "Why is redesigning the classes to remove the cycle usually better than adding @Lazy?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the scope rows",
+      "description": "In bean-scopes, which of the four checks compare two references that are the same instance, and which compare two references that are different? Explain each answer in one sentence.",
+      "hint": "Two getBean calls, two calls through the holder, and two ObjectProvider.getObject() calls ask the container at different times.",
+      "solution": "The singleton is the same on two getBean calls because it is created once. The prototype is different on two getBean calls because each lookup creates a new object. The holder returns the same prototype twice because it was injected once when the singleton was created and never asks the container again. ObjectProvider.getObject() returns different instances because it calls the container on each request."
+    },
+    {
+      "title": "Break the constructor cycle",
+      "description": "The classes CycleA(CycleB b) and CycleB(CycleA a) fail to start. Name two ways to make the context start and explain the trade-off of each.",
+      "hint": "One solution changes the dependency graph; the other changes how one dependency is injected.",
+      "solution": "Extract the shared behavior into a third bean that both classes depend on, which removes the cycle and keeps construction eager and readable. Alternatively annotate one constructor parameter with @Lazy so Spring injects a proxy, which starts the context but defers the real dependency resolution until first use and hides the design cycle."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Describe how reading the live BeanFactory produces the application's bean dependency graph and why some beans are filtered out.",
+    "Explain the difference between singleton, prototype, an injected prototype and ObjectProvider.getObject().",
+    "Explain why a constructor cycle fails with BeanCurrentlyInCreationException and how @Lazy breaks it."
+  ],
+  "resettable": false
+}

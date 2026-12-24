@@ -90,7 +90,10 @@ public class SecurityConfig {
                                     "/api/v1/labs/jvm/**",
                                     // Concurrency labs (CC-*): real worker threads, in-memory, nothing stored, no user
                                     // data.
-                                    "/api/v1/labs/concurrency/**")
+                                    "/api/v1/labs/concurrency/**",
+                                    // Spring Core labs (SC-*): read real application contexts, nothing stored, no user
+                                    // data.
+                                    "/api/v1/labs/spring-core/**")
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
                             .permitAll()

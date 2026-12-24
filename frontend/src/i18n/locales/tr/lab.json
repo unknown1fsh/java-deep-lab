@@ -16,7 +16,8 @@
       "calc": "Hesap",
       "buckets": "Bucket'lar",
       "pipeline": "Pipeline",
-      "threads": "Thread'ler"
+      "threads": "Thread'ler",
+      "beans": "Bean'ler"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -35,7 +36,8 @@
       "calc": "Hesaplar",
       "buckets": "Bucket görünümü",
       "pipeline": "Pipeline görünümü",
-      "threads": "Thread görünümü"
+      "threads": "Thread görünümü",
+      "beans": "Bean grafiği"
     }
   },
   "dropped": {
@@ -373,6 +375,29 @@
       "UNLOCK": "kilidi aç",
       "CAS": "CAS",
       "END": "bitiş"
+    }
+  },
+  "beanGraph": {
+    "title": "Spring bean bağımlılık grafiği",
+    "nodes": "Bean",
+    "edges": "Bağımlılık",
+    "truncated": "Grafik kırpıldı: uygulama bean'lerinin bir alt kümesi gösteriliyor.",
+    "bean": "Bean",
+    "type": "Tip",
+    "module": "Modül",
+    "dependsOn": "Bağımlılıklar",
+    "noDependencies": "yok",
+    "caption": "Bean bazında bağımlılıklar",
+    "tableSummary": "Bağımlılık tablosu ({{count}} bean)",
+    "emptyTitle": "Henüz bean grafiği yok",
+    "empty": "Spring'in bean'leri ve bağımlılıklarını nasıl bağladığını görmek için bir senaryo çalıştır.",
+    "legend": "Giden (bağlı olduğu) ve gelen (kendisine bağlı) kenarları vurgulamak için bir bean'in üzerine gelin veya tıklayın.",
+    "types": {
+      "CONTROLLER": "Controller",
+      "SERVICE": "Service",
+      "REPOSITORY": "Repository",
+      "COMPONENT": "Component",
+      "CONFIGURATION": "Configuration"
     }
   }
 }
