@@ -1,0 +1,284 @@
+{
+  "id": "n-plus-one",
+  "title": "N+1 Query Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Load 100 orders with their 200 lines against the application's real Hibernate session on PostgreSQL and count the SQL statements the datasource-proxy actually recorded. Touching the lazy @OneToMany collection of each order in a loop runs 1 + 100 statements (the BREAK); LEFT JOIN FETCH, an @EntityGraph repository method, session-level batch fetching in groups of 25 and a DTO projection each load the same data in far fewer statements (the FIX). Every experiment runs in a read-only transaction, so the seeded lab tables never change.",
+  "prerequisites": [
+    "JPA basics: @OneToMany and @ManyToOne map the link between two entities",
+    "Hibernate fetching: a LAZY collection is a proxy that loads its rows on first access",
+    "Reading a trace: the SQL console lists every statement datasource-proxy recorded and the Calculations tab lists the checked facts"
+  ],
+  "learningObjectives": [
+    "Explain why iterating the lazy lines collection of 100 orders in a loop runs 1 + 100 SQL statements, the N+1 problem.",
+    "Name four fixes (JOIN FETCH, @EntityGraph, batch fetching and a DTO projection) and the statement count each produces.",
+    "Explain what LEFT JOIN FETCH does to the result rows and why DISTINCT collapses them back to one order each.",
+    "Explain how session-level batch fetching groups collection loads and when a DTO projection avoids loading entities altogether."
+  ],
+  "theoryContent": [
+    {
+      "title": "The N+1 problem",
+      "body": "lab_n1_order has 100 rows and lab_n1_order_line has 2 lines per order, 200 lines in total. LabOrder.lines is a LAZY @OneToMany collection: loading the orders runs one SELECT and leaves each lines collection as an uninitialized proxy. The first time lines.size() or an iteration touches a collection, Hibernate runs a SELECT on lab_n1_order_line filtered by that order's id and fills the collection. Because a loop visits every order, one query for the list of parents is followed by N queries for the children: 1 + 100 = 101 statements for what looks like one operation. This is the N+1 problem. The trace's SQL console shows the first order query and then the same line query repeated with a different order_id parameter, and the HTTP response reports the total SQL count."
+    },
+    {
+      "title": "JOIN FETCH and @EntityGraph",
+      "body": "JOIN FETCH asks Hibernate to fill an association as part of the entity query instead of by a second SELECT. SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines ORDER BY o.id joins the orders with their lines, so the JDBC result has 200 rows (two per order) and one statement brings back all 100 orders with their lines initialized. DISTINCT tells Hibernate to collapse those joined rows back to 100 LabOrder objects (and removes the duplicates from the SQL result). Spring Data's @EntityGraph(attributePaths = \"lines\") expresses the same fetch plan declaratively on a repository method: Spring Data passes it to Hibernate as a fetch hint and Hibernate adds the join. Both fix the N+1 for this query, but a fetch join of a collection is not a paginated query: Hibernate has to read the whole joined result in memory."
+    },
+    {
+      "title": "Batch fetching",
+      "body": "Batch fetching keeps the lazy mapping and the one-SELECT-for-the-orders query, but changes how the collections are initialized. With a fetch batch size of 25, Hibernate does not load one order's lines when the loop touches the first collection: it collects up to 25 orders of the same type whose lines are not initialized and runs one SELECT ... WHERE order_id IN (...) for the whole group (PostgreSQL renders it as WHERE order_id = any (?) with the ids bound as one array parameter). The 100 orders become ceil(100 / 25) = 4 IN queries, so the experiment runs 1 + 4 = 5 statements. This lab turns the setting on for the batch-size experiment only, through the Hibernate Session behind the EntityManager (Session.setFetchBatchSize(25)), so the mapping and the global settings stay unchanged and the naive experiment still runs 101 statements. @BatchSize on the collection or hibernate.default_batch_fetch_size would change every query in the application, which is why this lab does not use them."
+    },
+    {
+      "title": "DTO projections",
+      "body": "Sometimes the screen only needs a few columns, not entities. The JPQL constructor expression SELECT new com.javadeeplab.database.nplusone.dto.OrderLineCount(o.id, count(l)) FROM LabOrder o LEFT JOIN o.lines l GROUP BY o.id ORDER BY o.id asks the database to group the lines per order and return 100 rows of (order id, line count). The join and the count run inside the database in one statement, and Hibernate calls the record constructor with the two columns of each row. No LabOrder or LabOrderLine entity is created or stored in the persistence context, so there are no lazy collections to initialize and nothing for dirty checking to track: the sum of the counts is 200 lines in 1 statement. A DTO projection also returns only the columns the use case needs, which saves memory and avoids loading data that is never read."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "naive-loop",
+      "title": "A lazy collection in a loop runs 1 + 100 queries",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Load all 100 orders with SELECT o FROM LabOrder o ORDER BY o.id inside a read-only transaction, then call lines.size() on every order and sum the results. The first SELECT returns the 100 orders with their lazy lines collections uninitialized, and each of the 100 lines.size() calls runs its own SELECT on lab_n1_order_line by order_id. The datasource-proxy records 101 SQL statements, the orders loaded is 100 and the order lines loaded is 200. The trace note carries the statement count and the first three SQL strings in data.queries, and the Calculations tab lists the facts.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "load 100 orders and touch the lazy lines collection of each order in a loop",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/n-plus-one/naive-loop",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The naive loop loaded 100 orders with 1 SELECT and then ran 100 more SELECT statements, one for each order's lines collection, for 101 statements in total, while loading 100 orders and 200 order lines.",
+        "why": "LabOrder.lines is mapped LAZY, so the order query does not load the lines. Every first access to a collection that is not initialized triggers a SELECT filtered by that order's id; the loop visits all 100 orders, so one parent query is followed by 100 child queries.",
+        "underTheHood": "The service runs SELECT o FROM LabOrder o ORDER BY o.id through the EntityManager inside a read-only TransactionTemplate. Hibernate returns 100 managed LabOrder instances whose lines are uninitialized PersistentBag proxies. The service then calls order.getLines().size() for each order; the first call on each bag runs SELECT ... FROM lab_n1_order_line WHERE order_id = ? through datasource-proxy, which records one SQL trace event per statement. Before the transaction it took the SQL count of the trace context, after it subtracts the baseline, and the difference is 101.",
+        "alternative": "The four other experiments in this lab fix the same loop: JOIN FETCH and @EntityGraph initialize the collections inside the order query (1 statement), session batch fetching groups the lazy loads into IN queries of 25 orders (5 statements), and a DTO projection groups and counts in the database without loading entities (1 statement).",
+        "productionRisk": "N+1 is invisible in a small test with 3 rows and becomes 100 or 10 000 extra round trips in production, each with network latency, connection pool time and query parsing. It often hides behind one line in a mapper or serializer that iterates a collection, and open-in-view makes it work on the web layer while still paying the cost. Watch the SQL count of a request in the trace and fail tests that assert it.",
+        "interviewAngle": "What is the N+1 problem and how do you spot it in an ORM query log?"
+      }
+    },
+    {
+      "id": "join-fetch",
+      "title": "JOIN FETCH loads everything in one query",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Load the same 100 orders with SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines ORDER BY o.id and sum lines.size() over them. Hibernate joins lab_n1_order_line in the order query itself, so the lines collections are already initialized and the loop runs no extra SQL. The datasource-proxy records 1 SQL statement, 100 orders and 200 order lines.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "load 100 orders with LEFT JOIN FETCH o.lines and sum the lines in a loop",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/n-plus-one/join-fetch",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The JOIN FETCH query loaded 100 orders and their 200 lines with 1 SQL statement; summing lines.size() in the loop ran no additional SQL.",
+        "why": "LEFT JOIN FETCH o.lines tells Hibernate to include the associated lines in the same SELECT. The JDBC result has one row per (order, line) pair, 200 rows, and Hibernate builds 100 LabOrder instances with initialized collections. DISTINCT collapses the duplicate order rows back to 100 entities.",
+        "underTheHood": "The service runs the JPQL SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines ORDER BY o.id inside the read-only transaction. Hibernate generates one SQL statement that joins lab_n1_order and lab_n1_order_line, reads 200 rows and hydrates the already-initialized lines collections. The loop then only reads the collection sizes in memory, so the SQL count delta is 1.",
+        "alternative": "@EntityGraph on a repository method is the declarative way to ask for the same fetch plan, and a DTO projection with a GROUP BY asks the database for counts without entities. JOIN FETCH is the direct fix when the caller needs the entities and the whole collection.",
+        "productionRisk": "A collection fetch join multiplies the rows: 1 order with 1 000 lines returns 1 000 rows, and two collection fetch joins in one query produce a Cartesian product of rows. You also cannot paginate at the database level over a collection fetch join without Hibernate warning and reading every row into memory to apply the limit in Java. Fix large or paginated cases with @BatchSize, a second query by ids, or a DTO projection.",
+        "interviewAngle": "How does JOIN FETCH fix N+1, and why do you add DISTINCT when fetching a collection?"
+      }
+    },
+    {
+      "id": "entity-graph",
+      "title": "@EntityGraph loads the lines in one query",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Call the repository method findAllWithLines(), which declares @EntityGraph(attributePaths = \"lines\") on SELECT DISTINCT o FROM LabOrder o ORDER BY o.id, and sum lines.size() over the 100 returned orders. Spring Data hands the fetch plan to Hibernate, Hibernate adds the join to the order query, and the loop runs no extra SQL: 1 SQL statement, 100 orders and 200 order lines.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "load 100 orders through the @EntityGraph repository method and sum the lines in a loop",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/n-plus-one/entity-graph",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The @EntityGraph repository method loaded 100 orders with their 200 lines using 1 SQL statement, and the loop ran no additional SQL.",
+        "why": "@EntityGraph(attributePaths = \"lines\") tells Spring Data which association to fetch eagerly for this method only. Spring Data applies it to the query as a JPA fetch plan hint, and Hibernate translates the fetch plan into a join to lab_n1_order_line in the order query, leaving every lines collection initialized.",
+        "underTheHood": "LabOrderRepository.findAllWithLines() is a Spring Data JPA proxy. When the service calls it inside the read-only transaction, Spring Data builds the query from @Query or the method name, adds the entity graph as a jakarta.persistence.fetchgraph or loadgraph hint, and Hibernate executes one SELECT with a left join. The loop then reads the initialized collections in memory, so the SQL count delta is 1.",
+        "alternative": "JPQL LEFT JOIN FETCH in the query fixes the same method at the query level, and @NamedEntityGraph declares the same fetch plan on the entity for reuse in several repositories. Batch fetching keeps the queries separate but reduces their number, which is preferable when you cannot join a collection in one query.",
+        "productionRisk": "An entity graph applied to a paginated repository method has the same row-multiplication problem as a join fetch: 1 order with 1 000 lines returns 1 000 rows. A fetch graph also silently stops applying when the query is changed to a projection or when the attribute path name is wrong, so assert the statement count in a test. Prefer an explicit fetch plan per use case over making associations EAGER.",
+        "interviewAngle": "What does @EntityGraph(attributePaths = ...) do, and how does it differ from making the association EAGER?"
+      }
+    },
+    {
+      "id": "batch-size",
+      "title": "Batch fetching loads lines in groups",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Call setFetchBatchSize(25) on the Hibernate Session behind the EntityManager for this transaction only, then run the same SELECT o FROM LabOrder o ORDER BY o.id and the same loop over lines.size(). Hibernate collects up to 25 orders and initializes their lines with one SELECT ... WHERE order_id IN (...) per group (on PostgreSQL WHERE order_id = any (?)): 4 groups plus the order query, so 1 + 4 = 5 SQL statements for 100 orders and 200 order lines.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "set the session fetch batch size to 25, load 100 orders and sum the lines in a loop",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/n-plus-one/batch-size",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "With Session.setFetchBatchSize(25), the order query ran 1 SELECT and the loop initialized all 100 lines collections with 4 IN queries, for 5 SQL statements in total, 100 orders and 200 order lines.",
+        "why": "Batch fetching makes Hibernate initialize a whole group of uninitialized collections together. When the loop touches the first order's lines, Hibernate finds up to 25 orders of the same type in the persistence context whose lines are not loaded and runs one query with an IN list of their ids. 100 orders divide into ceil(100 / 25) = 4 batches.",
+        "underTheHood": "The service unwraps the Hibernate Session from the EntityManager and calls setFetchBatchSize(25) before the order query. The mapping, the query and the loop are identical to the naive experiment; only the session setting changed, and because every experiment starts its own transaction and session it does not leak to the naive experiment. Hibernate issues the order SELECT first and then, as the loop touches the collections, four SELECT statements whose IN list holds 25 order ids each, so the SQL count delta is 5.",
+        "alternative": "@BatchSize(size = 25) on the collection or hibernate.default_batch_fetch_size sets the same batch size globally for that association or application, at the cost of changing every query. JOIN FETCH and @EntityGraph fetch everything in one statement when the whole parent page is loaded; batch fetching is useful when related entities are reached at different depths and one join would multiply rows.",
+        "productionRisk": "Batch fetching reduces N+1 to N/batch queries but does not remove them: a batch size that is too small still leaves many round trips, and one that is too large can create very long IN lists and large parameter counts. The default batch size from hibernate.default_batch_fetch_size also applies to lazy proxies, which can load more data than a request needs.",
+        "interviewAngle": "How does hibernate batch fetching differ from JOIN FETCH, and when would you choose it?"
+      }
+    },
+    {
+      "id": "dto-projection",
+      "title": "A DTO projection needs no entities",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Run the constructor-expression query SELECT new com.javadeeplab.database.nplusone.dto.OrderLineCount(o.id, count(l)) FROM LabOrder o LEFT JOIN o.lines l GROUP BY o.id ORDER BY o.id and sum the counts. The database joins and groups the lines per order in 1 SQL statement and returns 100 rows whose counts add up to 200 order lines. No LabOrder or LabOrderLine entity is loaded, so there is no lazy collection to initialize.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run the OrderLineCount constructor-expression projection and sum the line counts",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/n-plus-one/dto-projection",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The DTO projection returned 100 OrderLineCount rows with counts summing to 200 lines using 1 SQL statement, and no entity was loaded into the persistence context.",
+        "why": "The JPQL constructor expression selects o.id and count(l) with a GROUP BY o.id, so Hibernate sends one SQL query that counts the lines in the database and calls the OrderLineCount record constructor for each row. Because the query selects a DTO and not an entity, Hibernate does not create LabOrder or LabOrderLine instances, and there is no lazy collection to trigger more queries.",
+        "underTheHood": "The service runs entityManager.createQuery(LINE_COUNTS, OrderLineCount.class).getResultList() inside the read-only transaction. Hibernate translates the constructor expression into one SELECT with a left join and a GROUP BY on lab_n1_order.id and reads 100 rows from the JDBC result set, constructing one immutable OrderLineCount per row. The service sums lineCount() over the list, so the SQL count delta is 1 and the total of the counts is 200.",
+        "alternative": "An interface-based closed projection (a repository method returning an interface with getId() and getLineCount()) produces the same single grouped query. When the caller really needs the entities and their lines, JOIN FETCH or @EntityGraph are the fixes; a DTO is best when only a few columns are displayed or counted.",
+        "productionRisk": "A DTO projection cannot be passed back to repository.save() and is not managed, so it is read-only by design; that is usually what a report or list screen wants. Remember that a constructor expression requires a matching constructor signature and types, which the compiler cannot check inside the JPQL string, so a DTO experiment should assert the row count and totals. Return only the columns needed: fewer columns mean less memory and faster hydration than loading full entities.",
+        "interviewAngle": "Why can a DTO projection avoid the N+1 problem entirely, and when would you still prefer entities?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment runs inside a read-only TransactionTemplate against the real Hibernate session on PostgreSQL, loads all 100 seeded orders sorted by id and sums the lines of each order, so the seeded lab_n1_order and lab_n1_order_line rows never change. Every experiment records one OBSERVED NOTE whose className is com.javadeeplab.database.nplusone.service.impl.NPlusOneLabServiceImpl, whose methodName is the experiment method (naiveLoop, joinFetch, entityGraph, batchSize, dtoProjection) and whose data.queries is {\"strategy\":\"<slug>\",\"statements\":<n>,\"sample\":[...]} where statements is the real number of SQL statements datasource-proxy recorded for this request during the experiment and sample holds up to the first three SQL strings, each at most 300 characters. A final OBSERVED NOTE carries data.calculations with three rows, each exact only when the observed value equals the expected one: SQL statements is 101 for naive-loop (1 + 100, the BREAK), 1 for join-fetch, 1 for entity-graph, 5 for batch-size (1 + ceil(100 / 25)) and 1 for dto-projection; orders loaded is 100 and order lines loaded is 200 for every experiment. Its status is SUCCESS when all rows are exact and INFO otherwise.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.nplusone.entity.LabOrder",
+    "com.javadeeplab.database.nplusone.entity.LabOrderLine",
+    "com.javadeeplab.database.nplusone.model.NPlusOneLabExperiment",
+    "com.javadeeplab.database.nplusone.dto.NPlusOneLabResult",
+    "com.javadeeplab.database.nplusone.dto.OrderLineCount",
+    "com.javadeeplab.database.nplusone.repository.LabOrderRepository",
+    "com.javadeeplab.database.nplusone.controller.NPlusOneLabController",
+    "com.javadeeplab.database.nplusone.service.NPlusOneLabService",
+    "com.javadeeplab.database.nplusone.service.impl.NPlusOneLabServiceImpl",
+    "com.javadeeplab.database.nplusone.service.impl.TraceSqlCounter"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the N+1 query problem and how does it show up when loading 100 orders with their lines?",
+      "answer": "One query loads the 100 parent orders, and if their lines collection is LAZY and the code touches it for every order, Hibernate runs one SELECT per order to load its lines: 1 + 100 = 101 statements. It shows up in the SQL log as the same child query repeated with different parent id parameters.",
+      "followUps": [
+        "Which mapping setting makes the lines collection load on first access instead of with the orders?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Compare JOIN FETCH, @EntityGraph, batch fetching and a DTO projection as ways to remove N+1.",
+      "answer": "JOIN FETCH adds a join to the entity query so orders and lines load in one statement; DISTINCT collapses the 200 joined rows to 100 orders. @EntityGraph declares the same fetch plan on a repository method so Spring Data passes it to Hibernate as a hint. Batch fetching keeps the lazy mapping and groups collection loads into IN queries: with a batch size of 25, 100 orders need 4 batches, so 1 + 4 = 5 statements. A DTO projection selects grouped counts into a record in one statement and loads no entities at all.",
+      "followUps": [
+        "How many statements does each of the four fixes run for 100 orders with a batch size of 25?",
+        "Why does a collection fetch join conflict with database pagination?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How would you detect and prevent N+1 regressions in a production Spring Data JPA application?",
+      "answer": "Detect it by counting SQL statements per request or test: enable SQL logging or StatementInspector, assert the count in integration tests around the hot endpoints, and watch connection pool metrics for a burst of short queries. Prevent it by making associations LAZY, choosing an explicit fetch plan per use case (JOIN FETCH or @EntityGraph for entity graphs, DTO projections for read models), using batch fetching only where joins would multiply rows, and keeping open-in-view off so lazy loads fail loudly instead of hiding in the view. Paginated endpoints should never rely on a collection fetch join; use a first query for the page of parents and a second query for their children by ids.",
+      "followUps": [
+        "What is the row-multiplication risk of combining two collection fetch joins?",
+        "Why does a global default_batch_fetch_size need care?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the statement count",
+      "description": "For 100 orders with 2 lines each, how many SQL statements do the naive loop, JOIN FETCH, @EntityGraph, batch fetching with a batch size of 25 and a DTO projection each run?",
+      "hint": "Count the parent query first, then how many groups of children each strategy needs.",
+      "solution": "Naive loop: 1 + 100 = 101. JOIN FETCH: 1. @EntityGraph: 1. Batch fetching with size 25: 1 + ceil(100 / 25) = 1 + 4 = 5. DTO projection: 1."
+    },
+    {
+      "title": "Fix a paginated N+1",
+      "description": "An endpoint pages 20 orders per page and each order has 500 lines, and the response needs the orders and their lines. Why is JOIN FETCH a poor fix here and what would you do instead?",
+      "hint": "Think about how many result rows one order with 500 lines produces and what LIMIT would do to them.",
+      "solution": "JOIN FETCH over a collection multiplies rows (20 orders with 500 lines = 10 000 rows) and breaks database pagination because the limit applies to joined rows, not orders. Load the 20 orders first, then load their lines with a second query WHERE order_id IN (:ids), or use a DTO projection if the response only needs counts or a few columns."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Explain why a lazy @OneToMany collection touched in a loop over 100 orders runs 101 SQL statements.",
+    "Name JOIN FETCH, @EntityGraph, batch fetching and a DTO projection and the statement count each produces.",
+    "Explain what DISTINCT does for a collection fetch join and when a DTO projection is the better fix."
+  ],
+  "resettable": false
+}

@@ -80,5 +80,7 @@
   "/groups/8/modules/2/description": "İlerleme, spaced repetition",
   "/groups/9/title": "Veritabanı ve Transaction'lar",
   "/groups/9/modules/0/title": "JPA & Hibernate",
-  "/groups/9/modules/0/description": "Entity lifecycle: gerçek PostgreSQL üzerinde persist, flush, detach, merge, remove ve dirty checking"
+  "/groups/9/modules/0/description": "Entity lifecycle: gerçek PostgreSQL üzerinde persist, flush, detach, merge, remove ve dirty checking",
+  "/groups/9/modules/1/title": "N+1 Sorguları ve Fetching",
+  "/groups/9/modules/1/description": "N+1 sorguları: gerçek PostgreSQL üzerinde sayılan lazy koleksiyonlar, JOIN FETCH, @EntityGraph, batch fetching ve DTO projection"
 }
