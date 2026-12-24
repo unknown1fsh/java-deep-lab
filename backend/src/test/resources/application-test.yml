@@ -1,5 +1,12 @@
 # Test profile: the datasource comes from Testcontainers (default) or, with ./mvnw test -Plocal-db,
 # from the local <JDL_DB_NAME>_test database — see LocalTestDatabase in the test sources (issue #5).
+spring:
+  datasource:
+    hikari:
+      # Spring caches one context per distinct test configuration, each with its own pool. With the default 10
+      # connections a dozen cached contexts exhaust PostgreSQL's max_connections (100) in CI.
+      maximum-pool-size: 4
+      minimum-idle: 1
 logging:
   level:
     root: WARN

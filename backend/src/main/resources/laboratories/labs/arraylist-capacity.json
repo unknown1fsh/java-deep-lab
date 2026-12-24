@@ -1,0 +1,245 @@
+{
+  "id": "arraylist-capacity",
+  "title": "ArrayList Capacity Lab",
+  "category": "Collections",
+  "difficulty": "Beginner",
+  "status": "AVAILABLE",
+  "description": "Model how java.util.ArrayList allocates and copies its backing array: the first add allocates 10, every later growth is 1.5×, removing never shrinks, and presizing, ensureCapacity and trimToSize control the cost.",
+  "prerequisites": [
+    "HashMap Internals Lab: how a HashMap resizes at its load factor"
+  ],
+  "learningObjectives": [
+    "Explain why new ArrayList<>() has capacity 0 and allocates 10 slots on the first add.",
+    "Compute each growth with oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1) and count the copied elements.",
+    "Distinguish new ArrayList<>(0) from new ArrayList<>() and use new ArrayList<>(n) or ensureCapacity(n) to avoid copies.",
+    "Explain why remove never shrinks an ArrayList and what trimToSize() does."
+  ],
+  "theoryContent": [
+    {
+      "title": "Default capacity and the first add",
+      "body": "new ArrayList<>() does not allocate an array yet: it shares an empty array and reports capacity 0. The first add finds the array full, so it grows to max(10, minCapacity) = 10. That is why the JDK keeps two empty states: the shared default empty array jumps to 10, while an explicit array of length 0 does not."
+    },
+    {
+      "title": "Growth is 1.5× and copies every element",
+      "body": "When the array is full, add calls grow, which computes newCapacity = oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1). For a non-empty array the preferred growth is half the old capacity, so 10 becomes 15, 15 becomes 22 (right shift drops the fraction) and so on. Each growth allocates a new array with Arrays.copyOf and copies every current element. Amortised add is O(1), but a single add that grows is O(n)."
+    },
+    {
+      "title": "Explicit zero capacity grows step by step",
+      "body": "new ArrayList<>(0) holds an explicit empty array. Its first add does not take the default 10 path: the normal formula runs with oldCapacity 0, so newCapacity is just minCapacity = size + 1. The capacities climb 1, 2, 3, 4, 6, 9, 13, and 10 adds copy 25 elements in total. Use new ArrayList<>() when the size is unknown."
+    },
+    {
+      "title": "Presizing and ensureCapacity",
+      "body": "new ArrayList<>(100) allocates an array of 100 slots immediately, so 100 adds neither grow nor copy. ensureCapacity(min) grows a list before any add when min is larger than the capacity, using the same formula (and max(10, min) from the default empty state). It does nothing when min <= capacity, or when the list is still the default empty array and min <= 10."
+    },
+    {
+      "title": "Removing never shrinks, trimToSize does",
+      "body": "remove(size - 1) only decrements size and clears the slot; the backing array keeps its length, because reallocating on every remove would copy the list again and again. trimToSize() explicitly checks size < capacity and replaces the array with Arrays.copyOf(elementData, size): the capacity becomes the size and the remaining elements are copied once."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "default-growth",
+      "title": "Default growth: 10, then 1.5×",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Add 100 Integers to a default new ArrayList<>() and watch the model allocate 10 on the first add, then grow by half each time: 15, 22, 33, 49, 73, 109.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "100 adds to new ArrayList<>()",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/arraylist/default-growth",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The first add allocated 10 slots. Seven allocations ran on adds 1, 11, 16, 23, 34, 50 and 74, taking the capacity 0 → 10 → 15 → 22 → 33 → 49 → 73 → 109 and copying 202 elements in total. The final size was 100.",
+        "why": "ArrayList starts with no backing array, so the first add has to allocate the default 10 slots. When the array is full, each add asks for room for one more element and grows to oldCapacity + max(minGrowth, oldCapacity >> 1): half the old capacity.",
+        "underTheHood": "In JDK 21+ add calls grow when size == elementData.length, and grow calls ArraysSupport.newLength(oldCapacity, minCapacity - oldCapacity, oldCapacity >> 1). Every growth allocates a new array and copies every current element with Arrays.copyOf: 10 + 15 + 22 + 33 + 49 + 73 = 202 copies for 100 adds. Amortised add is O(1), but a single add can be O(n). elementData is private, so the model is SIMULATED and not read by reflection; the real ArrayList check confirms size 100 and last element 99.",
+        "alternative": "When the final count is known, allocate it up front with new ArrayList<>(100) or ensureCapacity(100); avoid guessed capacities that waste memory.",
+        "productionRisk": "A growth copies the whole array inside a single add, creating latency spikes; many lists growing together add memory pressure and garbage collection work.",
+        "interviewAngle": "What capacity does new ArrayList<>() have, and how does it grow when the array is full?"
+      }
+    },
+    {
+      "id": "zero-capacity",
+      "title": "new ArrayList<>(0) grows one by one",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Add 10 Integers to new ArrayList<>(0): an explicit empty array takes the 1.5× formula from 0, so the allocations are 1, 2, 3, 4, 6, 9 and 13.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "10 adds to new ArrayList<>(0)",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/arraylist/zero-capacity",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The capacity started at 0 as an explicit array, so the first growth gave 1 instead of 10. Seven allocations ran on adds 1, 2, 3, 4, 5, 7 and 10: 0 → 1 → 2 → 3 → 4 → 6 → 9 → 13, copying 25 elements in total.",
+        "why": "new ArrayList<>() and new ArrayList<>(0) both start at capacity 0, but the JDK treats them as two different empty states. Only the default empty list jumps to 10 on the first add; an explicit array of length 0 grows with oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1), which from 0 is just minCapacity = size + 1.",
+        "underTheHood": "grow tests oldCapacity > 0 || elementData != DEFAULTCAPACITY_EMPTY_ELEMENTDATA. new ArrayList<>(0) uses EMPTY_ELEMENTDATA, so the formula runs: 0 → 1, 1 → 2, 2 → 3, 3 → 4, 4 → 6, 6 → 9, 9 → 13. Seven tiny arrays and 25 copied elements for only 10 adds show how expensive an explicit zero is for small lists.",
+        "alternative": "Use new ArrayList<>() when the size is unknown so the first add gives 10 slots at once; pass new ArrayList<>(n) only when n is a realistic estimate.",
+        "productionRisk": "Small explicit capacities trigger many copies on short-lived lists; in hot paths this multiplies allocations and garbage.",
+        "interviewAngle": "Do new ArrayList<>() and new ArrayList<>(0) behave the same on the first add? Why or why not?"
+      }
+    },
+    {
+      "id": "give-it-a-capacity",
+      "title": "Fix: give it a capacity",
+      "kind": "FIX",
+      "teachingStep": "EXECUTE",
+      "description": "Run 100 adds into new ArrayList<>(100), then into new ArrayList<>() after ensureCapacity(100), and check that both allocate once and copy nothing.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "100 adds to new ArrayList<>(100)",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/arraylist/presized",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "ensureCapacity(100), then 100 adds",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/arraylist/ensure-capacity",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "new ArrayList<>(100) started at capacity 100 and all 100 adds fit: no growth and 0 copies. ensureCapacity(100) on a default list allocated capacity 100 before the first add: one allocation, 0 copies, and the 100 adds that followed never grew.",
+        "why": "Both fixes give the list its array up front. The presized constructor allocates exactly n slots; ensureCapacity(min) grows immediately when min is larger than the capacity, using the same formula oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1), which from the default empty state is max(10, min).",
+        "underTheHood": "ensureCapacity does nothing when minCapacity <= 0, when it is not larger than the current capacity, or when the list still has the default empty array and minCapacity <= 10. For min 100 on new ArrayList<>(), grow(100) allocates max(10, 100) = 100 slots and copies 0 elements because the list is still empty.",
+        "alternative": "Prefer new ArrayList<>(expectedSize) when the count is known, or ensureCapacity(n) when the list already exists; keep the estimate close to the real size.",
+        "productionRisk": "Sizing too small still grows and copies; sizing far too large wastes heap for every instance, so estimate from the data or measure.",
+        "interviewAngle": "How do new ArrayList<>(n) and ensureCapacity(n) avoid the copies of a growing list, and what do they cost?"
+      }
+    },
+    {
+      "id": "trim-to-size",
+      "title": "Removing does not shrink",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Add 100 Integers to a default list, remove 90 from the end, then call trimToSize() and watch capacity stay 109 after the removes and drop to 10 only on trim.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "100 adds, 90 removes, then trimToSize()",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/arraylist/trim-to-size",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The 100 adds grew the list to capacity 109 and copied 202 elements. Removing 90 elements left size 10 with capacity still 109. trimToSize() allocated a new array of 10 and copied the 10 remaining elements, so the totals became 8 allocations and 212 copies.",
+        "why": "remove only decrements size and clears the slot; it never reallocates, because shrinking on every remove would copy the array again and again. trimToSize is the explicit request to shrink the backing array to the current size.",
+        "underTheHood": "After remove(size - 1) the backing array still has length 109. trimToSize checks size < elementData.length and assigns Arrays.copyOf(elementData, size), which allocates a 10-slot array and copies 10 elements. Trimming a list that is already full is a no-op; trimming an empty list replaces the array with the shared empty array.",
+        "alternative": "Call trimToSize() after a large batch of removals if memory matters, but not after every remove; for a fresh list, size it correctly from the start.",
+        "productionRisk": "A list that once held many elements keeps its array after removals, so caches or batch results retain memory until trimToSize() or the list is discarded.",
+        "interviewAngle": "Does ArrayList shrink when you call remove? What does trimToSize() do and when would you call it?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario replays a short script of operations on a small SIMULATED model of ArrayList's capacity growth and traces one note with every array allocation, its copy count and the taught totals in the Calculations tab. A final OBSERVED note replays the same script on a real java.util.ArrayList in the server JVM and checks its size and last element against the model. The model is simulated because elementData is private and is not read by reflection.",
+  "expectedErrors": [],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.collections.arraylist.service.impl.CapacityModel",
+    "com.javadeeplab.collections.arraylist.service.impl.ArrayListExamples",
+    "com.javadeeplab.collections.arraylist.service.impl.ArrayListServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the initial capacity of new ArrayList<>(), and what happens on the first add?",
+      "answer": "It has no backing array yet, so the capacity is 0. The first add finds it full and allocates an array of max(10, minCapacity) = 10 slots. new ArrayList<>(0) is different: its explicit empty array grows to 1 on the first add instead.",
+      "followUps": [
+        "Why does ArrayList keep two different empty arrays?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How does ArrayList grow when its array is full, and what is the cost of add?",
+      "answer": "It computes newCapacity = oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1), which is at least 1.5× the old capacity. It then allocates a new array and copies every element with Arrays.copyOf. Amortised add is O(1), but a single add that triggers a growth is O(n).",
+      "followUps": [
+        "Why is adding n elements O(n) in total?",
+        "How do you avoid the copies when you know the final size?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Does remove shrink an ArrayList? What does trimToSize() do?",
+      "answer": "No. remove only decrements size and clears the slot, so the backing array keeps its capacity. trimToSize() allocates a new array of exactly size elements and copies the remaining elements into it; it is a no-op when size equals capacity.",
+      "followUps": [
+        "When would calling trimToSize() after every remove be a bad idea?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Count the copies",
+      "description": "A default new ArrayList<>() receives 100 Integer adds. How many times does it grow, what is the final capacity and how many elements are copied in total?",
+      "hint": "Start with 0 → 10 on the first add, then add half of the old capacity (rounded down) each time.",
+      "solution": "Seven growths happen on adds 1, 11, 16, 23, 34, 50 and 74 with capacities 0 → 10 → 15 → 22 → 33 → 49 → 73 → 109. The copies are 0 + 10 + 15 + 22 + 33 + 49 + 73 = 202 elements."
+    },
+    {
+      "title": "Zero or default?",
+      "description": "Two lists, new ArrayList<>() and new ArrayList<>(0), each receive 10 adds. Which one ends with the larger capacity and which one copies more elements?",
+      "hint": "The two constructors create different empty states in the JDK.",
+      "solution": "new ArrayList<>() grows 0 → 10 on the first add and copies nothing (capacity 10, 0 copies). new ArrayList<>(0) grows 1, 2, 3, 4, 6, 9, 13 and copies 25 elements, so it ends with the larger capacity 13 but pays 25 copies for 10 adds."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Run the default growth scenario and say how capacity goes from 0 to 10 and then grows by half each time.",
+    "Explain why new ArrayList<>(0) grows differently from new ArrayList<>() and how presizing or ensureCapacity avoids copies.",
+    "Say why removing never shrinks an ArrayList and what trimToSize() copies."
+  ],
+  "resettable": false
+}

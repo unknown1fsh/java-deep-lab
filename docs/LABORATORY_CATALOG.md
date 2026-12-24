@@ -82,6 +82,19 @@ CO-01 models `java.util.HashMap`'s put path in a small `BucketTable`: hash sprea
 
 See the [definition](../backend/src/main/resources/laboratories/labs/hashmap-internals.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/hashmap-internals.tr.json).
 
+## ArrayList Capacity Lab (Collections)
+
+CO-02 models `java.util.ArrayList`'s capacity growth in a small `CapacityModel`: the default first allocation of 10, the 1.5× growth `oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1)`, the explicit-zero `new ArrayList<>(0)` state, `ensureCapacity`, and `trimToSize`. Each experiment is traced as `SIMULATED` with every allocation and the taught totals; a final `OBSERVED` note replays the same script on a real `java.util.ArrayList` in the server JVM and lists its answers in the Calculations tab. The model is simulated because `elementData` is private and is not read by reflection.
+
+| Scenario | Kind | What the model and the real ArrayList show |
+| --- | --- | --- |
+| `default-growth` | BREAK | 100 adds grow 0 → 10 → 15 → 22 → 33 → 49 → 73 → 109 on adds 1, 11, 16, 23, 34, 50, 74 and copy 202 elements |
+| `zero-capacity` | COMPARE | `new ArrayList<>(0)` grows 1, 2, 3, 4, 6, 9, 13 and copies 25 elements, unlike the default first add of 10 |
+| `give-it-a-capacity` | FIX | `new ArrayList<>(100)` and `ensureCapacity(100)` each allocate once and copy 0 elements for 100 adds |
+| `trim-to-size` | COMPARE | 90 removes leave size 10 at capacity 109; `trimToSize()` shrinks to 10 and copies 10 elements |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/arraylist-capacity.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/arraylist-capacity.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

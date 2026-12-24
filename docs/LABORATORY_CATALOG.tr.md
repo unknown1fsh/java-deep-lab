@@ -212,3 +212,15 @@ Tanım: [equals-hashcode.json](../backend/src/main/resources/laboratories/labs/e
 
 Tanım: [hashmap-internals.json](../backend/src/main/resources/laboratories/labs/hashmap-internals.json), Türkçe katman: [hashmap-internals.tr.json](../backend/src/main/resources/laboratories/labs/i18n/hashmap-internals.tr.json).
 
+## ArrayList Capacity Lab (Collections, CO-02)
+
+`java.util.ArrayList`'in kapasite büyümesini küçük bir `CapacityModel` ile modeller: varsayılan olarak ilk add'de 10 ayırma, `oldCapacity + max(minCapacity - oldCapacity, oldCapacity >> 1)` ile 1.5× büyüme, açık sıfırlı `new ArrayList<>(0)` durumu, `ensureCapacity` ve `trimToSize`. Her deney, her ayırmayla ve öğretilen toplamlarla `SİMÜLE` olarak izlenir; son bir `GÖZLEMLENEN` not aynı betiği sunucu JVM'inde gerçek bir `java.util.ArrayList` üzerinde oynatır ve cevaplarını Hesap sekmesinde listeler. `elementData` özel olduğu ve yansıma ile okunmadığı için model simüle edilmiştir.
+
+| Senaryo id | Tür | Modelin ve gerçek ArrayList'in gösterdiği |
+| --- | --- | --- |
+| `default-growth` | BREAK | 100 add, 1, 11, 16, 23, 34, 50, 74. add'lerde 0 → 10 → 15 → 22 → 33 → 49 → 73 → 109 büyür ve 202 eleman kopyalar |
+| `zero-capacity` | COMPARE | `new ArrayList<>(0)` 1, 2, 3, 4, 6, 9, 13 büyür ve 25 eleman kopyalar; varsayılan ilk add'de 10 ayırmanın aksine |
+| `give-it-a-capacity` | FIX | `new ArrayList<>(100)` ve `ensureCapacity(100)` 100 add için birer kez ayırır ve 0 eleman kopyalar |
+| `trim-to-size` | COMPARE | 90 remove, boyutu kapasite 109'da 10 bırakır; `trimToSize()` 10'a küçültür ve 10 eleman kopyalar |
+
+Tanım: [arraylist-capacity.json](../backend/src/main/resources/laboratories/labs/arraylist-capacity.json), Türkçe katman: [arraylist-capacity.tr.json](../backend/src/main/resources/laboratories/labs/i18n/arraylist-capacity.tr.json).

@@ -42,7 +42,8 @@
           "status": "PARTIAL",
           "description": "HashMap buckets and resizing, ArrayList capacity, fail-fast iterators, and Big O",
           "laboratoryIds": [
-            "hashmap-internals"
+            "hashmap-internals",
+            "arraylist-capacity"
           ]
         },
         {
