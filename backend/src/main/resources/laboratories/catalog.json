@@ -96,7 +96,8 @@
           "description": "IoC, bean lifecycle, dependency graph, auto-configuration",
           "laboratoryIds": [
             "bean-graph",
-            "self-invocation"
+            "self-invocation",
+            "mapstruct-generated"
           ]
         },
         {

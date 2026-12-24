@@ -47,6 +47,21 @@ class SourceCodeServiceImplTest {
                 .doesNotContainKeys("if", "return", "new");
     }
 
+    @Test
+    void loadsGeneratedMapStructMapperFromLabSources() {
+        SourceFile file = service.load("com.javadeeplab.ecommerce.product.mapper.ProductMapperImpl");
+
+        assertThat(file.className()).isEqualTo("com.javadeeplab.ecommerce.product.mapper.ProductMapperImpl");
+        assertThat(file.path()).isEqualTo("com/javadeeplab/ecommerce/product/mapper/ProductMapperImpl.java");
+        assertThat(file.content())
+                .contains("class ProductMapperImpl implements ProductMapper")
+                .contains("if ( request == null ) {")
+                .doesNotContain("java.lang.reflect");
+        assertThat(file.methodLines())
+                .containsKeys("toResponse", "toEntity", "updateEntity", "patchEntity")
+                .doesNotContainKeys("if", "else", "return");
+    }
+
     /**
      * CodeQL java/polynomial-redos regression guard: a long word-run followed by a long space-run is the
      * worst case for an ambiguous {@code [\w\s]+\s+} quantifier pair (quadratic backtracking). The

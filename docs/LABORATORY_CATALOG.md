@@ -191,6 +191,18 @@ AOP-01 runs a proxied `GreetingService` in a fresh child context per request, wi
 
 See the [definition](../backend/src/main/resources/laboratories/labs/self-invocation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/self-invocation.tr.json).
 
+## MapStruct Generated Code Lab (Spring Core)
+
+MAP-01 runs the real MapStruct-generated `ProductMapperImpl` on fresh transient objects and never touches a repository or the database. `generated-implementation` inspects the `ProductMapper` bean: after unwrapping the layer-tracing proxy the generated instance is the plain `ProductMapperImpl` class that implements `ProductMapper`, is not an AOP proxy, has no `java.lang.reflect` in its packaged source under `lab-sources/` and starts each mapping method with an `if ( request == null )` check. `update-vs-patch` maps two fresh products with `description` `original` using a request whose description is null: `updateEntity` copies the null over the entity (description null) while `patchEntity` with `NullValuePropertyMappingStrategy.IGNORE` keeps `original`. `ignored-targets` shows that `@Mapping(ignore = true)` keeps `sku` at `SKU-1` after `updateEntity`, and that `toEntity` leaves `category` null and writes `DRAFT` for a null status through `defaultValue`. Every experiment traces an `OBSERVED` note on `ProductMapperImpl` with the mapper method in `methodName` and the mapping steps in `data.mapping`, and a final `OBSERVED` note with the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the generated mapper did |
+| --- | --- | --- |
+| `generated-implementation` | HAPPY | bean is `ProductMapperImpl`, not an AOP proxy, no `java.lang.reflect`, with an `if ( request == null )` check in the generated source |
+| `update-vs-patch` | COMPARE | `updateEntity` sets description to null; `patchEntity` keeps `original` |
+| `ignored-targets` | COMPARE | `sku` stays `SKU-1`; `toEntity` leaves `category` null and sets status `DRAFT` |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/mapstruct-generated.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/mapstruct-generated.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
