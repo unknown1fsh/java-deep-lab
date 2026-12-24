@@ -12,9 +12,7 @@ test('the real application context is drawn as a bean graph with the race contro
     .click()
   await page.getByRole('button', { name: /Run scenario/ }).click()
 
-  await expect(page.getByRole('list', { name: 'Trace events' })).toContainText(
-    '/api/v1/labs/spring-core/beans/application-graph',
-  )
+  await expect(page.getByRole('list', { name: 'Trace events' })).toContainText('/api/v1/labs/spring-core/beans/application-graph')
 
   // The lab opens on the beans tab, which keeps the last observed graph while the final check is selected.
   await expect(page.getByTestId('bean-graph-nodes')).not.toHaveText('0')
