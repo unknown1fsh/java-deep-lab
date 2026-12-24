@@ -97,7 +97,8 @@
           "laboratoryIds": [
             "bean-graph",
             "self-invocation",
-            "mapstruct-generated"
+            "mapstruct-generated",
+            "custom-validation"
           ]
         },
         {

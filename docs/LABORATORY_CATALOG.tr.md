@@ -14,7 +14,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Security (JWT login, RBAC, 401/403 — CRUD lab içinde) | 1 / 5 | 🟡 |
 | Swagger | 1 | 🟡 (yapılandırma hazır, ayrı lab ekranı yok) |
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
-| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab) | 3 | 🟡 |
+| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
 | JPA & Hibernate, Specifications, Transactions, Locking, SQL | 4 | ⬜ |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
@@ -44,7 +44,7 @@ expected (HTTP status, events that must appear), explanation`.
 | 7 | Product CRUD | CRUD | 1 | ✅ |
 | 8 | Partial product update | CRUD | 1 | ✅ (PATCH, dirty fields) |
 | 9 | MapStruct entity-DTO dönüşümü | DTO & Mapping | 1/3 | 🟡 (trace'te mapper katmanı; üretilen kod görüntüleme Phase 3) |
-| 10 | Custom Bean Validation | Validation | 3 | ⬜ (standart constraint'ler ✅) |
+| 10 | Custom Bean Validation | Validation | 3 | ✅ (`custom-validation` lab'ı) |
 | 11 | Dynamic Specification filtering | Specifications | 4 | ⬜ |
 | 12 | Multi-column sorting | CRUD | 1 | ✅ (allowlist'li sort) |
 | 13 | Pagination ve count query | CRUD | 1 | ✅ (SQL console'da count query) |
@@ -328,3 +328,15 @@ MAP-01 gerçek MapStruct üretimi `ProductMapperImpl` sınıfını yeni geçici 
 | `ignored-targets` | COMPARE | `sku` `SKU-1` kalır; `toEntity` `category` alanını null bırakır ve status değerini `DRAFT` yapar |
 
 Tanım: [mapstruct-generated.json](../backend/src/main/resources/laboratories/labs/mapstruct-generated.json), Türkçe katman: [mapstruct-generated.tr.json](../backend/src/main/resources/laboratories/labs/i18n/mapstruct-generated.tr.json).
+
+## Özel Doğrulama Lab'ı (Spring Core)
+
+VAL-01 demo istek record'larını uygulamanın gerçek `jakarta.validation.Validator` beani ile doğrular ve hiçbir repository ya da veritabanına dokunmaz. `custom-constraint`, `SkuRequest(abc-1)` ve `SkuRequest(ABC-1234)` isteklerini `@ValidSku` ile doğrular; `SkuValidator` sınıfı `SkuRule` `@Component` bileşenini Spring'in `SpringConstraintValidatorFactory` sınıfı üzerinden alır: `abc-1`, `sku` özelliğinde `ValidSku` kısıtıyla 1 ihlal verir, `ABC-1234` 0 ihlal verir ve doğrulayıcı örneği `SkuRule` beanini aldığını bildirir. `field-only-dates`, `checkIn` 2027-01-10 ve `checkOut` 2027-01-05 tarihlerinde `@NotNull` taşıyan `FieldOnlyBooking` kaydını doğrular: alan kısıtları yalnızca kendi alanını gördüğü için check-out tarihi check-in tarihinden önce olsa bile 0 ihlal raporlanır. `cross-field-dates`, sınıf düzeyinde `@ValidDateRange` taşıyan `RangeCheckedBooking` kaydını doğrular: `DateRangeValidator` iki tarihi karşılaştırır, varsayılan sınıf düzeyi ihlalini devre dışı bırakıp `checkOut` özelliğinde bir ihlal ekler (`propertyPath` `checkOut`, kısıt `ValidDateRange`) ve geçerli aralık 0 ihlal verir. Her deney, çalışan doğrulayıcı (`SkuValidator`, Hibernate Validator'ın `NotNullValidator` sınıfı ya da `DateRangeValidator`) üzerinde `methodName` değeri `isValid` olan ve ihlalleri `data.violations` içinde taşıyan bir `GÖZLEMLENEN` not ile Hesap sekmesindeki kontrol edilen olgularla son bir `GÖZLEMLENEN` not izler.
+
+| Senaryo id | Tür | Gerçek doğrulayıcının gözlemlediği |
+| --- | --- | --- |
+| `custom-constraint` | HAPPY | `@ValidSku` `abc-1` değerini `sku` üzerinde `ValidSku` ile reddeder, `ABC-1234` değerini kabul eder ve doğrulayıcı `SkuRule` beanini alır |
+| `field-only-dates` | BREAK | her tarihteki `@NotNull` check-out tarihi check-in tarihinden önce olan rezervasyonu kabul eder (0 ihlal) |
+| `cross-field-dates` | FIX | sınıf düzeyindeki `@ValidDateRange` `checkOut` üzerinde `ValidDateRange` ile 1 ihlal raporlar; geçerli aralık 0 ihlal verir |
+
+Tanım: [custom-validation.json](../backend/src/main/resources/laboratories/labs/custom-validation.json), Türkçe katman: [custom-validation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/custom-validation.tr.json).
