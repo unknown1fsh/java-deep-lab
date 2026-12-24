@@ -78,7 +78,7 @@ class BeanGraphLabIntegrationTest {
                 .findFirst()
                 .orElseThrow();
         String serviceId = nodes.stream()
-                .filter(node -> "RaceService".equals(node.get("label")))
+                .filter(node -> "RaceServiceImpl".equals(node.get("label")))
                 .map(node -> (String) node.get("id"))
                 .findFirst()
                 .orElseThrow();

@@ -107,7 +107,8 @@ public class BeanGraphServiceImpl implements BeanGraphService {
     /** Experiment 1: read the real running application context as a graph. */
     private Observed applicationGraph() {
         BeanGraph graph = buildGraph(beanFactory);
-        boolean raceEdge = hasEdgeBetweenLabels(graph, "RaceController", "RaceService");
+        // The controller depends on the RaceService interface; in the running context the bean behind it is the impl.
+        boolean raceEdge = hasEdgeBetweenLabels(graph, "RaceController", Set.of("RaceService", "RaceServiceImpl"));
         boolean allSingleton = graph.nodes().stream().allMatch(node -> "singleton".equals(node.scope()));
         long sensitiveNodes = graph.nodes().stream()
                 .filter(node -> mentionsSensitiveWord(node.id()) || mentionsSensitiveWord(node.label()))
@@ -363,14 +364,14 @@ public class BeanGraphServiceImpl implements BeanGraphService {
         return BeanDefinition.SCOPE_SINGLETON;
     }
 
-    private static boolean hasEdgeBetweenLabels(BeanGraph graph, String fromLabel, String toLabel) {
+    private static boolean hasEdgeBetweenLabels(BeanGraph graph, String fromLabel, Set<String> toLabels) {
         Set<String> fromIds = new LinkedHashSet<>();
         Set<String> toIds = new LinkedHashSet<>();
         for (BeanNode node : graph.nodes()) {
             if (fromLabel.equals(node.label())) {
                 fromIds.add(node.id());
             }
-            if (toLabel.equals(node.label())) {
+            if (toLabels.contains(node.label())) {
                 toIds.add(node.id());
             }
         }
