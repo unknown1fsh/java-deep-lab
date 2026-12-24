@@ -1,0 +1,204 @@
+{
+  "id": "jvm-memory",
+  "title": "Isolated JVM OOM & GC Lab",
+  "category": "JVM & Memory",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run real heap experiments in a separate child JVM started with -Xmx64m and the Serial GC: retain 1 MB arrays until the JVM really throws OutOfMemoryError, drop the references and watch the same 256 MB pass through, and read the real unified GC log to see Pause Young and Pause Full collections. The child is its own OS process, so the server handling the request can never run out of memory.",
+  "prerequisites": [
+    "Pass-by-Value Lab: references, reachability and why reassigning a local variable does not free the object"
+  ],
+  "learningObjectives": [
+    "Explain why an unreachable object can be collected while a reachable list of arrays fills the heap until OutOfMemoryError: Java heap space is thrown.",
+    "Explain why dropping the reference to each 1 MB array lets the Serial GC reclaim memory so the same total allocation succeeds with a 64 MB heap.",
+    "Read unified GC log lines such as Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms and explain what the pause kind, heap sizes and pause time mean.",
+    "Describe why an out-of-memory experiment runs in a separate JVM process with its own -Xmx, a single-run semaphore and a removed JAVA_TOOL_OPTIONS, instead of inside the server JVM."
+  ],
+  "theoryContent": [
+    {
+      "title": "Why the experiment runs in a separate JVM",
+      "body": "An OutOfMemoryError is not an exception you can simply catch and continue from: the heap is full, other threads may already be failing, and a real leak keeps every byte you allocated. The lab therefore never allocates the leaking data in the server. The parent copies the worker's single class file into a temporary directory and starts another java process with -Xmx64m -Xms16m -XX:+UseSerialGC, -XX:MaxMetaspaceSize=32m, -XX:ReservedCodeCacheSize=16m, -Xss256k and -Xlog:gc:stdout. The child has its own heap and its own operating-system memory limit; when it dies, the server keeps serving requests. Only one child may run at a time across the application, and a second request gets 409 instead of starting a second JVM."
+    },
+    {
+      "title": "Reachability, leaks and OutOfMemoryError",
+      "body": "The garbage collector reclaims only objects that are unreachable from GC roots such as local variables in live stack frames and static fields. In the heap-oom experiment the worker adds every new byte[1 MB] to an ArrayList it keeps in a local variable, so each array is reachable from main. Nothing can be collected, the used heap climbs towards the 64 MB bound and, when one more array does not fit, the JVM throws OutOfMemoryError with the message \"Java heap space\". In no-leak the worker allocates the same 256 MB in total but stores each array into a four-slot rolling window. Overwriting a slot removes the last reference to the oldest array, so it becomes garbage and the next young collection frees it. A memory leak in a real service is the same pattern: a long-lived collection such as a cache or a static map keeps growing and never removes entries."
+    },
+    {
+      "title": "What the GC log says",
+      "body": "-Xlog:gc:stdout prints one unified-logging line per collection, for example [0.045s][info][gc] GC(3) Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms. Pause Young is a minor collection that stopped application threads because an allocation failed: Eden, the young generation, was full, so the Serial GC marked reachable objects, copied the survivors and cleared the rest. Pause Full collects the whole heap including the old generation and takes much longer; with a nearly full live heap it frees almost nothing. 4M->0M(15M) means 4 MB used before, 0 MB used after and 15 MB committed heap capacity. The last number is the stop-the-world pause time. The lab counts Young and Full pauses and sums their milliseconds from these lines; the values are whatever this run really did."
+    },
+    {
+      "title": "Isolation hazards in production",
+      "body": "The production image sets JAVA_TOOL_OPTIONS with -Xmx256m and -XX:+ExitOnOutOfMemoryError. A child process inherits the environment of its parent, so without care the child would get the 256 MB heap instead of 64 MB and would be killed immediately on OOM before the worker could print its message. The runner removes JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS and _JAVA_OPTIONS from the child's environment. A semaphore of one permit bounds the number of children to one, the output buffer keeps only the last 400 lines, and a 20 second timeout destroys a hung child forcibly. This is the same reasoning as running untrusted or memory-hungry work in a separate container with its own memory limit."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "heap-oom",
+      "title": "Retained arrays run out of memory",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Start a child JVM with -Xmx64m in leak mode: allocate 1 MB byte arrays into a list that is kept, print ALLOCATED after each one, and observe the real OutOfMemoryError (Java heap space), the allocated MB and exit code 3.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run MemoryWorker leak in a separate 64 MB JVM",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/jvm/memory/heap-oom",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A separate JVM started with -Xmx64m ran the leak mode, printed ALLOCATED after each 1 MB array and stopped at about 61 arrays. The JVM threw OutOfMemoryError with the message \"Java heap space\"; the worker cleared the list, printed OOM Java heap space and exited with code 3. The server JVM was not touched.",
+        "why": "Every array was still reachable through the list, so the garbage collector could not free any of them. The heap filled to the -Xmx64m limit and the next allocation failed. Clearing the list first gives the JVM enough room to print the message and exit cleanly.",
+        "underTheHood": "The parent copies MemoryWorker.class from its classpath into a temporary directory and starts a second JVM process with unified GC logging enabled (-Xlog:gc:stdout), Serial GC, a 32 MB metaspace cap, a 16 MB code cache and 256 KB thread stacks. The parent reads the merged stdout and stderr line by line, waits up to 20 seconds, records the exit code and deletes the directory. The allocated MB row is checked against 64: the runtime itself needs part of the 64 MB, so 64 arrays can never fit.",
+        "alternative": "A try/catch around the allocation in the server JVM would also catch OutOfMemoryError in theory, but the heap is process-wide: other requests share it, the catch block itself needs memory, and a real leak keeps the arrays alive until the catch. Isolating the experiment in a child process with its own -Xmx keeps the production heap out of reach.",
+        "productionRisk": "A service that accumulates objects in a static map or cache without eviction behaves exactly like this worker: memory grows until OutOfMemoryError and requests fail. The production image also sets -XX:+ExitOnOutOfMemoryError, so the JVM exits instead of limping on; the lab removes JAVA_TOOL_OPTIONS from the child so the child keeps -Xmx64m and reports its OOM instead of dying silently.",
+        "interviewAngle": "Why does a retained list of byte arrays eventually throw OutOfMemoryError: Java heap space, and what would you change to make the same amount of allocation succeed?"
+      }
+    },
+    {
+      "id": "no-leak",
+      "title": "Dropping the reference survives 256 MB",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Run no-leak in the same 64 MB child JVM: allocate 256 x 1 MB arrays in total but keep only the last four, print ALLOCATED periodically, and observe exit code 0, allocated MB 256 and the GC pauses that reclaimed the garbage.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run MemoryWorker no-leak in a separate 64 MB JVM",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/jvm/memory/no-leak",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The same kind of child JVM allocated 256 arrays of 1 MB, reported ALLOCATED every 16 MB up to 256, printed DONE and exited with code 0. The GC log showed many Pause Young and some Pause Full collections, all finishing well within the 20 second timeout.",
+        "why": "Each new array overwrote the oldest slot of a four-entry window, so the array that lost its reference became unreachable and collectable. Live data stayed around 4 MB, far below the 64 MB heap, so every collection had room to reclaim garbage and no allocation ever failed.",
+        "underTheHood": "The worker holds the arrays in a byte[][] of length four and writes to slot (mb - 1) mod 4. The Serial GC runs a young collection when an allocation cannot fit in Eden, copies the few reachable arrays into the survivor space and frees the rest. Because 1 MB arrays are large compared with the young generation here, several collections happen and some promote survivors; the GC log lines are parsed into Young and Full pause counts and total pause milliseconds.",
+        "alternative": "Keeping the whole history in a list is the leak; a bounded window or a cache with eviction and a maximum size is the fix. In real code the same effect comes from removing entries from a cache, closing streams, or using weak references when the cache is only an optimisation.",
+        "productionRisk": "A cache that grows without bound looks harmless in a short test and fails in production after hours or days. Bounding it by size or time to live and monitoring old-generation usage after full GC is how you prevent the heap-oom scenario in a real service.",
+        "interviewAngle": "The same 64 MB heap survives 256 MB of allocations here but not 61 retained MB in heap-oom. What is the difference in terms of reachability?"
+      }
+    },
+    {
+      "id": "gc-log",
+      "title": "Reading a real GC log",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Run gc-log in the 64 MB child JVM: allocate 32 rounds of short-lived garbage, let -Xlog:gc:stdout print the real collections, and parse Pause Young and Pause Full lines into counts and total pause milliseconds.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run MemoryWorker gc-log and parse its unified GC log",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/jvm/memory/gc-log",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The child JVM allocated 32 rounds of 16 half-megabyte arrays that became garbage immediately, printed ROUND after each round and DONE at the end, and exited with code 0. -Xlog:gc:stdout wrote a line for each collection, mostly Pause Young (Allocation Failure) and a few Pause Full lines, and the lab counted the pauses and summed their duration.",
+        "why": "When an allocation cannot be satisfied in Eden, the JVM stops application threads and runs a young collection. The log records the reason, the heap used before and after, the committed heap size and the pause time, which is why it is the first tool to check when a service shows GC pauses in latency graphs.",
+        "underTheHood": "-Xlog:gc:stdout is part of Java unified logging (JEP 158, Java 9+). The gc tag at info level prints one line per stop-the-world collection to stdout, where the parent already reads the worker's own lines. The parser matches GC(number) Pause Young or Pause Full, takes the millisecond value at the end and sums it; the gc-log rows are observations of this particular run, so only the exit code and the fact that at least one pause happened are fixed expectations.",
+        "alternative": "On an older JDK you would use -XX:+PrintGCDetails and parse a free-text format. In production, GC logs are usually written to a file with -Xlog:gc*:file=gc.log:time,uptime,level,tags and read with tools such as GCeasy, GCViewer or JFR recordings instead of stdout.",
+        "productionRisk": "The same Pause Young line appears in production logs; a rising pause time, more frequent Full GC pauses or old generation that stays high after each Full GC is the early warning before an OutOfMemoryError. Alerting on GC pause time and heap after GC catches a leak before the service crashes.",
+        "interviewAngle": "What does GC(4) Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms tell you, and how does it differ from Pause Full?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario starts a separate child JVM with -Xmx64m, -XX:+UseSerialGC and -Xlog:gc:stdout, runs MemoryWorker in leak, no-leak or gc-log mode, records one OBSERVED note with the exact command line (no environment variables) and one OBSERVED result note with the observed facts in the Calculations tab. heap-oom really throws OutOfMemoryError: Java heap space in the child and exits with code 3 after fewer than 64 retained MB; no-leak allocates 256 MB in total with exit code 0 and at least one GC pause; gc-log reports real Young and Full pause counts and total pause milliseconds. A second request while a child is still running receives 409 with errorCode JVM_LAB_BUSY. The server's own heap is never used for the leaking arrays.",
+  "expectedErrors": [
+    "409 JVM_LAB_BUSY",
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.jvm.memory.service.impl.MemoryWorker",
+    "com.javadeeplab.jvm.memory.service.impl.ChildJvmRunner",
+    "com.javadeeplab.jvm.memory.service.impl.WorkerOutputParser",
+    "com.javadeeplab.jvm.memory.service.impl.JvmMemoryServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is a memory leak in Java if the garbage collector frees unreachable objects?",
+      "answer": "A leak is an object that is no longer needed but is still reachable, usually through a long-lived collection, cache or static field. The GC must keep it because something can still read it, so memory grows until the heap is full and the JVM throws OutOfMemoryError.",
+      "followUps": [
+        "Why did the leak mode throw OutOfMemoryError while no-leak did not, even though both allocated about the same total?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What does the GC log line GC(4) Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms mean?",
+      "answer": "GC(4) is the fourth collection, Pause Young is a minor collection, and Allocation Failure is the reason: an allocation could not fit in the young generation. The heap went from 4 MB used before to 0 MB used after, the committed heap size is 15 MB, and application threads were stopped for 0.145 ms. Pause Full would collect the whole heap and take longer.",
+      "followUps": [
+        "Which flag enables this unified logging output in Java 21?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "Why run an out-of-memory experiment in a child process with its own -Xmx instead of catching OutOfMemoryError in the server?",
+      "answer": "The heap is shared by the whole JVM. A leak that fills it affects every request and the catch handler itself may fail to allocate; you also cannot free objects that are intentionally retained. A child process has its own heap, its own limits and exit code, and can be killed on timeout. On top of that the child must not inherit production JVM options like -Xmx256m or -XX:+ExitOnOutOfMemoryError through JAVA_TOOL_OPTIONS, so the runner removes those variables, allows only one child at a time and deletes the temporary class directory afterwards.",
+      "followUps": [
+        "What would happen if the child inherited -XX:+ExitOnOutOfMemoryError from the parent environment?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Rolling window size",
+      "description": "In no-leak the rolling window holds the last four 1 MB arrays. What is the most live data the worker can have at once, and would the experiment still pass with a window of 40 instead of 4?",
+      "hint": "With a 64 MB heap and Serial GC, the live set plus JVM overhead must fit, and the young generation wants room too.",
+      "solution": "At most 4 MB of arrays are reachable at once (plus a few MB the JVM itself uses), which fits comfortably in 64 MB. With a window of 40 up to 40 MB of arrays stay reachable; it still fits under 64 MB, but far fewer arrays are collected as garbage, the heap gets tight and the experiment may slow down or fail depending on the runtime overhead. The smaller the live set, the more garbage each young collection reclaims."
+    },
+    {
+      "title": "Explain the numbers",
+      "description": "In the heap-oom run, the child exits with code 3 after about 61 arrays even though the heap limit is 64 MB. Why is the allocated MB row checked against 64 instead of equal to 64?",
+      "hint": "The heap holds more than your byte arrays.",
+      "solution": "The 64 MB heap also contains the JVM's own Java objects: class metadata references, the list's backing array, strings and the buffers behind System.out. Those need a few MB, so about 61 arrays of 1 MB fit before the next allocation fails. A 64 MB bound can therefore hold fewer than 64 MB of your own arrays."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain why retained 1 MB arrays cause OutOfMemoryError: Java heap space while an unreferenced rolling window survives the same total allocation.",
+    "Read a Pause Young (Allocation Failure) GC line and explain its pause kind, heap sizes and pause time.",
+    "Describe how the lab isolates the child JVM: temporary class directory, -Xmx64m, removed JAVA_TOOL_OPTIONS, one-run semaphore and a 20 second timeout.",
+    "Name production risks of unbounded caches and GC pause trends, and how the lab's 409 JVM_LAB_BUSY response protects the server."
+  ],
+  "resettable": false
+}

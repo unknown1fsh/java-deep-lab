@@ -252,3 +252,15 @@ MJ-02, Java 21–25 özelliklerini gerçekten çalışan JVM'e göre gösterir. 
 | `scoped-values` | HAPPY | Java 25+: `where(key, "alice").run(...)` içeride `alice` okur, dışarıda `isBound` false olur; öncesi: kullanılamaz, Java 25 gerekir |
 
 Tanım: [java-features.json](../backend/src/main/resources/laboratories/labs/java-features.json), Türkçe katman: [java-features.tr.json](../backend/src/main/resources/laboratories/labs/i18n/java-features.tr.json).
+
+## İzole JVM OOM ve GC Lab (JVM & Memory)
+
+JVM-01, tek bir sınıf dosyasının kopyasını tutan geçici bir dizinden ayrı bir alt JVM'i `-Xmx64m -Xms16m -XX:+UseSerialGC ... -Xlog:gc:stdout` ile başlatır; böylece sızdıran kod sunucu JVM'inde hiç çalışmaz. Üretimdeki `-Xmx256m` ve `-XX:+ExitOnOutOfMemoryError` ayarları geçerli olmasın diye `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` ve `_JAVA_OPTIONS` alt sürecin ortamından çıkarılır; tek semaphore aynı anda bir alt sürece izin verir ve ikinci istek `409 JVM_LAB_BUSY` alır. Her deney iki `GÖZLEMLENEN` not izler: birebir komut satırı (ortam değişkenleri olmadan) ve Hesap sekmesindeki ayrıştırılmış olgular.
+
+| Senaryo id | Tür | Alt JVM'in gerçekte yaptığı |
+| --- | --- | --- |
+| `heap-oom` | BREAK | tutulan 1 MB diziler 64 MB heap'i yaklaşık 61 MB'a kadar doldurur, sonra `OutOfMemoryError: Java heap space` ve çıkış kodu 3 |
+| `no-leak` | FIX | aynı 256 MB dört dizilik kayan pencereden geçer; çıkış kodu 0 ve en az bir GC duraklaması |
+| `gc-log` | HAPPY | `Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms` gibi birleşik GC günlük satırları Young, Full ve toplam duraklama ms olarak ayrıştırılır |
+
+Tanım: [jvm-memory.json](../backend/src/main/resources/laboratories/labs/jvm-memory.json), Türkçe katman: [jvm-memory.tr.json](../backend/src/main/resources/laboratories/labs/i18n/jvm-memory.tr.json).
