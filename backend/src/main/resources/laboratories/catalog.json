@@ -63,9 +63,11 @@
           "title": "JVM & Memory",
           "icon": "cpu",
           "phase": 3,
-          "status": "PLANNED",
+          "status": "PARTIAL",
           "description": "Heap and stack, GC, class loading, and isolated JVM experiments with memory leaks and out-of-memory errors",
-          "laboratoryIds": []
+          "laboratoryIds": [
+            "jvm-memory"
+          ]
         },
         {
           "id": "concurrency",

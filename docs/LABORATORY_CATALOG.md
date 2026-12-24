@@ -124,6 +124,19 @@ MJ-02 shows Java 21–25 features according to the JVM that is actually running.
 See the [definition](../backend/src/main/resources/laboratories/labs/java-features.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/java-features.tr.json).
 
 
+## Isolated JVM OOM & GC Lab (JVM & Memory)
+
+JVM-01 starts a separate child JVM with `-Xmx64m -Xms16m -XX:+UseSerialGC ... -Xlog:gc:stdout` from a temporary directory holding a copy of one class file, so the leaking code never runs in the server JVM. `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS` are removed from the child's environment so the production `-Xmx256m` and `-XX:+ExitOnOutOfMemoryError` do not apply; one semaphore allows a single child at a time and a second request gets `409 JVM_LAB_BUSY`. Every experiment traces two `OBSERVED` notes: the exact command line (no environment) and the parsed facts in the Calculations tab.
+
+| Scenario | Kind | What the child JVM really did |
+| --- | --- | --- |
+| `heap-oom` | BREAK | retained 1 MB arrays fill the 64 MB heap to about 61 MB, then `OutOfMemoryError: Java heap space` and exit code 3 |
+| `no-leak` | FIX | the same 256 MB passes through a four-array rolling window with exit code 0 and at least one GC pause |
+| `gc-log` | HAPPY | unified GC log lines such as `Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms` parsed into Young, Full and total pause ms |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/jvm-memory.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/jvm-memory.tr.json).
+
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
