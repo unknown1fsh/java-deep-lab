@@ -41,6 +41,20 @@ JC-02 compares two values with `==` and `equals` in the server JVM. Both answers
 
 See the [definition](../backend/src/main/resources/laboratories/labs/string-pool-integer-cache.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/string-pool-integer-cache.tr.json).
 
+## BigDecimal Money Lab (Java Core)
+
+JC-03 computes money with `double` and with `BigDecimal` in the server JVM. Every value is computed while the code runs; only the expected amounts, what a person writes on paper, are fixed. The Calculations tab lists each expression with its result, its type and the expected amount, and marks the values that differ.
+
+| Scenario | Kind | What the JVM answers |
+| --- | --- | --- |
+| `double-loses-cents` | BREAK | `0.1 + 0.2` is `0.30000000000000004`; ten times `0.10` is `0.9999999999999999` |
+| `bigdecimal-from-a-string` | FIX | `new BigDecimal(0.1)` keeps the binary error; `new BigDecimal("0.1")` and `valueOf` hold exactly `0.1` |
+| `equals-sees-the-scale` | COMPARE | `2.0` and `2.00`: `equals` is false, `compareTo` is 0, a `HashSet` keeps both |
+| `divide-needs-a-rounding-mode` | FIX | `10 / 3` throws `ArithmeticException`; with scale 2 and `HALF_EVEN` it is `3.33` |
+| `half-up-vs-half-even` | COMPARE | rounding `0.125 … 0.155` with `HALF_UP` totals `0.58`, with `HALF_EVEN` `0.56` |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/bigdecimal-money.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/bigdecimal-money.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
