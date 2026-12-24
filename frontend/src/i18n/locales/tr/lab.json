@@ -15,7 +15,8 @@
       "memory": "Bellek",
       "calc": "Hesap",
       "buckets": "Bucket'lar",
-      "pipeline": "Pipeline"
+      "pipeline": "Pipeline",
+      "threads": "Thread'ler"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -33,7 +34,8 @@
       "memory": "Bellek görünümü",
       "calc": "Hesaplar",
       "buckets": "Bucket görünümü",
-      "pipeline": "Pipeline görünümü"
+      "pipeline": "Pipeline görünümü",
+      "threads": "Thread görünümü"
     }
   },
   "dropped": {
@@ -349,6 +351,28 @@
       "MAPPED": "dönüştü",
       "BUFFERED": "tamponlandı",
       "EMITTED": "çıktı"
+    }
+  },
+  "threads": {
+    "emptyTitle": "Henüz thread zaman çizelgesi yok",
+    "emptyBody": "Bir senaryo çalıştır: her eşzamanlılık deneyi thread geçişlerini adım adım kaydeder.",
+    "caption": "Sıra ve thread sütununa göre eşzamanlı çalışma zaman çizelgesi",
+    "step": "Adım",
+    "expected": "Beklenen",
+    "actual": "Gerçekleşen",
+    "lostUpdates": "Kayıp güncelleme",
+    "lostUpdate": "kayıp güncelleme",
+    "raceBanner": "Race condition tespit edildi: {{count}} kayıp güncelleme (beklenen {{expected}}, gerçekleşen {{actual}}).",
+    "legend": "Satırlar thread'ler arasındaki çalışma sırasını gösterir. Başka bir thread'in önceki yazmasıyla aynı değeri yazan işlem kayıp güncelleme olarak vurgulanır.",
+    "actions": {
+      "START": "başla",
+      "READ": "oku",
+      "WAIT": "bekle",
+      "WRITE": "yaz",
+      "LOCK": "kilitle",
+      "UNLOCK": "kilidi aç",
+      "CAS": "CAS",
+      "END": "bitiş"
     }
   }
 }

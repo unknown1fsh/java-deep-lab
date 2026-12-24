@@ -15,7 +15,8 @@
       "memory": "Memory",
       "calc": "Calculations",
       "buckets": "Buckets",
-      "pipeline": "Pipeline"
+      "pipeline": "Pipeline",
+      "threads": "Threads"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -33,7 +34,8 @@
       "memory": "Memory view",
       "calc": "Calculations",
       "buckets": "Buckets",
-      "pipeline": "Pipeline"
+      "pipeline": "Pipeline",
+      "threads": "Threads"
     }
   },
   "dropped": {
@@ -349,6 +351,28 @@
       "MAPPED": "mapped",
       "BUFFERED": "buffered",
       "EMITTED": "emitted"
+    }
+  },
+  "threads": {
+    "emptyTitle": "No thread timeline yet",
+    "emptyBody": "Run a scenario: each concurrency experiment records thread interleaving step by step.",
+    "caption": "Thread interleaving timeline by sequence and lane",
+    "step": "Step",
+    "expected": "Expected",
+    "actual": "Actual",
+    "lostUpdates": "Lost updates",
+    "lostUpdate": "lost update",
+    "raceBanner": "Race condition detected: {{count}} lost update(s) (expected {{expected}}, actual {{actual}}).",
+    "legend": "Rows follow execution sequence order across threads. A write with the same value as an earlier write from another thread is highlighted as a lost update.",
+    "actions": {
+      "START": "start",
+      "READ": "read",
+      "WAIT": "wait",
+      "WRITE": "write",
+      "LOCK": "lock",
+      "UNLOCK": "unlock",
+      "CAS": "CAS",
+      "END": "end"
     }
   }
 }

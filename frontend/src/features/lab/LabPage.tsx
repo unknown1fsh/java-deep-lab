@@ -7,6 +7,7 @@ import {
   Database,
   FileCode,
   GitCompareArrows,
+  GitFork,
   GraduationCap,
   LayoutGrid,
   Lightbulb,
@@ -32,6 +33,7 @@ import { PlayerControls } from './PlayerControls'
 import { ScenarioPanel } from './ScenarioPanel'
 import { SqlConsole } from './SqlConsole'
 import { InterviewPanel, TheoryPanel } from './TheoryPanel'
+import { ThreadView } from './ThreadView'
 import { Timeline } from './Timeline'
 import { TraceStrip } from './TraceStrip'
 import { useSelectedTrace } from './useSelectedTrace'
@@ -57,7 +59,7 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  // null until the user picks a tab: labs with a bucket, pipeline, memory, or calculation view open on it, the rest on the inspector.
+  // null until the user picks a tab: labs with a bucket, pipeline, threads, memory, or calculation view open on it, the rest on the inspector.
   const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
@@ -71,6 +73,7 @@ export function LabPage() {
   const allEvents = trace?.events ?? []
   const hasBuckets = lab.visualizations?.includes('bucket-view') ?? false
   const hasPipeline = lab.visualizations?.includes('pipeline-view') ?? false
+  const hasThreads = lab.visualizations?.includes('thread-view') ?? false
   const hasMemory = lab.visualizations?.includes('memory-view') ?? false
   const hasCalc = lab.visualizations?.includes('calculation-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
@@ -90,6 +93,7 @@ export function LabPage() {
       | 'timeline'
       | 'buckets'
       | 'pipeline'
+      | 'threads'
       | 'memory'
       | 'calc'
       | 'inspector'
@@ -140,7 +144,18 @@ export function LabPage() {
         <div className="h-full bg-surface">
           <Tabs
             value={
-              tab ?? (hasBuckets ? 'buckets' : hasPipeline ? 'pipeline' : hasMemory ? 'memory' : hasCalc ? 'calc' : 'inspector')
+              tab ??
+              (hasBuckets
+                ? 'buckets'
+                : hasPipeline
+                  ? 'pipeline'
+                  : hasThreads
+                    ? 'threads'
+                    : hasMemory
+                      ? 'memory'
+                      : hasCalc
+                        ? 'calc'
+                        : 'inspector')
             }
             onChange={setTab}
             items={[
@@ -167,6 +182,19 @@ export function LabPage() {
                         </>
                       ),
                       content: guard(p('pipeline'), <PipelineView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
+              ...(hasThreads
+                ? [
+                    {
+                      id: 'threads',
+                      label: (
+                        <>
+                          <GitFork /> {t('lab.tabs.threads')}
+                        </>
+                      ),
+                      content: guard(p('threads'), <ThreadView events={visible} index={index} />),
                     },
                   ]
                 : []),
