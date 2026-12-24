@@ -12,7 +12,8 @@
       "theory": "Theory",
       "interview": "Interview",
       "compare": "Compare",
-      "memory": "Memory"
+      "memory": "Memory",
+      "calc": "Calculations"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -27,7 +28,8 @@
       "theory": "Theory",
       "interview": "Interview",
       "compare": "Trace comparison",
-      "memory": "Memory view"
+      "memory": "Memory view",
+      "calc": "Calculations"
     }
   },
   "dropped": {
@@ -296,5 +298,17 @@
     "emptyBody": "Run a scenario: each method call records what the stack and the heap hold.",
     "legend": "Each letter is one object on the heap. Two variables with the same letter hold the same reference.",
     "comparison": "Comparison results"
+  },
+  "calc": {
+    "label": "Values the JVM computed at the selected event",
+    "expression": "Expression",
+    "type": "Type",
+    "value": "JVM result",
+    "expected": "Expected",
+    "match": "matches",
+    "mismatch": "differs",
+    "emptyTitle": "No calculation yet",
+    "emptyBody": "Run a scenario: each experiment records the values the JVM computed.",
+    "legend": "Expected is the amount a person counting money writes on paper. A red row means the JVM result differs from it."
   }
 }

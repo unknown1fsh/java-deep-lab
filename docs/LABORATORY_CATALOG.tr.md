@@ -172,3 +172,15 @@ Her istek iki `Box` nesnesi üzerinde gerçek bir Java metodu çalıştırır; �
 | `intern-returns-the-pooled-string` | FIX | `intern()` havuzdaki nesneyi döndürür, `==` true olur |
 | `compile-time-vs-runtime-concat` | COMPARE | `"ja" + "va"` literale katlanır; `prefix + "va"` yeni bir String üretir |
 | `integer-cache-boundary` | BREAK | `127` iki kez Integer önbelleğinden gelir; varsayılan önbellekte `128` iki nesne verir |
+
+## BigDecimal Money Lab (Java Core, JC-03)
+
+Parayı sunucu JVM'inde `double` ve `BigDecimal` ile hesaplar. Her değer kod çalışırken hesaplanır; yalnızca beklenen tutarlar, yani bir insanın kâğıda yazdığı değerler sabittir. Hesap sekmesi her ifadeyi sonucu, tipi ve beklenen tutarla listeler; farklı olan değerleri işaretler.
+
+| Senaryo id | Tür | JVM'in cevabı |
+|---|---|---|
+| `double-loses-cents` | BREAK | `0.1 + 0.2`, `0.30000000000000004`; on kez `0.10`, `0.9999999999999999` |
+| `bigdecimal-from-a-string` | FIX | `new BigDecimal(0.1)` ikili hatayı korur; `new BigDecimal("0.1")` ve `valueOf` tam olarak `0.1` tutar |
+| `equals-sees-the-scale` | COMPARE | `2.0` ve `2.00`: `equals` false, `compareTo` 0, `HashSet` ikisini de tutar |
+| `divide-needs-a-rounding-mode` | FIX | `10 / 3` `ArithmeticException` fırlatır; ölçek 2 ve `HALF_EVEN` ile `3.33` |
+| `half-up-vs-half-even` | COMPARE | `0.125 … 0.155` tutarları `HALF_UP` ile yuvarlanınca toplam `0.58`, `HALF_EVEN` ile `0.56` |

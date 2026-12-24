@@ -3,6 +3,7 @@ import { useOutletContext, useParams, useSearchParams } from 'react-router'
 import { Group, Panel as ResizablePanel, Separator } from 'react-resizable-panels'
 import {
   BookOpen,
+  Calculator,
   Database,
   FileCode,
   GitCompareArrows,
@@ -16,6 +17,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
 import { useLaboratory } from '@/hooks/queries'
+import { CalculationView } from './CalculationView'
 import { ComparePanel } from './ComparePanel'
 import { DroppedEventsNotice } from './DroppedEventsNotice'
 import { EventInspector } from './EventInspector'
@@ -51,7 +53,7 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  // null until the user picks a tab: labs with a memory view open on it, the rest on the inspector.
+  // null until the user picks a tab: labs with a memory or calculation view open on it, the rest on the inspector.
   const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
@@ -64,6 +66,7 @@ export function LabPage() {
   const scenario = lab.scenarios.find((s) => s.id === scenarioId) ?? lab.scenarios[0] ?? null
   const allEvents = trace?.events ?? []
   const hasMemory = lab.visualizations?.includes('memory-view') ?? false
+  const hasCalc = lab.visualizations?.includes('calculation-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
   const resetKeys = [trace?.traceId, current?.id] as const
   const context = { labId, scenarioId: scenario?.id, traceId: trace?.traceId, eventId: current?.id }
@@ -80,6 +83,7 @@ export function LabPage() {
       | 'player'
       | 'timeline'
       | 'memory'
+      | 'calc'
       | 'inspector'
       | 'sql'
       | 'source'
@@ -127,7 +131,7 @@ export function LabPage() {
       <ResizablePanel defaultSize="30%" minSize="280px">
         <div className="h-full bg-surface">
           <Tabs
-            value={tab ?? (hasMemory ? 'memory' : 'inspector')}
+            value={tab ?? (hasMemory ? 'memory' : hasCalc ? 'calc' : 'inspector')}
             onChange={setTab}
             items={[
               ...(hasMemory
@@ -140,6 +144,19 @@ export function LabPage() {
                         </>
                       ),
                       content: guard(p('memory'), <MemoryView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
+              ...(hasCalc
+                ? [
+                    {
+                      id: 'calc',
+                      label: (
+                        <>
+                          <Calculator /> {t('lab.tabs.calc')}
+                        </>
+                      ),
+                      content: guard(p('calc'), <CalculationView events={visible} index={index} />),
                     },
                   ]
                 : []),

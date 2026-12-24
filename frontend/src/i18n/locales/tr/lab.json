@@ -12,7 +12,8 @@
       "theory": "Teori",
       "interview": "Mülakat",
       "compare": "Karşılaştır",
-      "memory": "Bellek"
+      "memory": "Bellek",
+      "calc": "Hesap"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -27,7 +28,8 @@
       "theory": "Teori",
       "interview": "Mülakat",
       "compare": "Trace karşılaştırması",
-      "memory": "Bellek görünümü"
+      "memory": "Bellek görünümü",
+      "calc": "Hesaplar"
     }
   },
   "dropped": {
@@ -296,5 +298,17 @@
     "emptyBody": "Bir senaryo çalıştır: her metot çağrısı stack ve heap'in içeriğini kaydeder.",
     "legend": "Her harf heap'teki bir nesnedir. Aynı harfi taşıyan iki değişken aynı referansı tutar.",
     "comparison": "Karşılaştırma sonuçları"
+  },
+  "calc": {
+    "label": "Seçili olayda JVM'in hesapladığı değerler",
+    "expression": "İfade",
+    "type": "Tip",
+    "value": "JVM sonucu",
+    "expected": "Beklenen",
+    "match": "tutuyor",
+    "mismatch": "farklı",
+    "emptyTitle": "Henüz hesap yok",
+    "emptyBody": "Bir senaryo çalıştır: her deney JVM'in hesapladığı değerleri kaydeder.",
+    "legend": "Beklenen, parayı sayan birinin kâğıda yazdığı tutardır. Kırmızı satır, JVM sonucunun ondan farklı olduğunu gösterir."
   }
 }

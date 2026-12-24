@@ -1,0 +1,288 @@
+{
+  "id": "bigdecimal-money",
+  "title": "BigDecimal Money Lab",
+  "category": "Java Core",
+  "difficulty": "Beginner",
+  "status": "AVAILABLE",
+  "description": "Compute money with double and with BigDecimal in a real JVM, and see where double loses cents, where BigDecimal surprises, and how to round without bias.",
+  "prerequisites": [
+    "String Pool & Integer Cache Lab: == versus equals"
+  ],
+  "learningObjectives": [
+    "Explain why double cannot store most decimal amounts exactly.",
+    "Build a BigDecimal from a String or valueOf, never from a double literal.",
+    "Tell apart BigDecimal.equals from compareTo and know which one a HashSet uses.",
+    "Give every division a scale and a rounding mode, and choose between HALF_UP and HALF_EVEN."
+  ],
+  "theoryContent": [
+    {
+      "title": "double is binary",
+      "body": "A double stores a binary fraction with 53 significant bits. 0.5 and 0.25 fit exactly; 0.1, 0.2 and most cent amounts do not, so each is stored as the nearest binary value. The small errors show up when you add, compare or print the results."
+    },
+    {
+      "title": "BigDecimal is an unscaled integer and a scale",
+      "body": "A BigDecimal is an arbitrary-precision integer, the unscaled value, and a scale that says how many digits are after the decimal point: 1.00 is 100 with scale 2. Decimal amounts written as text are stored exactly."
+    },
+    {
+      "title": "equals sees the scale",
+      "body": "BigDecimal.equals is true only when the value and the scale are both equal, so 2.0 and 2.00 are not equal. compareTo compares only the value. Hash-based collections use equals and hashCode; sorted ones such as TreeSet use compareTo."
+    },
+    {
+      "title": "Division and rounding",
+      "body": "divide without a MathContext must return the exact quotient and throws ArithmeticException when it does not terminate. Pass a scale and a RoundingMode. HALF_UP rounds halves away from zero; HALF_EVEN, banker's rounding, rounds them to the even neighbour, so over many amounts the errors cancel instead of adding up."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "double-loses-cents",
+      "title": "double loses cents",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Add 0.1 and 0.2, then add 0.10 ten times, both with double, and compare the results with what you would write on paper.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "0.1 + 0.2 as double",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/double-sum",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "Add 0.10 ten times as double",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/double-loop",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "0.1 + 0.2 printed 0.30000000000000004 and ten times 0.10 printed 0.9999999999999999. Both == checks were false.",
+        "why": "0.1 has no exact binary form. Each double holds the nearest binary fraction, and every addition rounds again.",
+        "underTheHood": "A double follows IEEE 754: 1 sign bit, 11 exponent bits, 52 fraction bits. Double.toString prints the shortest decimal that maps back to the same double.",
+        "alternative": "Use BigDecimal built from strings, or count cents in a long.",
+        "productionRisk": "Totals that are one cent off, failing reconciliations, and if (balance == 0) checks that never pass.",
+        "interviewAngle": "Why does 0.1 + 0.2 == 0.3 give false in Java?"
+      }
+    },
+    {
+      "id": "bigdecimal-from-a-string",
+      "title": "Fix: build BigDecimal from a String",
+      "kind": "FIX",
+      "teachingStep": "EXECUTE",
+      "description": "Build a BigDecimal from the double 0.1, then from the text \"0.1\" and with valueOf, and add the amounts again.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "new BigDecimal(0.1)",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/bigdecimal-from-double",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "new BigDecimal(\"0.1\") and valueOf",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/bigdecimal-from-string",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "new BigDecimal(0.1) printed the double's exact binary value with 55 digits. The String constructor and valueOf gave exactly 0.1, and ten 0.10 amounts added up to 1.00.",
+        "why": "The double constructor copies the double's value, error included. The String constructor reads the decimal digits.",
+        "underTheHood": "valueOf(double) calls Double.toString first, which prints the short form 0.1, and parses that text.",
+        "alternative": "new BigDecimal(\"0.10\") for amounts from text; BigDecimal.valueOf for a double you cannot avoid.",
+        "productionRisk": "Static analysers flag new BigDecimal(double) for a reason: amounts from it carry long tails that break equality and rounding.",
+        "interviewAngle": "What is the difference between new BigDecimal(0.1) and BigDecimal.valueOf(0.1)?"
+      }
+    },
+    {
+      "id": "equals-sees-the-scale",
+      "title": "equals vs. compareTo",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare 2.0 and 2.00 with equals and with compareTo, and put both in a HashSet.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare 2.0 and 2.00",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/equals-vs-compare-to",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "equals was false, compareTo was 0, and the HashSet kept two elements for the same amount.",
+        "why": "equals compares the unscaled value and the scale; 20 with scale 1 is not 200 with scale 2.",
+        "underTheHood": "hashCode follows equals, so 2.0 and 2.00 land in different buckets of the set.",
+        "alternative": "Compare amounts with compareTo, or normalise them with setScale or stripTrailingZeros before using them as keys.",
+        "productionRisk": "A price of 10.0 from one system and 10.00 from another looks different to equals, Map keys and assertions.",
+        "interviewAngle": "Why can a HashSet hold both 2.0 and 2.00 as BigDecimal, while a TreeSet holds one?"
+      }
+    },
+    {
+      "id": "divide-needs-a-rounding-mode",
+      "title": "Division needs a scale and a rounding mode",
+      "kind": "FIX",
+      "teachingStep": "DIAGNOSE",
+      "description": "Divide 10 by 3 without a rounding mode, then with a scale and HALF_EVEN.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "10 / 3 without rounding",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/divide-non-terminating",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "10 / 3 with scale 2, HALF_EVEN",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/divide-with-scale",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The first division threw ArithmeticException: Non-terminating decimal expansion. With scale 2 and HALF_EVEN it returned 3.33.",
+        "why": "divide(BigDecimal) promises the exact quotient. 10 / 3 has no finite decimal form, so there is nothing exact to return.",
+        "underTheHood": "BigDecimal works out the exact quotient's preferred scale and throws when the digits never end.",
+        "alternative": "Always call divide(divisor, scale, RoundingMode) or divide(divisor, MathContext) for amounts.",
+        "productionRisk": "Code that works while amounts divide evenly and throws in production the first time someone splits a bill by 3.",
+        "interviewAngle": "When does BigDecimal.divide throw ArithmeticException, and how do you avoid it?"
+      }
+    },
+    {
+      "id": "half-up-vs-half-even",
+      "title": "HALF_UP vs. HALF_EVEN",
+      "kind": "COMPARE",
+      "teachingStep": "LEARN",
+      "description": "Round four amounts that end in 5 with HALF_UP and with HALF_EVEN, and add the rounded values.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Round 0.125, 0.135, 0.145, 0.155",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/money/rounding-bias",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The exact total was 0.560. The HALF_UP roundings added up to 0.58, the HALF_EVEN roundings to 0.56.",
+        "why": "HALF_UP moves every half up, so the errors all have the same sign and add up. HALF_EVEN sends half of them down.",
+        "underTheHood": "HALF_EVEN looks at the digit before the 5: 0.125 becomes 0.12, 0.135 becomes 0.14.",
+        "alternative": "Use HALF_EVEN for totals of many amounts; use the rounding your law, tax office or contract prescribes.",
+        "productionRisk": "Interest or tax computed line by line with HALF_UP can drift by many cents over millions of rows.",
+        "interviewAngle": "What is banker's rounding and why is it the default in IEEE 754?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real Java code in the server JVM. The trace lists every expression with the value this JVM computed, its type, and the amount a person would expect, and marks the values that differ.",
+  "expectedErrors": [],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.javacore.money.service.impl.MoneyExamples",
+    "com.javadeeplab.javacore.money.service.impl.MoneyServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Why should you not use double for money?",
+      "answer": "double is a binary floating-point type and cannot store most decimal amounts such as 0.1 exactly. Sums and comparisons then show small errors. Use BigDecimal or an integer count of the smallest unit.",
+      "followUps": [
+        "Is float any better?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "new BigDecimal(\"2.0\").equals(new BigDecimal(\"2.00\")): true or false, and why?",
+      "answer": "false. BigDecimal.equals compares the value and the scale. compareTo returns 0 for them.",
+      "followUps": [
+        "Which one does a HashMap use, and which one a TreeMap?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What does RoundingMode.HALF_EVEN do and when do you pick it over HALF_UP?",
+      "answer": "It rounds a half to the even neighbour, so ties go up and down equally often. It avoids the upward drift of HALF_UP when many rounded amounts are added up.",
+      "followUps": [
+        "Round 2.5 and 3.5 to integers with HALF_EVEN."
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Split a bill",
+      "description": "Split 100.00 between 3 people so that the shares add up to exactly 100.00.",
+      "hint": "Round each share down to cents, then give the remaining cents to some of the people.",
+      "solution": "share = 100.00.divide(3, 2, RoundingMode.DOWN) = 33.33; remainder = 100.00 - 3 × 33.33 = 0.01; one person pays 33.34."
+    },
+    {
+      "title": "Find the key bug",
+      "description": "A Map<BigDecimal, String> of price tiers returns null for a price read from a CSV file. Why?",
+      "hint": "Look at the scale of the keys and of the price.",
+      "solution": "The keys were 10.00 and the price was parsed as 10.0. equals compares the scale, so the lookup misses. Normalise with setScale(2) or use a TreeMap."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Run the double scenario and explain why 0.1 + 0.2 is not 0.3.",
+    "Explain in one sentence why new BigDecimal(0.1) is wrong.",
+    "Give the rounding mode that keeps the total at 0.56, and why."
+  ],
+  "resettable": false
+}

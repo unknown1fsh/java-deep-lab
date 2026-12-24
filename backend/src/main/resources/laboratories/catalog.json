@@ -29,7 +29,8 @@
           "description": "Primitive/reference, pass-by-value, String pool, Integer cache, BigDecimal, Date-Time",
           "laboratoryIds": [
             "pass-by-value",
-            "string-pool-integer-cache"
+            "string-pool-integer-cache",
+            "bigdecimal-money"
           ]
         },
         {
