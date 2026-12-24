@@ -16,7 +16,8 @@
       "calc": "Calculations",
       "buckets": "Buckets",
       "pipeline": "Pipeline",
-      "threads": "Threads"
+      "threads": "Threads",
+      "beans": "Beans"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -35,7 +36,8 @@
       "calc": "Calculations",
       "buckets": "Buckets",
       "pipeline": "Pipeline",
-      "threads": "Threads"
+      "threads": "Threads",
+      "beans": "Bean graph"
     }
   },
   "dropped": {
@@ -373,6 +375,29 @@
       "UNLOCK": "unlock",
       "CAS": "CAS",
       "END": "end"
+    }
+  },
+  "beanGraph": {
+    "title": "Spring bean dependency graph",
+    "nodes": "Beans",
+    "edges": "Dependencies",
+    "truncated": "Graph truncated: showing a subset of application beans.",
+    "bean": "Bean",
+    "type": "Type",
+    "module": "Module",
+    "dependsOn": "Depends on",
+    "noDependencies": "none",
+    "caption": "Bean dependencies by bean",
+    "tableSummary": "Dependency table ({{count}} beans)",
+    "emptyTitle": "No bean graph yet",
+    "empty": "Run a scenario to inspect how Spring wires beans and their dependencies.",
+    "legend": "Click or hover a bean to highlight its outgoing (depends on) and incoming (depended on by) edges.",
+    "types": {
+      "CONTROLLER": "Controller",
+      "SERVICE": "Service",
+      "REPOSITORY": "Repository",
+      "COMPONENT": "Component",
+      "CONFIGURATION": "Configuration"
     }
   }
 }

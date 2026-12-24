@@ -92,9 +92,11 @@
           "title": "Spring Core",
           "icon": "box",
           "phase": 3,
-          "status": "PLANNED",
+          "status": "PARTIAL",
           "description": "IoC, bean lifecycle, dependency graph, auto-configuration",
-          "laboratoryIds": []
+          "laboratoryIds": [
+            "bean-graph"
+          ]
         },
         {
           "id": "spring-mvc",

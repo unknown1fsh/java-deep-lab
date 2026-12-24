@@ -14,7 +14,8 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Security (JWT login, RBAC, 401/403 — CRUD lab içinde) | 1 / 5 | 🟡 |
 | Swagger | 1 | 🟡 (yapılandırma hazır, ayrı lab ekranı yok) |
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
-| Spring Core, Spring AOP, DTO & Mapping | 3 | ⬜ |
+| Spring Core (Bean Dependency Graph Lab) | 3 | 🟡 |
+| Spring AOP, DTO & Mapping | 3 | ⬜ |
 | JPA & Hibernate, Specifications, Transactions, Locking, SQL | 4 | ⬜ |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
@@ -291,3 +292,15 @@ CC-02 aynı işi sunucu JVM'inde sanal iş parçacıklarında ve sınırlı bir 
 | `synchronized-pinning` | COMPARE | `synchronized` içinde uyuyan `4 * işlemci` sanal iş parçacığı: duvar saati süresi ve `Runtime.version().feature()` değerinden JEP 491 olgusu (Java 24+) |
 
 Tanım: [virtual-threads.json](../backend/src/main/resources/laboratories/labs/virtual-threads.json), Türkçe katman: [virtual-threads.tr.json](../backend/src/main/resources/laboratories/labs/i18n/virtual-threads.tr.json).
+
+## Bean Bağımlılık Grafiği Lab'ı (Spring Core)
+
+SC-01 çalışan gerçek uygulama bağlamını bir bean bağımlılık grafiği olarak okur ve iki yalıtılmış alt bağlam çalıştırır. `application-graph` çalışan `ConfigurableListableBeanFactory`'yi gezer, `com.javadeeplab` altında olan ve identity, security ya da yapılandırma özelliği tutucu olmayan beanleri tutar, düğümleri modüle ve bean adına göre sıralar, grafiği 120 düğümle sınırlar ve `RaceController` ile `RaceService` dahil gerçek bağımlılık kenarlarını döndürür. `bean-scopes`, yeni bir `AnnotationConfigApplicationContext` içinde bir singleton, bir `@Scope("prototype")` bean, enjekte edilmiş prototype tutan bir singleton ve `ObjectProvider` tutan bir singleton kaydeder: singleton iki aramada aynıdır, prototype farklıdır, enjekte edilmiş prototype tutucusu içinde donmuştur ve `ObjectProvider.getObject()` her seferinde yeni bir örnek döndürür. `circular-dependency`, `A(B b)` ve `B(A a)` bağlamını refresh eder ve `BeanCurrentlyInCreationException` yakalar, sonra aynı döngüyü `B` içine `@Lazy A` enjekte edilerek refresh eder ve kenarları iki yönde olan iki beanli grafiği döndürür. Her deney iki `GÖZLEMLENEN` not izler: `data.beanGraph` içindeki grafik ve Hesap sekmesindeki kontrol edilen olgular.
+
+| Senaryo id | Tür | Gerçek bağlamın gözlemlediği |
+| --- | --- | --- |
+| `application-graph` | HAPPY | canlı bağlam düğümler ve kenarlar olarak, modüle ve bean adına göre sıralı, `RaceController` ile `RaceService` dahil ve her bean singleton |
+| `bean-scopes` | COMPARE | singleton aynı true, prototype aynı false, enjekte edilmiş prototype aynı true (donmuş), `ObjectProvider` aynı false |
+| `circular-dependency` | BREAK | kurucu döngüsü `BeanCurrentlyInCreationException` fırlatır; tek tarafta `@Lazy` bağlamı A'dan B'ye ve B'den A'ya kenarlarla başlatır |
+
+Tanım: [bean-graph.json](../backend/src/main/resources/laboratories/labs/bean-graph.json), Türkçe katman: [bean-graph.tr.json](../backend/src/main/resources/laboratories/labs/i18n/bean-graph.tr.json).

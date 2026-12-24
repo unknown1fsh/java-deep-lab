@@ -13,6 +13,7 @@ import {
   Lightbulb,
   MemoryStick,
   MousePointerClick,
+  Network,
   Workflow,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +21,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
 import { useLaboratory } from '@/hooks/queries'
+import { BeanGraphView } from './BeanGraphView'
 import { BucketView } from './BucketView'
 import { CalculationView } from './CalculationView'
 import { ComparePanel } from './ComparePanel'
@@ -59,7 +61,7 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  // null until the user picks a tab: labs with a bucket, pipeline, threads, memory, or calculation view open on it, the rest on the inspector.
+  // null until the user picks a tab: labs with a bucket, pipeline, threads, bean graph, memory, or calculation view open on it, the rest on the inspector.
   const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
@@ -74,6 +76,7 @@ export function LabPage() {
   const hasBuckets = lab.visualizations?.includes('bucket-view') ?? false
   const hasPipeline = lab.visualizations?.includes('pipeline-view') ?? false
   const hasThreads = lab.visualizations?.includes('thread-view') ?? false
+  const hasBeanGraph = lab.visualizations?.includes('bean-graph') ?? false
   const hasMemory = lab.visualizations?.includes('memory-view') ?? false
   const hasCalc = lab.visualizations?.includes('calculation-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
@@ -94,6 +97,7 @@ export function LabPage() {
       | 'buckets'
       | 'pipeline'
       | 'threads'
+      | 'beans'
       | 'memory'
       | 'calc'
       | 'inspector'
@@ -151,11 +155,13 @@ export function LabPage() {
                   ? 'pipeline'
                   : hasThreads
                     ? 'threads'
-                    : hasMemory
-                      ? 'memory'
-                      : hasCalc
-                        ? 'calc'
-                        : 'inspector')
+                    : hasBeanGraph
+                      ? 'beans'
+                      : hasMemory
+                        ? 'memory'
+                        : hasCalc
+                          ? 'calc'
+                          : 'inspector')
             }
             onChange={setTab}
             items={[
@@ -195,6 +201,19 @@ export function LabPage() {
                         </>
                       ),
                       content: guard(p('threads'), <ThreadView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
+              ...(hasBeanGraph
+                ? [
+                    {
+                      id: 'beans',
+                      label: (
+                        <>
+                          <Network /> {t('lab.tabs.beans')}
+                        </>
+                      ),
+                      content: guard(p('beans'), <BeanGraphView events={visible} index={index} />),
                     },
                   ]
                 : []),

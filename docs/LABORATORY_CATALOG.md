@@ -165,6 +165,19 @@ CC-02 runs the same work on virtual threads and on a bounded platform-thread poo
 See the [definition](../backend/src/main/resources/laboratories/labs/virtual-threads.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/virtual-threads.tr.json).
 
 
+## Bean Dependency Graph Lab (Spring Core)
+
+SC-01 reads the real running application context as a bean dependency graph and runs two isolated child contexts. `application-graph` walks the running `ConfigurableListableBeanFactory`, keeps beans under `com.javadeeplab` that are not identity, security or configuration-properties holders, sorts nodes by module and bean name, caps the graph at 120 nodes and returns the real dependency edges, including `RaceController` to `RaceService`. `bean-scopes` registers a singleton, a `@Scope("prototype")` bean, a singleton holding an injected prototype and a singleton holding `ObjectProvider` in a fresh `AnnotationConfigApplicationContext`: the singleton is the same on two lookups, the prototype is different, the injected prototype is frozen inside its holder and `ObjectProvider.getObject()` returns a new instance every time. `circular-dependency` refreshes `A(B b)` and `B(A a)` and catches `BeanCurrentlyInCreationException`, then refreshes the same cycle with `@Lazy A` injected into `B` and returns the two-bean graph with edges in both directions. Every experiment traces two `OBSERVED` notes: the graph in `data.beanGraph` and the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the real context observed |
+| --- | --- | --- |
+| `application-graph` | HAPPY | the live context as nodes and edges, sorted by module and bean name, with `RaceController` to `RaceService` and every included bean a singleton |
+| `bean-scopes` | COMPARE | singleton same true, prototype same false, injected prototype same true (frozen), `ObjectProvider` same false |
+| `circular-dependency` | BREAK | constructor cycle throws `BeanCurrentlyInCreationException`; `@Lazy` on one side starts the context with edges A to B and B to A |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/bean-graph.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/bean-graph.tr.json).
+
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
