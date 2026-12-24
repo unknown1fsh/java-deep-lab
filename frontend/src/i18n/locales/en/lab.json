@@ -13,7 +13,8 @@
       "interview": "Interview",
       "compare": "Compare",
       "memory": "Memory",
-      "calc": "Calculations"
+      "calc": "Calculations",
+      "buckets": "Buckets"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -29,7 +30,8 @@
       "interview": "Interview",
       "compare": "Trace comparison",
       "memory": "Memory view",
-      "calc": "Calculations"
+      "calc": "Calculations",
+      "buckets": "Buckets"
     }
   },
   "dropped": {
@@ -310,5 +312,22 @@
     "emptyTitle": "No calculation yet",
     "emptyBody": "Run a scenario: each experiment records the values the JVM computed.",
     "legend": "Expected is the amount a person counting money writes on paper. A red row means the JVM result differs from it."
+  },
+  "buckets": {
+    "emptyTitle": "No bucket table yet",
+    "emptyBody": "Run a scenario: each put records the state of the modelled HashMap table.",
+    "label": "Buckets of the modelled HashMap",
+    "capacity": "Capacity",
+    "threshold": "Threshold",
+    "size": "Size",
+    "loadFactor": "Load factor",
+    "resized": "Resized {{from}} → {{to}}",
+    "moved": "moved",
+    "simulatedNotice": "Simulated model of HashMap's hashing and resize algorithm. The real JVM HashMap check is on the Calculations tab.",
+    "legend": "Empty slots are dimmed; the highlighted slot was touched by this put. Entries marked moved shifted by the previous capacity during resize.",
+    "hashCode": "hashCode",
+    "spread": "spread",
+    "index": "Bucket {{index}}",
+    "emptySlot": "empty"
   }
 }

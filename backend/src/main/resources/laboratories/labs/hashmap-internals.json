@@ -1,0 +1,238 @@
+{
+  "id": "hashmap-internals",
+  "title": "HashMap Internals Lab",
+  "category": "Collections",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Model how java.util.HashMap spreads a hash, picks a bucket, chains collisions and doubles its table at the load factor, then check the outcome against a real HashMap.",
+  "prerequisites": [
+    "equals & hashCode Lab: how a HashSet uses hashCode"
+  ],
+  "learningObjectives": [
+    "Compute the spread hash and the bucket index for a key in a power-of-two table.",
+    "Explain why different keys with the same bucket index form a chain and how lookup uses equals.",
+    "Trace when a HashMap resizes and how the split sends each entry to j or j + oldCapacity.",
+    "Choose an initial capacity up front to avoid resizing when the entry count is known."
+  ],
+  "theoryContent": [
+    {
+      "title": "Hash spreading",
+      "body": "HashMap does not use hashCode() directly. It folds the high 16 bits into the low bits with spread = h ^ (h >>> 16). The bucket index only reads the low bits of spread, so without spreading a hashCode whose differences live in the high bits would pile keys into the same buckets."
+    },
+    {
+      "title": "Bucket index",
+      "body": "The capacity is always a power of two, so the index is (capacity - 1) & spread instead of a modulo. With the default capacity 16 the mask is 15 and the low four bits of spread pick one of 16 buckets. A resized table keeps the same property: the mask gains one bit each time the capacity doubles."
+    },
+    {
+      "title": "Collisions and chains",
+      "body": "Two keys with the same bucket index are not necessarily equal. HashMap stores every entry that hashes to the same bucket in a chain in insertion order. A lookup walks the chain, compares the stored hash and then calls equals; equal keys replace the value instead of growing the chain."
+    },
+    {
+      "title": "Load factor and resize split",
+      "body": "The threshold is capacity * 0.75. When a put makes size > threshold, the table doubles its capacity and its threshold. Every old chain is split in order: entries whose spread has the old capacity bit clear stay at j, and entries with that bit set move to j + oldCapacity. Resize touches every entry, so it costs O(n)."
+    },
+    {
+      "title": "When a bin becomes a tree",
+      "body": "Since Java 8 a bin with 8 or more entries is transformed into a red-black tree, but only when the table capacity is at least 64; below that capacity HashMap resizes instead. Tree bins bound a lookup to O(log n) for Comparable keys and prevent a single bucket from degrading to a linear scan. This lab never reaches treeify: the longest chain has 4 entries and the largest capacity is 32."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "where-a-key-lands",
+      "title": "Where a key lands",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Put apple, banana, cherry, date and elderberry into the default 16-bucket model and watch spread and the mask pick a bucket for each key.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Spread five String keys and mask them into 16 buckets",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/hashmap/index-math",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The five keys landed in three buckets: banana and date in bucket 0, apple and cherry in bucket 1, and elderberry in bucket 12. The table stayed at capacity 16 with threshold 12.",
+        "why": "index = (capacity - 1) & (h ^ (h >>> 16)). With capacity 16 the mask keeps only four bits of the spread hash, so two different strings can pick the same bucket.",
+        "underTheHood": "apple has hashCode 93029210; spreading folds its high bits in to give 93030097, and 93030097 & 15 is 1. Even a good hashCode spreads keys only as well as the low bits allow.",
+        "alternative": "Return a hashCode built from all the fields, for example Objects.hash, so distinct objects rarely share a bucket; never try to hand-tune bucket indexes.",
+        "productionRisk": "A weak hashCode puts many keys in a few buckets, turning lookups into chain scans; this is the root of hash-collision denial of service.",
+        "interviewAngle": "How does HashMap turn a key's hashCode into a bucket index, and why does it spread the hash first?"
+      }
+    },
+    {
+      "id": "collisions-build-a-chain",
+      "title": "Collisions build a chain",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Put six strings whose hashCode values collide into the model and watch the chains grow in insertion order.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Put Aa, BB, AaAa, BBBB, AaBB and BBAa into 16 buckets",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/hashmap/collision",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Aa and BB shared hashCode 2112 and filled bucket 0 as the chain [Aa, BB]; AaAa, BBBB, AaBB and BBAa shared hashCode 2031744 and filled bucket 15 as a chain of four.",
+        "why": "A bucket is chosen by index, not by key equality. All six keys are different strings, so each put adds a node at the tail of its chain and a lookup must walk that chain and compare keys with equals.",
+        "underTheHood": "String.hashCode is the polynomial h = 31h + c, and anagrams such as Aa, BB, AaAa and BBBB can collide. HashMap would treeify a bin at 8 or more entries only when capacity is at least 64; with capacity 16 it would resize instead, and the longest chain here is 4.",
+        "alternative": "Keep hashCode well distributed across the fields; if keys come from untrusted input and collisions are a risk, use key types with unpredictable hashes or a Map implementation that resists collision attacks.",
+        "productionRisk": "A bucket of colliding keys makes every get and put walk the chain; an attacker who can choose keys can turn O(1) lookups into O(n) and stall the application.",
+        "interviewAngle": "What happens when two different keys have the same hashCode, and what does Java 8 change for a long bin?"
+      }
+    },
+    {
+      "id": "resize-doubles-the-table",
+      "title": "Resize doubles the table",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Put 13 Integer keys (0, 8, 16, ..., 96) into the default model and watch the 13th put cross the load factor and redistribute the entries.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "13 Integer keys 0, 8, ..., 96 into 16 buckets",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/hashmap/resize",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The first 12 keys filled buckets 0 and 8 with size 12 equal to the threshold. The 13th key, 96, made size 13 > 12, so the table doubled from 16 to 32 and the threshold from 12 to 24. Keys 16, 24, 48, 56, 80 and 88 moved to index + 16; the rest stayed at their index.",
+        "why": "HashMap resizes when a new key makes size greater than threshold = capacity * 0.75. Doubling keeps the capacity a power of two, so the mask gains one bit and each old bucket can split in two.",
+        "underTheHood": "The split keeps insertion order and tests spread & oldCapacity. If the bit is clear the entry stays at j; if it is set the entry moves to j + oldCapacity. For keys 0..96 the old capacity bit 16 is set exactly on 16, 24, 48, 56, 80 and 88, so buckets 0 and 8 each split into a low and a high chain.",
+        "alternative": "When the final size is known, allocate the map up front with new HashMap<>(expectedSize) or HashMap.newHashMap(expectedSize), or size it from a collection's size().",
+        "productionRisk": "Repeated resizes rehash every entry and cause latency spikes on growing caches and request-scoped maps; a sudden large map can double its memory footprint in one put.",
+        "interviewAngle": "When does a HashMap resize, and how does the split decide whether an entry stays at j or moves to j + oldCapacity?"
+      }
+    },
+    {
+      "id": "presize-the-map",
+      "title": "Fix: size the map up front",
+      "kind": "FIX",
+      "teachingStep": "EXECUTE",
+      "description": "Put the same 13 Integer keys into a table built like HashMap.newHashMap(13) and check that it starts with enough capacity and never resizes.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "13 Integer keys into HashMap.newHashMap(13)",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/collections/hashmap/presized",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The model started at capacity 32 and threshold 24. All 13 keys fit with 0 resizes and landed in the same buckets as the resized table: 0, 8, 16 and 24.",
+        "why": "HashMap.newHashMap(13) divides 13 by 0.75, rounds up to 18 and picks the next power of two, 32. With threshold 24, size 13 never crosses the limit, so no rehash runs.",
+        "underTheHood": "tableSizeFor(ceil(13 / 0.75)) = tableSizeFor(18) = 32. The real HashMap built with newHashMap(13) holds the same 13 entries, which the final check confirms.",
+        "alternative": "Use HashMap.newHashMap(expectedSize) or new HashMap<>((int) (expectedSize / 0.75) + 1) when the count is known; do not guess a huge capacity without need.",
+        "productionRisk": "Too large an initial capacity wastes memory on every instance, while too small still resizes; estimate from the data source and measure.",
+        "interviewAngle": "How do you choose an initial capacity for a HashMap when you know how many entries it will hold?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario puts the same keys into a small SIMULATED model of HashMap's put path and traces one note per put with the table snapshot. A final OBSERVED note runs the same keys on a real java.util.HashMap in the server JVM and lists its values in the Calculations view with the expected answers.",
+  "expectedErrors": [],
+  "visualizations": [
+    "bucket-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.collections.hashmap.service.impl.BucketTable",
+    "com.javadeeplab.collections.hashmap.service.impl.HashMapExamples",
+    "com.javadeeplab.collections.hashmap.service.impl.HashMapServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is a bucket in a HashMap and how is its index chosen?",
+      "answer": "A bucket is one slot of the internal table, holding the head of a chain of entries. The index is (capacity - 1) & (hashCode ^ (hashCode >>> 16)); the capacity is a power of two so the mask replaces a modulo.",
+      "followUps": [
+        "Why does HashMap spread the hashCode before masking it?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "When does a HashMap resize, and what happens to each entry during the resize?",
+      "answer": "When a put makes size greater than threshold = capacity * 0.75. The capacity doubles and each old chain is split in order: entries with spread & oldCapacity clear stay at j, entries with the bit set move to j + oldCapacity.",
+      "followUps": [
+        "What is the cost of a resize?",
+        "How do you avoid it when the size is known?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Two different keys have the same hashCode. What happens on put and on get, and when does Java 8 turn the bin into a tree?",
+      "answer": "Both keys land in the same bucket and form a chain in insertion order; get walks the chain and compares with equals. Java 8 treeifies a bin with 8 or more entries only when capacity is at least 64; below that it resizes instead. With Comparable keys a tree bin gives O(log n) lookup.",
+      "followUps": [
+        "Why does treeify require capacity 64?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "One bucket for every key",
+      "description": "A Map<Key, String> with 10,000 entries answers get in milliseconds for most keys, but a few crafted keys take tens of milliseconds. All those keys return the same hashCode. Why?",
+      "hint": "Look at the bucket each crafted key lands in and how a lookup walks it.",
+      "solution": "All crafted keys collide in one bucket. Once the bin has 8 or more entries and capacity is at least 64 it becomes a tree; without Comparable keys the tree orders by hash and then by identity, so lookup can still visit many nodes. Spread hashes with all fields and do not accept untrusted key types as map keys."
+    },
+    {
+      "title": "Count the resizes",
+      "description": "An empty default HashMap receives 100 new entries. How many times does it resize and what is the final capacity?",
+      "hint": "Start at capacity 16 and threshold 12, then double the capacity and the threshold each time size > threshold.",
+      "solution": "Resizes happen on puts 13, 25, 49 and 97: capacity 16 -> 32 -> 64 -> 128 -> 256, so 4 resizes and final capacity 256 with threshold 192."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Run the where-a-key-lands scenario and say how hashCode becomes a bucket index.",
+    "Explain why colliding keys form a chain and when a bin becomes a tree.",
+    "Say when a resize happens and how the split sends an entry to j or j + oldCapacity."
+  ],
+  "resettable": false
+}

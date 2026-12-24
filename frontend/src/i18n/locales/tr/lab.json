@@ -13,7 +13,8 @@
       "interview": "Mülakat",
       "compare": "Karşılaştır",
       "memory": "Bellek",
-      "calc": "Hesap"
+      "calc": "Hesap",
+      "buckets": "Bucket'lar"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -29,7 +30,8 @@
       "interview": "Mülakat",
       "compare": "Trace karşılaştırması",
       "memory": "Bellek görünümü",
-      "calc": "Hesaplar"
+      "calc": "Hesaplar",
+      "buckets": "Bucket görünümü"
     }
   },
   "dropped": {
@@ -310,5 +312,22 @@
     "emptyTitle": "Henüz hesap yok",
     "emptyBody": "Bir senaryo çalıştır: her deney JVM'in hesapladığı değerleri kaydeder.",
     "legend": "Beklenen, parayı sayan birinin kâğıda yazdığı tutardır. Kırmızı satır, JVM sonucunun ondan farklı olduğunu gösterir."
+  },
+  "buckets": {
+    "emptyTitle": "Henüz bucket tablosu yok",
+    "emptyBody": "Bir senaryo çalıştır: her put işlemi modellenen HashMap tablosunun durumunu kaydeder.",
+    "label": "Modellenen HashMap'in bucket'ları",
+    "capacity": "Kapasite",
+    "threshold": "Eşik",
+    "size": "Boyut",
+    "loadFactor": "Yük faktörü",
+    "resized": "Yeniden boyutlandı: {{from}} → {{to}}",
+    "moved": "taşındı",
+    "simulatedNotice": "Bu görünüm HashMap'in hash ve yeniden boyutlandırma algoritmasının simüle edilmiş bir modelidir. Gerçek JVM kontrolü Hesap sekmesindedir.",
+    "legend": "Boş slotlar soluk gösterilir; vurgulanan slot bu put işleminde dokunulan slottur. Taşındı işaretli girdiler yeniden boyutlandırma sırasında önceki kapasite kadar kaymıştır.",
+    "hashCode": "hashCode",
+    "spread": "spread",
+    "index": "Bucket {{index}}",
+    "emptySlot": "boş"
   }
 }
