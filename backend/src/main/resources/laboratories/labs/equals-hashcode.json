@@ -1,0 +1,272 @@
+{
+  "id": "equals-hashcode",
+  "title": "equals & hashCode Lab",
+  "category": "Java Core",
+  "difficulty": "Beginner",
+  "status": "AVAILABLE",
+  "description": "Define equals and hashCode in a real JVM and watch what a HashSet does when one is missing, when both are right, when a key changes and when every hash collides.",
+  "prerequisites": [
+    "BigDecimal Money Lab: equals sees the scale"
+  ],
+  "learningObjectives": [
+    "State the equals contract: reflexive, symmetric, transitive, consistent and null-safe.",
+    "Explain why equals and hashCode must be overridden together.",
+    "Trace how a HashSet finds an element: hash, bucket, then equals.",
+    "Explain why mutating a field used in hashCode loses a key and why records avoid it."
+  ],
+  "theoryContent": [
+    {
+      "title": "The equals contract",
+      "body": "equals must be reflexive (x.equals(x)), symmetric (x.equals(y) implies y.equals(x)), transitive, consistent while the objects do not change, and false for null. The default Object.equals compares references, so two new Point(1, 2) objects are not equal."
+    },
+    {
+      "title": "hashCode follows equals",
+      "body": "If two objects are equal, they must return the same hashCode. Unequal objects may share a hashCode, but equal objects with different hash codes break every hash-based collection. Objects.hash combines the fields; Objects.equals compares them null-safely."
+    },
+    {
+      "title": "How a HashSet looks up a key",
+      "body": "add, contains and remove hash the key, pick a bucket from hashCode % capacity, then compare the candidates with equals. A missing hashCode puts equal objects in different buckets, so the set keeps both. Changing a field after add moves the key to another bucket while the entry stays where it was."
+    },
+    {
+      "title": "Records and mutable keys",
+      "body": "A record generates equals and hashCode from its components, so a record Point is safe as a key as long as its fields never change. Classes with mutable fields make poor keys; use immutable keys, or remove the object before changing it."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "no-override-two-copies",
+      "title": "No override: two copies",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Create two Point objects with the same fields, compare them with equals, and add both to a HashSet.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Two equal-looking Points without equals or hashCode",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/equality/no-override",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "p1.equals(p2) was false, the HashSet kept two elements and contains(new PlainPoint(1, 2)) was false.",
+        "why": "PlainPoint inherits Object.equals and Object.hashCode, which use the object's identity, so two new objects are never equal.",
+        "underTheHood": "Object.equals compares references with ==, and Object.hashCode is a hash derived from the object's identity, different for each new instance.",
+        "alternative": "Override equals and hashCode from the fields, or use a record when the type is a simple value.",
+        "productionRisk": "A Set or Map keyed by entities without equals collects duplicates, and contains or remove misses the object you just inserted.",
+        "interviewAngle": "What do Object.equals and Object.hashCode compare by default, and what happens to a HashSet of two equal-looking objects?"
+      }
+    },
+    {
+      "id": "equals-without-hash-code",
+      "title": "equals without hashCode",
+      "kind": "BREAK",
+      "teachingStep": "DIAGNOSE",
+      "description": "Override equals on Point but not hashCode, then compare two equal points and put them in a HashSet.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "equals overridden, hashCode inherited from Object",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/equality/equals-only",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "equals returned true, but the two hashCode values differed, the HashSet kept two elements and contains(new EqualsOnlyPoint(1, 2)) was false.",
+        "why": "A HashSet hashes a key before it calls equals. Two equal objects with different hash codes land in different buckets and are never compared.",
+        "underTheHood": "Object.hashCode is identity-based. equals says the objects match while hashCode says they are unrelated, which breaks the contract: equal objects must share a hash code.",
+        "alternative": "Override hashCode in the same class as equals, with the same fields, for example Objects.hash(x, y).",
+        "productionRisk": "Sets silently keep duplicates, Map.get returns null for a key that is equal to one in the map, and remove does nothing.",
+        "interviewAngle": "Why do IDE code generation and the Java contract require equals and hashCode to be overridden together?"
+      }
+    },
+    {
+      "id": "override-both",
+      "title": "Fix: override both",
+      "kind": "FIX",
+      "teachingStep": "EXECUTE",
+      "description": "Override equals and hashCode with the fields, then run the same checks on a hand-written class and on a record.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Overriding equals and hashCode",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/equality/equals-and-hash-code",
+          "body": null,
+          "expectStatus": 200
+        },
+        {
+          "label": "A record generates equals and hashCode",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/equality/record-point",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "In both versions equals was true, the hash codes matched, the HashSet kept one element and contains(new Point(1, 2)) was true.",
+        "why": "Objects.equals compares the fields and Objects.hash gives equal objects the same hash code, so the set finds the first element's bucket and equals confirms the match.",
+        "underTheHood": "A record generates equals and hashCode from its components: Point(x, y) uses x and y exactly as the hand-written class does.",
+        "alternative": "Use a record for immutable value types; write equals and hashCode by hand, or generate them in the IDE, when a class cannot be a record.",
+        "productionRisk": "A hand-written equals that forgets a field, or compares the wrong one, passes review and fails in a Set or Map months later.",
+        "interviewAngle": "What does a Java record generate automatically, and when would you still write equals by hand?"
+      }
+    },
+    {
+      "id": "mutating-a-key",
+      "title": "Mutating a key",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Add a point to a HashSet, change its x field, then ask the set whether it still contains and can remove that point.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Change a field after add(p)",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/equality/mutable-key",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "After p.x = 5, contains(p) was false, remove(p) returned false and the set still had size 1, yet a scan found the very same object inside it.",
+        "why": "add stored p in the bucket for its state at (1, 2). Changing x changed its hashCode, so contains and remove now look in the bucket for (5, 2) and find nothing.",
+        "underTheHood": "The set does not rehash entries when an object changes. The entry stays in the old bucket and equals is never called against it during a lookup.",
+        "alternative": "Make keys immutable, use records, or remove the object before changing it and add it again afterwards.",
+        "productionRisk": "A Map keyed by a mutable entity loses its values, a cache grows without duplicates being found, and remove leaves leaked entries behind.",
+        "interviewAngle": "Why does changing a field of a HashSet element break contains and remove, and how do you fix it?"
+      }
+    },
+    {
+      "id": "constant-hash-code",
+      "title": "Constant hashCode",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Give Point a correct equals and a hashCode that always returns 42, add 1000 distinct points and look them up in the set.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "1000 points with hashCode() { return 42; }",
+          "actor": "anonymous",
+          "method": "POST",
+          "path": "/api/v1/labs/java-core/equality/constant-hash-code",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The set held 1000 points, the element with (500, 500) was found and all 1000 elements returned the single hash code 42.",
+        "why": "A constant hashCode is legal: equal objects share it. The set still works because equals decides, but every element hashes to one bucket.",
+        "underTheHood": "All keys form one chain in one bin. Since Java 8 a HashMap, and the HashSet built on it, treeifies a bin with more than 8 entries into a red-black tree, but the tree orders keys by hash and then by compareTo. ConstantHashPoint has one hash and is not Comparable, so a lookup may walk every node: O(n) instead of O(1).",
+        "alternative": "Return a hash derived from the fields with Objects.hash so distinct keys spread over the buckets.",
+        "productionRisk": "A weak or constant hashCode turns every lookup into a linear or logarithmic scan, and a large set becomes a CPU hotspot.",
+        "interviewAngle": "Can hashCode return a constant and still be correct? What happens to performance?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real Java code in the server JVM. The trace lists every expression with the value this JVM computed, its type, and what equals and hashCode promise, and marks the values that differ.",
+  "expectedErrors": [],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.javacore.equality.service.impl.EqualityExamples",
+    "com.javadeeplab.javacore.equality.service.impl.EqualityServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What must you override when you override equals, and why?",
+      "answer": "hashCode. Equal objects must return the same hash code; otherwise a HashSet or HashMap looks for them in different buckets and cannot find them.",
+      "followUps": [
+        "Can two unequal objects share the same hashCode?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What happens when you put a mutable object in a HashSet and then change a field used by its hashCode?",
+      "answer": "The object's hash code changes, but the set leaves the entry in the old bucket. contains and remove look in the new bucket and miss it, so the object stays in the set as an invisible leftover.",
+      "followUps": [
+        "How do you fix it?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What does a Java record generate, and how does that help with equals and hashCode?",
+      "answer": "A record generates equals, hashCode and toString from its declared components. All components are final, so a record is safe to use as a key.",
+      "followUps": [
+        "Can you override a record's equals?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Find the missing key",
+      "description": "A Map<Point, String> keyed by Point objects read from a database returns null for coordinates that are already in the map. Why?",
+      "hint": "Look at the Point class's equals and hashCode.",
+      "solution": "The class overrode equals but not hashCode, or neither. Different instances landed in different buckets. Override hashCode too, or make Point a record."
+    },
+    {
+      "title": "Find the leaked entry",
+      "description": "An object added to a HashSet cannot be found with contains after one of its fields is changed, yet set.size() still counts it. What happened?",
+      "hint": "The key's hash code changed after add.",
+      "solution": "The entry stayed in its old bucket. Call set.remove(p) before changing p and add it again afterwards, or make the key immutable."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Run the equals without hashCode scenario and explain why the set keeps two copies.",
+    "Explain in one sentence why changing a field after add breaks contains.",
+    "Say what a constant hashCode costs and why it is still correct."
+  ],
+  "resettable": false
+}

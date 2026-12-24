@@ -30,7 +30,8 @@
           "laboratoryIds": [
             "pass-by-value",
             "string-pool-integer-cache",
-            "bigdecimal-money"
+            "bigdecimal-money",
+            "equals-hashcode"
           ]
         },
         {
