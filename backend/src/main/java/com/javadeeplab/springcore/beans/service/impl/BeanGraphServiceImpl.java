@@ -220,14 +220,16 @@ public class BeanGraphServiceImpl implements BeanGraphService {
                 continue;
             }
             Class<?> target = ClassUtils.getUserClass(type);
-            if (!included(target)) {
+            // A bean defined by a lambda or anonymous class reveals its purpose only through its name, so the name
+            // is checked as well as the class.
+            if (!included(target) || mentionsSensitiveWord(name)) {
                 continue;
             }
             includedTypes.put(name, target);
             included.put(
                     name,
                     new BeanNode(
-                            name, target.getSimpleName(), typeOf(target), moduleOf(target), scopeOf(factory, name)));
+                            name, labelOf(name, target), typeOf(target), moduleOf(target), scopeOf(factory, name)));
         }
 
         List<BeanNode> sortedNodes = new ArrayList<>(included.values());
@@ -301,6 +303,15 @@ public class BeanGraphServiceImpl implements BeanGraphService {
             return false;
         }
         return !AnnotatedElementUtils.hasAnnotation(type, ConfigurationProperties.class);
+    }
+
+    /** The simple class name, or the bean name for lambda, anonymous and other generated classes. */
+    static String labelOf(String beanName, Class<?> type) {
+        String simpleName = type.getSimpleName();
+        if (simpleName.isEmpty() || type.isSynthetic() || type.isHidden() || simpleName.contains("$$")) {
+            return beanName;
+        }
+        return simpleName;
     }
 
     private static boolean hasSegment(String packageName, String segment) {

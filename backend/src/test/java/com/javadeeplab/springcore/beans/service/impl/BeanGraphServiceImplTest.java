@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -42,6 +43,9 @@ class BeanGraphServiceImplTest {
     void applicationGraphReadsTheLiveContextAndExcludesIdentityAndSecurityBeans() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.register(RaceController.class, RaceService.class, FakeIdentityBean.class, FakeSecurityBean.class);
+            // A lambda bean in a lab package whose name alone says "security" (like securityAuditorAware).
+            Supplier<String> auditor = () -> "auditor";
+            context.registerBean("securityAuditorAware", Supplier.class, () -> auditor);
             context.refresh();
             BeanGraphServiceImpl service = new BeanGraphServiceImpl(recorder, context.getBeanFactory());
 
@@ -62,7 +66,9 @@ class BeanGraphServiceImplTest {
             assertThat(serviceNode.module()).isEqualTo("springcore.beans");
             assertThat(serviceNode.scope()).isEqualTo("singleton");
             assertThat(graph.edges()).containsExactly(new BeanEdge(controller.id(), serviceNode.id()));
-            assertThat(graph.nodes()).extracting(BeanNode::id).doesNotContain("fakeIdentityBean", "fakeSecurityBean");
+            assertThat(graph.nodes())
+                    .extracting(BeanNode::id)
+                    .doesNotContain("fakeIdentityBean", "fakeSecurityBean", "securityAuditorAware");
             assertThat(graph.nodes())
                     .noneMatch(node -> node.label().toLowerCase().contains("identity")
                             || node.label().toLowerCase().contains("security"));
@@ -88,6 +94,17 @@ class BeanGraphServiceImplTest {
                     .isEqualTo(new Calculation("identity or security nodes in the graph", "Integer", "0", "0", true));
             assertThat(result.calculations()).extracting(Calculation::exact).containsOnly(true);
         }
+    }
+
+    @Test
+    void generatedClassesAreLabelledByBeanName() {
+        Runnable lambda = () -> {};
+        Object anonymous = new Object() {};
+        assertThat(BeanGraphServiceImpl.labelOf("myLambda", lambda.getClass())).isEqualTo("myLambda");
+        assertThat(BeanGraphServiceImpl.labelOf("myAnonymous", anonymous.getClass()))
+                .isEqualTo("myAnonymous");
+        assertThat(BeanGraphServiceImpl.labelOf("raceController", RaceController.class))
+                .isEqualTo("RaceController");
     }
 
     @Test
