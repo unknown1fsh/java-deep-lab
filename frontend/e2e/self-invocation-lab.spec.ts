@@ -6,10 +6,7 @@ test('a self-invoked method skips the advice but still executes', async ({ page 
   page.on('pageerror', (error) => errors.push(error.message))
 
   await page.goto('/labs/self-invocation')
-  await page
-    .getByRole('list', { name: 'Scenario list' })
-    .getByRole('button', { name: 'this.inner() skips the advice' })
-    .click()
+  await page.getByRole('list', { name: 'Scenario list' }).getByRole('button', { name: 'this.inner() skips the advice' }).click()
   await page.getByRole('button', { name: /Run scenario/ }).click()
 
   await expect(page.getByRole('list', { name: 'Results' }).getByLabel('Unexpected outcome')).toHaveCount(0)
