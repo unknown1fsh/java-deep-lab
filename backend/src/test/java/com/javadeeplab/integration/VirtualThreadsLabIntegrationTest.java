@@ -224,8 +224,9 @@ class VirtualThreadsLabIntegrationTest {
     }
 
     private List<TraceEvent> notes(String session) {
-        return traceStore
-                .events(traceStore.summaries(session, 10).getFirst().traceId())
-                .orElseThrow();
+        return traceStore.events(traceStore.summaries(session, 10).getFirst().traceId()).orElseThrow().stream()
+                // The trace also holds the HTTP, security and controller events; keep the lab's own note.
+                .filter(e -> e.data() != null && e.data().containsKey("calculations"))
+                .toList();
     }
 }
