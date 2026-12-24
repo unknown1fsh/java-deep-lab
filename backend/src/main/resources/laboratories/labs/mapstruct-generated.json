@@ -1,0 +1,199 @@
+{
+  "id": "mapstruct-generated",
+  "title": "MapStruct Generated Code Lab",
+  "category": "Spring Core",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run the real MapStruct-generated ProductMapperImpl on fresh transient objects and observe the plain Java class MapStruct wrote at compile time: the mapper bean is ProductMapperImpl with no reflection and no runtime proxy of its own, updateEntity copies a null description over the entity while patchEntity keeps the old value, and ignored targets keep their value while a null request status defaults to DRAFT.",
+  "prerequisites": [
+    "Spring Core basics: the ApplicationContext creates beans and injects their dependencies",
+    "Bean Dependency Graph Lab: reading an observed trace note and checking facts in the Calculations tab"
+  ],
+  "learningObjectives": [
+    "Explain that MapStruct generates a plain Java class implementing the mapper interface at compile time, with no reflection and no runtime proxy of its own.",
+    "Read the generated ProductMapperImpl source and recognize how updateEntity, patchEntity and toEntity turn mapping annotations into getters, setters and if statements.",
+    "Explain why @BeanMapping(nullValuePropertyMappingStrategy = IGNORE) makes patchEntity keep existing values while updateEntity overwrites them with null.",
+    "Explain how @Mapping(ignore = true) and defaultValue make ignored targets stay untouched and a null status become DRAFT."
+  ],
+  "theoryContent": [
+    {
+      "title": "MapStruct writes a Java class at compile time",
+      "body": "ProductMapper is only an interface annotated with @Mapper. During compilation the mapstruct-processor annotation processor reads it and generates a new source file, ProductMapperImpl, which implements ProductMapper and carries @Component so Spring registers it as a bean. The generated class calls ordinary getters and setters: toResponse reads product.getSku(), product.getName() and so on, and builds a ProductResponse. There is no java.lang.reflect call, no InvocationHandler and no runtime proxy created by MapStruct itself. The source file is written into target/generated-sources/annotations and is compiled together with the hand-written code, which is why the Source panel can open it like any other class: the build packages generated sources under lab-sources/ next to the hand-written ones. In the running application the mapper sits under ..mapper.., so the layer-tracing aspect wraps the bean in a Spring proxy; the lab unwraps the advised target to show that the instance underneath is the plain generated ProductMapperImpl, and AopUtils.isAopProxy on that instance is false."
+    },
+    {
+      "title": "Null handling becomes if statements",
+      "body": "Mapping annotations do not run at runtime; they change what the annotation processor writes. updateEntity is declared without a null strategy, so MapStruct emits product.setName( request.name() ), product.setDescription( request.description() ) and the rest directly: a null description in the request is copied over the entity and clears it. patchEntity declares @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE), so the generated method guards every assignment with if ( request.description() != null ) and only calls the setter when the request value is present, leaving the existing entity value in place. The same style appears with defaultValue: toEntity has @Mapping(target = \"status\", defaultValue = \"DRAFT\"), so its generated code is an if ( request.status() != null ) block with an else that calls product.setStatus( ProductStatus.DRAFT ). Reading the generated file shows the exact null rules of the mapper without guessing from annotations."
+    },
+    {
+      "title": "Ignored targets and readable rules",
+      "body": "@Mapping(target = \"sku\", ignore = true) and @Mapping(target = \"category\", ignore = true) tell MapStruct to drop those assignments from the generated method entirely. updateEntity therefore never writes sku, which keeps its value, and toEntity never touches category, which stays null. Because the pom compiles with -Amapstruct.unmappedTargetPolicy=ERROR, a target property without a source and without ignore = true becomes a compile error instead of silently staying unset. Identity, version and audit fields from BaseEntity have no setters, so the generated code cannot write them at all. Tests also call the generated class directly, and the lab records one OBSERVED note whose className is com.javadeeplab.ecommerce.product.mapper.ProductMapperImpl and whose methodName is the mapper method that ran, so selecting that note opens the generated code at the right method."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "generated-implementation",
+      "title": "The mapper bean is a generated class",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Take the real ProductMapper bean, unwrap the tracing proxy and inspect the instance Spring created: its simple class name is ProductMapperImpl, it implements ProductMapper, it is not an AOP proxy, the packaged generated source contains no java.lang.reflect and each mapping method starts with an if ( request == null ) check. Then call toResponse on a fresh Product and observe the mapping note on ProductMapperImpl in the trace and the checked facts in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "inspect the ProductMapper bean and call toResponse on a fresh Product",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/mapping/generated-implementation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The bean behind ProductMapper was the generated class ProductMapperImpl: it implements ProductMapper, it is not an AOP proxy and the generated source under lab-sources contains no java.lang.reflect. Calling toResponse on a fresh Product produced a ProductResponse through plain getters and setters, and the mapping note in the trace names ProductMapperImpl.toResponse.",
+        "why": "MapStruct is an annotation processor, not a runtime library. At compile time it writes a normal Java class that implements the mapper interface and registers it as a Spring bean with @Component. Every mapping call is therefore an ordinary method call on an ordinary class; nothing is looked up by reflection and there is no mapper-generated proxy to slow the call down.",
+        "underTheHood": "The service injects the ProductMapper bean, unwraps it with Advised.getTargetSource().getTarget() because the layer-tracing aspect proxies beans under ..mapper.., and reads the target class with AopUtils.getTargetClass. It loads lab-sources/com/javadeeplab/ecommerce/product/mapper/ProductMapperImpl.java from the classpath, which the build copied from target/generated-sources/annotations during process-classes, and checks the text for java.lang.reflect and for the if ( request == null ) guard. Then it calls toResponse on a fresh Product and records the OBSERVED note with className ProductMapperImpl and methodName toResponse.",
+        "alternative": "Hand-written mappers or reflection-based mappers such as ModelMapper and Dozer copy fields at runtime, which makes a missed field a runtime surprise and costs reflective lookups per call. MapStruct trades that for a compile-time step: the generated class can be read, debugged and stepped through, and unmappedTargetPolicy=ERROR turns a forgotten field into a build failure.",
+        "productionRisk": "Generated code is still code: a new field on a DTO or entity must be mapped or ignored on purpose, and changing a mapping annotation only takes effect after recompilation. Because the generated class is in the Spring context like any bean, wrapping it in an aspect such as the tracing aspect is possible, which is why the lab unwraps the proxy before checking that the generated instance itself is not one.",
+        "interviewAngle": "What does MapStruct actually produce for a @Mapper interface, when is it produced, and why is calling the generated method faster and easier to debug than a reflection-based mapper?"
+      }
+    },
+    {
+      "id": "update-vs-patch",
+      "title": "updateEntity copies null, patchEntity keeps the value",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Map two fresh Product objects with description original using a request whose description is null: updateEntity writes the null over the entity so the description becomes null, while patchEntity checks each request field for null and keeps original. Observe both mapping calls in the mapping note on ProductMapperImpl and the two checked facts in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "apply updateEntity and patchEntity with a null description to two fresh Product objects",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/mapping/update-vs-patch",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "After updateEntity the description of the first Product was null; after patchEntity the description of the second Product was still original. Both calls were made on the generated ProductMapperImpl and the mapping note records the input and output of each call.",
+        "why": "updateEntity has no null strategy, so the generated code assigns every request field to the entity and a null description overwrites the old text. patchEntity is annotated with @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE), so the generated method wraps every assignment in if ( request.description() != null ) and skips null request fields.",
+        "underTheHood": "The service builds two new Product instances with description original and calls mapper.updateEntity with an UpdateProductRequest whose description is null, then mapper.patchEntity with a PatchProductRequest whose description is null. Both calls go through the real Spring bean and the generated code does the rest: updateEntity contains product.setDescription( request.description() ) unconditionally, while patchEntity contains if ( request.description() != null ) { product.setDescription( request.description() ); }. The service reads getDescription() from both products and records the OBSERVED note on ProductMapperImpl with methodName patchEntity.",
+        "alternative": "For PUT endpoints the full-replacement behaviour of updateEntity is what HTTP semantics expect, while PATCH endpoints want the ignore strategy of patchEntity. Note that plain request records cannot tell an absent field from an explicit null, so a field cannot be cleared to null through patchEntity; JsonNullable or JSON Merge Patch documents solve that when clearing is required.",
+        "productionRisk": "Using patchEntity for a PUT silently keeps old values when the client sends null, and using updateEntity for a PATCH clears fields the client never mentioned. Because the generated code shows exactly which setter is guarded, reviewing ProductMapperImpl and writing one test per endpoint is enough to catch a wrong choice before it reaches clients.",
+        "interviewAngle": "How does MapStruct implement NullValuePropertyMappingStrategy.IGNORE, and why does the same null field behave differently in updateEntity and patchEntity?"
+      }
+    },
+    {
+      "id": "ignored-targets",
+      "title": "Ignored targets keep their value",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Call updateEntity on a fresh Product whose sku is SKU-1 and observe that sku stays SKU-1 because @Mapping(target = \"sku\", ignore = true) removes the assignment from the generated code. Then call toEntity with a CreateProductRequest whose status is null and observe that category stays null and status becomes DRAFT from the defaultValue mapping. Every fact is listed in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call updateEntity on a Product with sku SKU-1 and toEntity with a null status",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/mapping/ignored-targets",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "updateEntity changed name, description, price, currency, stockQuantity and status of the Product but sku remained SKU-1. toEntity created a new Product from a CreateProductRequest with a null status: category was null and status was DRAFT.",
+        "why": "Annotations on ProductMapper change the generated code, not the runtime call. ignore = true removes the sku and category assignments from ProductMapperImpl entirely, so no setter is called for them. defaultValue = \"DRAFT\" makes the generated toEntity write ProductStatus.DRAFT in the else branch of its if ( request.status() != null ) check when the request status is null.",
+        "underTheHood": "The service creates a Product with sku SKU-1 and calls mapper.updateEntity with a request carrying new values for the other fields, then reads getSku(). It builds a CreateProductRequest with sku SKU-2, categoryId 1L and status null, calls mapper.toEntity and reads getStatus() and getCategory() from the returned transient Product. No repository or database is touched. The OBSERVED note names ProductMapperImpl with methodName updateEntity and data.mapping lists both calls with their outputs.",
+        "alternative": "Leaving a target unmapped by accident is caught at compile time because the build sets -Amapstruct.unmappedTargetPolicy=ERROR; ignore = true is the explicit way to say a field is managed elsewhere, as the service resolves the category association for products. For default values, the same effect can be written with an expression or in the service, but defaultValue keeps the rule visible in the generated if/else.",
+        "productionRisk": "Over-broad ignore settings can hide a field that should have been mapped, for example when a new column is added but the mapper silently skips it. Because ignore and defaultValue appear as missing or extra lines in the generated class, reading ProductMapperImpl during review makes both intentional and accidental gaps easy to spot.",
+        "interviewAngle": "What is the difference between ignoring a target with @Mapping(ignore = true) and leaving it unmapped, and how does defaultValue appear in the generated mapper code?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment runs on fresh transient Product objects and request records through the real ProductMapper bean and never touches a repository or the database. The first OBSERVED NOTE has className com.javadeeplab.ecommerce.product.mapper.ProductMapperImpl, methodName the mapper method that ran and data.mapping with the recorded steps, each carrying step, method, input and output. The final OBSERVED NOTE has data.calculations with the checked facts, each exact only when the observed value equals the expected one. generated-implementation reports that the generated class simple name is ProductMapperImpl, AopUtils.isAopProxy is false for that generated instance, the class implements ProductMapper, the packaged generated source contains no java.lang.reflect and it contains an if ( request == null ) check. update-vs-patch reports description null after updateEntity and original after patchEntity. ignored-targets reports sku SKU-1 after updateEntity, status DRAFT after toEntity with a null request status and category null after toEntity.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.ecommerce.product.mapper.ProductMapper",
+    "com.javadeeplab.ecommerce.product.mapper.ProductMapperImpl",
+    "com.javadeeplab.springcore.mapping.controller.MapStructLabController",
+    "com.javadeeplab.springcore.mapping.service.impl.MapStructLabServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Where does the ProductMapperImpl class come from, and does calling a mapper method use reflection at runtime?",
+      "answer": "ProductMapper is an interface annotated with @Mapper. The mapstruct-processor annotation processor reads it during compilation and writes ProductMapperImpl as a plain Java source file that implements ProductMapper and implements each method with ordinary getters and setters. At runtime there is no reflection: a mapper call is a normal method call on a normal class, and the class is marked @Component so Spring registers it as a bean.",
+      "followUps": [
+        "Why can the Source panel show ProductMapperImpl even though nobody wrote it by hand?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does patchEntity keep an existing description while updateEntity replaces it with null, and what changes in the generated code?",
+      "answer": "updateEntity has no null strategy, so MapStruct generates an unconditional product.setDescription( request.description() ) and a null request value overwrites the entity. patchEntity declares @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE), so the generated method guards the assignment with if ( request.description() != null ), and a null request field leaves the existing value untouched.",
+      "followUps": [
+        "Which HTTP method does each mapper method fit, and what limitation do plain request records have when a PATCH wants to clear a field to null?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How do @Mapping(ignore = true) and defaultValue show up in the generated ProductMapperImpl, and why is compiling with unmappedTargetPolicy=ERROR useful?",
+      "answer": "ignore = true removes the assignment for that target from the generated method altogether: updateEntity contains no setSku call and toEntity contains no setCategory call, so those fields keep their current value. defaultValue = \"DRAFT\" on status makes the generated toEntity wrap the assignment in if ( request.status() != null ) with an else that calls product.setStatus( ProductStatus.DRAFT ). With unmappedTargetPolicy=ERROR, a target property that has neither a matching source nor ignore = true fails the build, so a forgotten field cannot silently stay unset in production.",
+      "followUps": [
+        "In the running application the mapper bean sits under ..mapper.. and is wrapped by the tracing aspect; how does the lab still observe the plain ProductMapperImpl class?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the generated method",
+      "description": "For each mapper method in ProductMapper, predict whether the generated ProductMapperImpl wraps the setter for description in an if check, writes a default value, or omits the setter entirely.",
+      "hint": "Look for @BeanMapping(nullValuePropertyMappingStrategy = IGNORE), @Mapping(defaultValue = ...) and @Mapping(ignore = true) on the interface method.",
+      "solution": "updateEntity has none of them, so setDescription is unconditional and a null clears the value. patchEntity has IGNORE, so every assignment except the ignored sku and category is wrapped in if ( request.field() != null ). toEntity has defaultValue = \"DRAFT\" on status, so status is an if/else that writes DRAFT when the request status is null, and category is ignored so no setter is generated for it."
+    },
+    {
+      "title": "Spot the ignored target",
+      "description": "A Product with sku SKU-1 is passed to updateEntity with a request that changes every other field. Which generated lines decide that sku stays SKU-1, and what would need to change for toEntity to resolve category on its own?",
+      "hint": "Read ProductMapperImpl.updateEntity and ProductMapperImpl.toEntity and compare them with the @Mapping annotations on ProductMapper.",
+      "solution": "ProductMapperImpl.updateEntity contains no product.setSku call because ProductMapper declares @Mapping(target = \"sku\", ignore = true), so the old sku stays SKU-1 and the request has no sku field anyway. toEntity contains no product.setCategory call because category is ignored there too; the service resolves and sets the Category association itself. Removing ignore = true would require a matching source field on the request, otherwise unmappedTargetPolicy=ERROR fails the build."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Describe how MapStruct generates ProductMapperImpl at compile time as a plain implementing class with no reflection and no runtime proxy of its own.",
+    "Read the generated ProductMapperImpl and explain why updateEntity clears a null description while patchEntity keeps the old value.",
+    "Explain how ignore = true and defaultValue change the generated code for sku, category and status."
+  ],
+  "resettable": false
+}

@@ -14,7 +14,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Security (JWT login, RBAC, 401/403 — CRUD lab içinde) | 1 / 5 | 🟡 |
 | Swagger | 1 | 🟡 (yapılandırma hazır, ayrı lab ekranı yok) |
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
-| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab) | 3 | 🟡 |
+| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab) | 3 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
 | JPA & Hibernate, Specifications, Transactions, Locking, SQL | 4 | ⬜ |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
@@ -316,3 +316,15 @@ AOP-01 her istekte yeni bir alt bağlamda proxy'lenmiş bir `GreetingService` ç
 | `transactional-self-invocation` | COMPARE | `outerTx()` 0 transaction başlatır ve aktif değer false olur; `outerTxViaProxy()` 1 başlatır ve aktif değer true olur |
 
 Tanım: [self-invocation.json](../backend/src/main/resources/laboratories/labs/self-invocation.json), Türkçe katman: [self-invocation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/self-invocation.tr.json).
+
+## MapStruct Üretilmiş Kod Lab'ı (Spring Core)
+
+MAP-01 gerçek MapStruct üretimi `ProductMapperImpl` sınıfını yeni geçici nesneler üzerinde çalıştırır ve hiçbir repository ya da veritabanına dokunmaz. `generated-implementation` `ProductMapper` beanini inceler: katman izleme proxy'si açıldıktan sonra üretilen örnek `ProductMapper` arayüzünü uygulayan düz `ProductMapperImpl` sınıfıdır, bir AOP proxy değildir, `lab-sources/` altında paketlenmiş kaynağında `java.lang.reflect` yoktur ve her eşleme metodu bir `if ( request == null )` kontrolüyle başlar. `update-vs-patch`, `description` değeri `original` olan iki yeni ürünü description alanı null olan bir istekle eşler: `updateEntity` null değerini entity üzerine kopyalar (description null) ama `NullValuePropertyMappingStrategy.IGNORE` taşıyan `patchEntity` `original` değerini korur. `ignored-targets`, `@Mapping(ignore = true)` anotasyonunun `updateEntity` sonrasında `sku` değerini `SKU-1` olarak tuttuğunu ve `toEntity` metodunun `category` alanını null bırakıp null status için `defaultValue` ile `DRAFT` yazdığını gösterir. Her deney `ProductMapperImpl` üzerinde `methodName` alanında mapper metodunu ve `data.mapping` içinde eşleme adımlarını taşıyan bir `GÖZLEMLENEN` not ve Hesap sekmesindeki kontrol edilen olgularla son bir `GÖZLEMLENEN` not izler.
+
+| Senaryo id | Tür | Üretilen mapper'ın gözlemlediği |
+| --- | --- | --- |
+| `generated-implementation` | HAPPY | bean `ProductMapperImpl`, AOP proxy değil, `java.lang.reflect` yok, üretilen kaynakta `if ( request == null )` kontrolü var |
+| `update-vs-patch` | COMPARE | `updateEntity` description değerini null yapar; `patchEntity` `original` değerini korur |
+| `ignored-targets` | COMPARE | `sku` `SKU-1` kalır; `toEntity` `category` alanını null bırakır ve status değerini `DRAFT` yapar |
+
+Tanım: [mapstruct-generated.json](../backend/src/main/resources/laboratories/labs/mapstruct-generated.json), Türkçe katman: [mapstruct-generated.tr.json](../backend/src/main/resources/laboratories/labs/i18n/mapstruct-generated.tr.json).
