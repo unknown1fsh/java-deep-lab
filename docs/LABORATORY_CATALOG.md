@@ -256,6 +256,23 @@ SPEC-01 seeds 60 `lab_spec_product` rows (Flyway `V7`, no index other than the p
 
 See the [definition](../backend/src/main/resources/laboratories/labs/specifications.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/specifications.tr.json).
 
+
+## Transaction Propagation Lab (Database)
+
+TX-01 runs Spring's seven `@Transactional` propagation types through real Spring proxies on PostgreSQL. Each experiment opens a fresh child context (closed in try-with-resources) with a `DataSourceTransactionManager` on the application `DataSource`, with `nestedTransactionAllowed` enabled so `NESTED` uses JDBC savepoints, and two proxied beans: `OuterTxBean` (`REQUIRED` methods that write a row labeled `outer` and call the inner bean through its proxy) and `InnerTxBean` (one method per propagation type, each writing a row labeled `inner` and recording `TransactionSynchronizationManager.isActualTransactionActive()`, `TransactionStatus.isNewTransaction()` and `joinedOuter = active && !newTransaction`). Rows go to the lab-only `lab_tx_event` table (Flyway `V8`, indexed on `run_id`) under a fresh UUID run id. After the proxied calls finish the service reads the surviving labels, always deletes the run id rows in a `finally` block and checks the observed transaction state and rollback outcome against Spring's documented semantics. Every experiment records one `OBSERVED` note on `TransactionPropagationLabServiceImpl` with `data.propagation` plus the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the real transaction observed |
+| --- | --- | --- |
+| `required` | COMPARE | inner joins the outer `REQUIRED` transaction; the outer rollback discards both rows: 0 rows |
+| `supports` | HAPPY | no outer transaction: `SUPPORTS` starts none (`isActualTransactionActive()` false), the insert auto-commits: 1 row (`inner`) |
+| `mandatory` | COMPARE | no outer transaction: `IllegalTransactionStateException` before the body runs: 0 rows |
+| `requires-new` | FIX | `REQUIRES_NEW` suspends the outer transaction, commits its own row; the outer rollback keeps it: 1 row (`inner`) |
+| `not-supported` | COMPARE | `NOT_SUPPORTED` suspends the outer transaction and auto-commits the inner insert; the outer rollback keeps it: 1 row (`inner`) |
+| `never` | COMPARE | `NEVER` inside an active transaction throws `IllegalTransactionStateException`; the outer transaction rolls back: 0 rows |
+| `nested` | FIX | `NESTED` runs on a JDBC savepoint; the inner exception rolls back only the inner row and the outer commits: 1 row (`outer`) |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/transaction-propagation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/transaction-propagation.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

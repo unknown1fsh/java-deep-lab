@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions, Locking, SQL | 4 | 🟡 |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı), Locking, SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -62,9 +62,9 @@ expected (HTTP status, events that must appear), explanation`.
 | 25 | Banka transferi commit | Transactions | 4 | ⬜ |
 | 26 | Banka transferi rollback | Transactions | 4 | ⬜ |
 | 27 | Checked exception rollback | Transactions | 4 | ⬜ |
-| 28 | REQUIRED propagation | Transactions | 4 | ⬜ |
-| 29 | REQUIRES_NEW propagation | Transactions | 4 | ⬜ |
-| 30 | NESTED transaction | Transactions | 4 | ⬜ |
+| 28 | REQUIRED propagation | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
+| 29 | REQUIRES_NEW propagation | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
+| 30 | NESTED transaction | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
 | 31 | Transaction self-invocation | Transactions/AOP | 4 | ⬜ |
 | 32 | Non-repeatable read | Transactions | 4 | ⬜ |
 | 33 | Lost update | Locking | 4 | ⬜ |
@@ -383,3 +383,20 @@ SPEC-01, deterministik kategori, fiyat, stok ve ada sahip 60 `lab_spec_product` 
 | `explain` | HAPPY | parametreli native SQL: `lab_spec_product` üzerinde `Seq Scan` ve 2 ifadede 13 eşleşen satır |
 
 Tanım: [specifications.json](../backend/src/main/resources/laboratories/labs/specifications.json), Türkçe katman: [specifications.tr.json](../backend/src/main/resources/laboratories/labs/i18n/specifications.tr.json).
+
+
+## Transaction Yayılımı Lab'ı (Database)
+
+TX-01, Spring'in yedi `@Transactional` yayılım türünü PostgreSQL üzerinde gerçek Spring proxy'leri aracılığıyla çalıştırır. Her deney, uygulamanın `DataSource` değeri üzerinde bir `DataSourceTransactionManager` (JDBC savepoint kullanan `NESTED` için `nestedTransactionAllowed` açık) ve iki proxy'li bean taşıyan yeni bir alt bağlam açar (try-with-resources ile kapatılır): `outer` etiketli bir satır yazıp inner beani kendi proxy'si üzerinden çağıran `REQUIRED` metotları taşıyan `OuterTxBean` ve her yayılım türü için bir metodu olan, `inner` etiketli satır yazan ve `TransactionSynchronizationManager.isActualTransactionActive()`, `TransactionStatus.isNewTransaction()` ile `joinedOuter = active && !newTransaction` değerlerini kaydeden `InnerTxBean`. Satırlar, yeni bir UUID run id altında yalnızca lab için olan `lab_tx_event` tablosuna yazılır (Flyway `V8`, `run_id` üzerinde indeks). Proxy'li çağrılar bitince service hayatta kalan etiketleri okur, run id satırlarını her zaman bir `finally` bloğunda siler ve gözlenen transaction durumunu ve rollback sonucunu Spring'in belgelenmiş semantiğiyle karşılaştırır. Her deney `TransactionPropagationLabServiceImpl` üzerinde `data.propagation` taşıyan bir `GÖZLEMLENEN` not ve Hesap sekmesindeki kontrol edilen olguları kaydeder.
+
+| Senaryo id | Tür | Gerçek transaction'ın gözlemlediği |
+| --- | --- | --- |
+| `required` | COMPARE | inner outer `REQUIRED` transaction'a katılır; outer rollback iki satırı da siler: 0 satır |
+| `supports` | HAPPY | outer transaction yok: `SUPPORTS` yeni bir tane başlatmaz (`isActualTransactionActive()` false), INSERT otomatik commit edilir: 1 satır (`inner`) |
+| `mandatory` | COMPARE | outer transaction yok: gövde çalışmadan `IllegalTransactionStateException`: 0 satır |
+| `requires-new` | FIX | `REQUIRES_NEW` outer transaction'ı askıya alır, kendi satırını commit eder; outer rollback onu korur: 1 satır (`inner`) |
+| `not-supported` | COMPARE | `NOT_SUPPORTED` outer transaction'ı askıya alır ve iç INSERT'i otomatik commit eder; outer rollback onu korur: 1 satır (`inner`) |
+| `never` | COMPARE | aktif transaction içinde `NEVER` `IllegalTransactionStateException` fırlatır; outer transaction geri alınır: 0 satır |
+| `nested` | FIX | `NESTED` bir JDBC savepoint üzerinde çalışır; iç istisna yalnızca iç satırı geri alır ve outer commit eder: 1 satır (`outer`) |
+
+Tanım: [transaction-propagation.json](../backend/src/main/resources/laboratories/labs/transaction-propagation.json), Türkçe katman: [transaction-propagation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/transaction-propagation.tr.json).

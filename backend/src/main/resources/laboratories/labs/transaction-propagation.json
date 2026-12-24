@@ -1,0 +1,351 @@
+{
+  "id": "transaction-propagation",
+  "title": "Transaction Propagation Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run Spring's seven @Transactional propagation types through real proxies against PostgreSQL and see what each one does. An outer REQUIRED method and an inner bean with one method per propagation type share a JDBC DataSourceTransactionManager on the lab_tx_event table; each experiment writes rows under its own run id, counts which rows survived the rollback outcome, deletes them again and checks the observed transaction state: REQUIRED rolls back with the outer transaction (0 rows), SUPPORTS runs without a transaction and auto-commits (1 row), MANDATORY throws IllegalTransactionStateException without an outer transaction (0 rows), REQUIRES_NEW commits its own row while the outer rolls back (1 row), NOT_SUPPORTED suspends the outer transaction and keeps its row (1 row), NEVER throws inside a transaction and rolls the outer back (0 rows), and NESTED rolls back only its savepoint so the outer row survives (1 row).",
+  "prerequisites": [
+    "Transactions: commit, rollback, isolation and what makes a group of statements atomic",
+    "Spring @Transactional: a proxy intercepts the call and asks a PlatformTransactionManager to begin, commit or roll back",
+    "JDBC basics: connections, auto-commit and savepoints",
+    "Reading a trace: the Calculations tab lists the checked facts and the timeline lists the SQL the datasource proxy recorded"
+  ],
+  "learningObjectives": [
+    "Explain how Spring's transaction interceptor applies the seven propagation types through a proxy and why self-invocation bypasses it.",
+    "Compare REQUIRED, REQUIRES_NEW and NESTED: joined transaction, suspended new transaction and savepoint inside the same transaction.",
+    "Explain what SUPPORTS, MANDATORY, NOT_SUPPORTED and NEVER do with and without an existing transaction.",
+    "Read isActualTransactionActive() and TransactionStatus.isNewTransaction() and use them to tell a joined transaction from a new one."
+  ],
+  "theoryContent": [
+    {
+      "title": "Proxies, transactions and propagation",
+      "body": "A Spring bean whose method carries @Transactional is wrapped in a proxy. When another bean calls that method through the proxy, the transaction interceptor asks the PlatformTransactionManager what to do for the method's propagation type and then invokes the target method. The propagation type answers one question: what should happen when a transaction is already active or missing at the moment of the call? The seven Spring propagation values are REQUIRED, SUPPORTS, MANDATORY, REQUIRES_NEW, NOT_SUPPORTED, NEVER and NESTED. This lab uses a DataSourceTransactionManager on a real PostgreSQL DataSource, so every outcome is visible as committed or rolled-back rows in lab_tx_event. The inner and outer beans are separate Spring beans injected into each other, so the call always crosses the proxy; a this.innerCall() inside the same bean would skip the interceptor completely."
+    },
+    {
+      "title": "The seven propagation types",
+      "body": "REQUIRED (the default) joins an existing transaction or starts one if none exists. SUPPORTS joins an existing transaction and otherwise runs without a transaction. MANDATORY requires an existing transaction and throws IllegalTransactionStateException if none exists. REQUIRES_NEW always starts a new transaction and suspends the current one. NOT_SUPPORTED suspends the current transaction and runs without one. NEVER throws IllegalTransactionStateException if a transaction is active. NESTED creates a JDBC savepoint inside the current transaction when one exists and otherwise behaves like REQUIRED. The lab checks two Spring readings inside the inner method: TransactionSynchronizationManager.isActualTransactionActive() tells whether the thread has a real transaction, and TransactionAspectSupport.currentTransactionStatus().isNewTransaction() tells whether this call started a brand-new transaction. joinedOuter is true exactly when a transaction is active and it was not started by this call."
+    },
+    {
+      "title": "REQUIRED, REQUIRES_NEW and NESTED",
+      "body": "All three can run inside an outer transaction, but they couple the inner work to it differently. With REQUIRED the inner call shares the outer connection and transaction (active true, new transaction false). If the outer transaction rolls back, the inner row disappears too: the required experiment writes outer and inner rows and rolls back both (0 rows). With REQUIRES_NEW the transaction manager suspends the outer transaction, begins a second transaction on another connection and commits it when the inner method returns (active true, new transaction true, joined outer false). The outer rollback then removes only the outer row, so the inner row survives (1 row labeled inner). With NESTED the inner call still shares the outer connection and transaction (active true, new transaction false) but on a savepoint. When the inner method throws, the interceptor rolls back to the savepoint, undoing only the inner row; if the outer method catches the exception, the outer transaction commits and the outer row survives (1 row labeled outer)."
+    },
+    {
+      "title": "SUPPORTS, MANDATORY, NOT_SUPPORTED and NEVER",
+      "body": "These four types decide what to do when no transaction or an existing one is present. SUPPORTS called with no transaction does not start one: no transaction is active, the insert runs on an auto-commit connection and survives (1 row labeled inner). MANDATORY called without a transaction is rejected by the interceptor with IllegalTransactionStateException before the method body runs, so 0 rows are written. NOT_SUPPORTED called inside an outer transaction suspends it, runs the inner insert without a transaction on an auto-commit connection, and resumes the outer transaction afterwards; the outer rollback leaves the committed inner row (1 row labeled inner). NEVER called inside an active transaction is rejected with IllegalTransactionStateException; because the exception propagates out of the outer method, the outer transaction rolls back and 0 rows survive."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "required",
+      "title": "REQUIRED joins the outer transaction and rolls back with it",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service calls outer.requiredThenRollback() through the Spring proxy. The outer method writes a row labeled outer in a REQUIRED transaction and calls inner.required() through the inner bean's proxy. The inner REQUIRED method sees an active transaction, joins it (isNewTransaction() false) and writes a row labeled inner. The outer method then marks the transaction rollback-only; when the outer proxy returns, the whole transaction rolls back and both rows disappear. The Calculations tab checks inner transaction active true, inner joined outer true, inner new transaction false, exception none, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outer.requiredThenRollback() which calls inner.required() and marks the transaction rollback-only",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/required",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The inner REQUIRED method ran inside the outer transaction and joined it, so when the outer transaction rolled back, neither the outer row nor the inner row survived (0 rows).",
+        "why": "REQUIRED is the default propagation. When a transaction is already active, Spring's transaction interceptor does not start a second one: it returns a status that participates in the existing transaction (isNewTransaction() false), so the inner insert uses the same connection and the same transaction as the outer insert. One rollback undoes everything written inside that transaction.",
+        "underTheHood": "The service opens a fresh child context with a DataSourceTransactionManager on the application DataSource. Calling outer.requiredThenRollback() goes through the CGLIB proxy and the TransactionInterceptor, which calls getTransaction() and begins one JDBC transaction. Inside the method, JdbcTemplate inserts the outer row using the connection bound to the DataSource. inner.required() is a call on a different proxied bean, so its own TransactionInterceptor runs: with REQUIRED and an existing transaction it joins instead of calling doBegin(). The inner probe reads isActualTransactionActive() true and currentTransactionStatus().isNewTransaction() false. Outer calls setRollbackOnly(); on return the interceptor calls rollback() and PostgreSQL discards both inserts. Only then the service counts surviving rows for the run id (0) and deletes them in its finally block.",
+        "alternative": "If each step had to stay independent, REQUIRES_NEW would open a second transaction so the inner write can commit even when the outer rolls back. If only the inner step should be undoable, NESTED would place a savepoint inside the same transaction.",
+        "productionRisk": "Because REQUIRED shares one transaction, a failure in an inner call marks the whole transaction rollback-only; catching the exception and continuing in the outer method still ends in UnexpectedRollbackException if the outer tries to commit. Design transaction boundaries so every participant expects to share the same commit or rollback decision.",
+        "interviewAngle": "What happens when a REQUIRED method is called inside an existing transaction, and why can a caught exception still roll back the outer transaction?"
+      }
+    },
+    {
+      "id": "supports",
+      "title": "SUPPORTS without a transaction runs without one and keeps its row",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "The service calls inner.supports() through the Spring proxy when no outer transaction exists. SUPPORTS does not start a transaction; it simply runs without one. isActualTransactionActive() is false and isNewTransaction() is false, and the insert auto-commits on its own connection, so the row labeled inner survives. The Calculations tab checks inner transaction active false, inner new transaction false, exception none, surviving rows 1, surviving labels inner and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call inner.supports() through the proxy with no outer transaction",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/supports",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The inner SUPPORTS method ran without any transaction (isActualTransactionActive() false) and its insert was auto-committed, so 1 row labeled inner survived.",
+        "why": "SUPPORTS means join a transaction if one exists, otherwise run non-transactionally. With no transaction in progress, the transaction interceptor does not ask the transaction manager to begin one. JdbcTemplate obtains a connection with auto-commit enabled, runs the INSERT and PostgreSQL commits it immediately.",
+        "underTheHood": "The service calls inner.supports() on the proxied inner bean directly, with no outer method. The TransactionInterceptor sees PROPAGATION_SUPPORTS and no existing transaction, so it does not call doBegin() on the DataSourceTransactionManager; it invokes the target method without an actual transaction. The probe reads isActualTransactionActive() false, so it never asks for a transaction status and records isNewTransaction() false and joinedOuter false. JdbcTemplate inserts the row on an auto-commit connection. After the call the service queries lab_tx_event for the run id, finds the row labeled inner, and deletes it in the finally block.",
+        "alternative": "Annotating the method REQUIRED would open a transaction just for that insert, making it atomic with any other work the method performs. SUPPORTS avoids the cost of a transaction when the work is a single statement or safe to run without one.",
+        "productionRisk": "Running without a transaction means several statements in the method are not atomic: a failure halfway leaves earlier writes committed. Use SUPPORTS only for read-mostly helpers or single-statement writes that are safe without a transaction.",
+        "interviewAngle": "When does Spring not begin a transaction for a SUPPORTS method, and what does the database do with its writes?"
+      }
+    },
+    {
+      "id": "mandatory",
+      "title": "MANDATORY without an outer transaction is rejected before writing",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service calls inner.mandatory() through the Spring proxy with no outer transaction. Spring requires an existing transaction for MANDATORY, so the transaction interceptor throws IllegalTransactionStateException before the method body runs and no row is written. The Calculations tab checks inner transaction active false, exception IllegalTransactionStateException, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call inner.mandatory() through the proxy with no outer transaction and observe the rejection",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/mandatory",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The inner MANDATORY call was rejected with IllegalTransactionStateException because no transaction was active; the method body never ran and 0 rows survived.",
+        "why": "MANDATORY declares that the method must run inside a transaction that the caller already opened. Spring never starts a new transaction for it; if none exists when the proxy is called, the transaction interceptor throws IllegalTransactionStateException immediately. Because the exception is thrown before the target method is invoked, no SQL runs and no row can be committed.",
+        "underTheHood": "The service calls inner.mandatory() on the proxied inner bean with no outer transaction. TransactionAspectSupport.getTransaction() finds PROPAGATION_MANDATORY and no existing transaction and throws IllegalTransactionStateException. The ChildContextRunner catches the RuntimeException and keeps its simple class name. The probe was never written because the method body did not execute, so the observed booleans stay false. The service counts 0 surviving rows for the run id, deletes nothing in the finally block and verifies 0 rows remain.",
+        "alternative": "REQUIRED with no outer transaction would quietly start a new transaction and succeed. MANDATORY is the explicit contract that catches a caller that forgot to start a transaction, turning a silent change in atomicity into a clear runtime error.",
+        "productionRisk": "MANDATORY is useful for repository or service helpers that must never commit on their own, but the failure surfaces at runtime. Document the contract and test the caller path, or use architecture tests and code review to make sure such methods are only called inside transaction boundaries.",
+        "interviewAngle": "What does MANDATORY enforce, and what happens when it is called without an active transaction?"
+      }
+    },
+    {
+      "id": "requires-new",
+      "title": "REQUIRES_NEW commits the inner row even when the outer rolls back",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "The service calls outer.requiresNewThenRollback() through the Spring proxy. The outer method writes a row labeled outer in a REQUIRED transaction and calls inner.requiresNew() through the inner bean's proxy. REQUIRES_NEW suspends the outer transaction, begins a separate transaction, writes the row labeled inner and commits it when the inner method returns. The outer method then marks its transaction rollback-only, so the outer row disappears while the inner row survives (1 row, label inner). The Calculations tab checks inner transaction active true, inner joined outer false, inner new transaction true, exception none, surviving rows 1, surviving labels inner and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outer.requiresNewThenRollback() which calls inner.requiresNew() and then marks the outer transaction rollback-only",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/requires-new",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The REQUIRES_NEW inner method ran in its own transaction that committed, then the outer transaction rolled back, so only the inner row survived (1 row labeled inner).",
+        "why": "REQUIRES_NEW always starts a new transaction. Spring suspends the current transaction first, so the outer connection is unbound from the thread and the inner transaction runs on a different connection with its own commit or rollback. The inner insert commits when the inner proxy returns, independently of the outer transaction's later rollback.",
+        "underTheHood": "The outer proxy begins a transaction and the outer INSERT runs on its connection. The inner proxy sees PROPAGATION_REQUIRES_NEW and an existing transaction: the DataSourceTransactionManager suspends the outer transaction (unbinding its ConnectionHolder), calls doBegin() for a new transaction on a second pooled connection and returns a status with isNewTransaction() true. The probe reads isActualTransactionActive() true, isNewTransaction() true and joinedOuter false. When inner.requiresNew() returns, the inner interceptor commits the new transaction and resumes the suspended outer transaction. The outer method then calls setRollbackOnly(), so the outer interceptor rolls back only the outer row; the service finds 1 surviving row labeled inner and deletes it.",
+        "alternative": "REQUIRED would have joined the outer transaction and lost the inner row on rollback. If both writes belong together, REQUIRED is the right choice; REQUIRES_NEW is for work that must survive the caller's rollback, such as an audit log or a notification record.",
+        "productionRisk": "REQUIRES_NEW holds two database connections at once and commits independently, so it can deadlock with the outer transaction if both touch the same rows (for example, the inner transaction updates a row the outer transaction has locked). It also breaks atomicity across the two transactions: use it deliberately and keep the inner transaction short.",
+        "interviewAngle": "How does REQUIRES_NEW interact with the outer transaction, and when would you choose it over REQUIRED?"
+      }
+    },
+    {
+      "id": "not-supported",
+      "title": "NOT_SUPPORTED suspends the outer transaction and keeps its row",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service calls outer.notSupportedThenRollback() through the Spring proxy. The outer method writes a row labeled outer in a REQUIRED transaction and calls inner.notSupported() through the inner bean's proxy. NOT_SUPPORTED suspends the outer transaction and runs the method without an actual transaction; the inner insert auto-commits on its own connection. The outer method then marks its transaction rollback-only, so the outer row disappears while the inner row survives (1 row, label inner). The Calculations tab checks inner transaction active false, inner joined outer false, inner new transaction false, exception none, surviving rows 1, surviving labels inner and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outer.notSupportedThenRollback() which calls inner.notSupported() and then marks the outer transaction rollback-only",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/not-supported",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The NOT_SUPPORTED inner method ran without a transaction while the outer transaction was suspended, so its insert auto-committed and survived the outer rollback (1 row labeled inner).",
+        "why": "NOT_SUPPORTED tells Spring to suspend the caller's transaction and execute the method non-transactionally. The outer connection is unbound while the inner method runs, so JdbcTemplate opens an auto-commit connection for the inner insert. When the method returns, the interceptor resumes the outer transaction; the later outer rollback cannot touch the already committed inner row.",
+        "underTheHood": "The outer proxy begins a REQUIRED transaction and inserts the outer row. The inner proxy sees PROPAGATION_NOT_SUPPORTED with an existing transaction: DataSourceTransactionManager suspends the outer ConnectionHolder and runs the target with no transaction bound. The probe reads isActualTransactionActive() false and records isNewTransaction() false and joinedOuter false. JdbcTemplate inserts the inner row on an auto-commit connection. The interceptor resumes the outer transaction on return, the outer method calls setRollbackOnly() and the outer row rolls back. The service finds 1 surviving row labeled inner and deletes it.",
+        "alternative": "SUPPORTS would have joined the outer transaction because one exists and rolled back with it; NEVER would refuse to run inside a transaction. NOT_SUPPORTED is for work that must not take part in the caller's transaction, such as a best-effort log write or a call to a legacy operation.",
+        "productionRisk": "Suspending a transaction and committing separately means partial results if the outer transaction later fails, and holding a second connection can increase pool pressure. Use NOT_SUPPORTED only when those consequences are acceptable.",
+        "interviewAngle": "What is the difference between NOT_SUPPORTED and SUPPORTS when an outer transaction exists?"
+      }
+    },
+    {
+      "id": "never",
+      "title": "NEVER inside a transaction throws and rolls the outer transaction back",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service calls outer.neverInsideOuter() through the Spring proxy. The outer method writes a row labeled outer in a REQUIRED transaction and calls inner.never() through the inner bean's proxy. NEVER refuses to run when a transaction is active, so the inner transaction interceptor throws IllegalTransactionStateException before the inner body runs. The exception propagates out of the outer method, the outer transaction rolls back and no row survives. The Calculations tab checks inner transaction active false, inner joined outer false, inner new transaction false, exception IllegalTransactionStateException, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outer.neverInsideOuter() which calls inner.never() inside an active transaction",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/never",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The inner NEVER call was rejected with IllegalTransactionStateException because the outer transaction was active; the exception rolled the outer transaction back and 0 rows survived.",
+        "why": "NEVER is the mirror image of MANDATORY: it asserts that no transaction must be active. Inside the outer REQUIRED method one is active, so the inner transaction interceptor throws before the target method runs. Because the outer method does not catch the exception, the outer transaction interceptor sees a runtime exception on return and rolls back the outer insert too.",
+        "underTheHood": "The outer proxy begins a REQUIRED transaction and inserts the outer row. The inner proxy sees PROPAGATION_NEVER and an existing active transaction and throws IllegalTransactionStateException without calling the target. The probe is never written because the inner method did not run. The exception unwinds through OuterTxBean.neverInsideOuter to its transaction interceptor, which rolls back the outer transaction and rethrows. ChildContextRunner catches the RuntimeException, records the simple class name, and the service finds 0 surviving rows for the run id.",
+        "alternative": "If the outer method caught IllegalTransactionStateException and returned normally, the outer insert would commit. Letting it propagate is what ties the outer rollback to the violated contract.",
+        "productionRisk": "Like MANDATORY, NEVER is a runtime guard. If a call site changes and starts wrapping it in a transaction, the operation fails with a runtime exception in production; cover the contract with tests and clear Javadoc.",
+        "interviewAngle": "How do MANDATORY and NEVER complement each other, and what happens to the outer transaction when NEVER throws inside it?"
+      }
+    },
+    {
+      "id": "nested",
+      "title": "NESTED rolls back only the inner row through a savepoint",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "The service calls outer.nestedWithCatch() through the Spring proxy. The outer method writes a row labeled outer in a REQUIRED transaction and calls inner.nested() through the inner bean's proxy. NESTED creates a JDBC savepoint inside the same transaction and runs the inner insert on the same connection. The inner method then throws IllegalStateException; the inner interceptor rolls the transaction back to the savepoint, which undoes only the inner row, and rethrows. The outer method catches the exception and returns normally, so the outer transaction commits and the outer row survives (1 row, label outer). The Calculations tab checks inner transaction active true, inner joined outer true, inner new transaction false, exception IllegalStateException, surviving rows 1, surviving labels outer and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outer.nestedWithCatch() which calls inner.nested() that throws, and catches the exception",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/propagation/nested",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The NESTED inner method ran on a savepoint inside the outer transaction and threw IllegalStateException; rolling back to the savepoint removed only the inner row, and the outer method caught the exception so the outer row committed (1 row labeled outer).",
+        "why": "NESTED does not start a second transaction; it creates a savepoint inside the existing one. The inner work shares the outer connection and transaction (isActualTransactionActive() true, isNewTransaction() false), but a failure rolls back to the savepoint and leaves the outer transaction usable. Catching the exception in the outer method lets the outer transaction commit everything written before the savepoint.",
+        "underTheHood": "The outer proxy begins a REQUIRED transaction and inserts the outer row. The inner proxy sees PROPAGATION_NESTED and an existing transaction: because nestedTransactionAllowed is true, DataSourceTransactionManager sets a savepoint on the same connection and returns a status with hasSavepoint() true and isNewTransaction() false. The probe reads active true, newTransaction false and joinedOuter true. The inner method inserts the inner row, then throws IllegalStateException. The inner interceptor rolls back to the savepoint, releases it and rethrows. OuterTxBean.nestedWithCatch catches it, the outer method returns normally and the outer interceptor commits the outer row. The service finds 1 surviving row labeled outer and deletes it.",
+        "alternative": "REQUIRES_NEW would use a separate connection and transaction, so the inner row could commit even when the outer rolls back. REQUIRED would join the same transaction without a savepoint, so the inner exception would mark it rollback-only and lose the outer row too. NESTED is for optional inner steps that may fail without discarding the outer work.",
+        "productionRisk": "Savepoints are supported by PostgreSQL and most databases but not all drivers, and JDBC savepoint handling has overhead. Also remember that NESTED only helps when the outer method catches the exception; if it propagates, the outer transaction rolls back as usual.",
+        "interviewAngle": "How is NESTED different from REQUIRES_NEW and REQUIRED, and what role does a JDBC savepoint play?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment runs in a fresh child context with a DataSourceTransactionManager on the application DataSource and two proxied @Transactional beans, OuterTxBean and InnerTxBean, so every call goes through a transaction interceptor. Every run gets a fresh UUID run id and writes rows to lab_tx_event labeled outer and/or inner; after the proxied calls finish the service reads the surviving labels for that run id, always deletes the run id's rows in a finally block and reports how many rows are left (expected 0). Every experiment records one OBSERVED NOTE whose className is com.javadeeplab.database.propagation.service.impl.TransactionPropagationLabServiceImpl, whose methodName is the experiment method (required, supports, mandatory, requiresNew, notSupported, never, nested) and whose data.propagation is {\"experiment\":\"<slug>\",\"innerMethodRan\":<b>,\"innerTransactionActive\":<b>,\"innerJoinedOuter\":<b>,\"innerNewTransaction\":<b>,\"exception\":\"<simple class name or none>\",\"survivingRows\":<n>,\"survivingLabels\":[...]}. A final OBSERVED NOTE carries data.calculations, each row exact only when the observed value equals the expected one, and every experiment ends with rows left after cleanup 0: every experiment starts with inner transaction active; required has inner joined outer true, inner new transaction false, exception none, surviving rows 0, surviving labels none; supports has inner new transaction false, exception none, surviving rows 1, surviving labels inner; mandatory has exception IllegalTransactionStateException, surviving rows 0, surviving labels none; requires-new has inner joined outer false, inner new transaction true, exception none, surviving rows 1, surviving labels inner; not-supported has inner joined outer false, inner new transaction false, exception none, surviving rows 1, surviving labels inner; never has inner joined outer false, inner new transaction false, exception IllegalTransactionStateException, surviving rows 0, surviving labels none; nested has inner joined outer true, inner new transaction false, exception IllegalStateException, surviving rows 1, surviving labels outer. Its status is SUCCESS when all rows are exact and INFO otherwise. No lab_tx_event row is left behind.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.propagation.model.TransactionPropagationExperiment",
+    "com.javadeeplab.database.propagation.dto.TransactionPropagationLabResult",
+    "com.javadeeplab.database.propagation.controller.TransactionPropagationLabController",
+    "com.javadeeplab.database.propagation.service.TransactionPropagationLabService",
+    "com.javadeeplab.database.propagation.service.impl.TransactionPropagationLabServiceImpl",
+    "com.javadeeplab.database.propagation.service.impl.TransactionPropagationDemoComponents"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What are the seven propagation types of Spring @Transactional?",
+      "answer": "REQUIRED joins an existing transaction or starts one. SUPPORTS joins if one exists and otherwise runs without a transaction. MANDATORY requires an existing transaction and throws IllegalTransactionStateException when there is none. REQUIRES_NEW suspends the current transaction and starts a new one. NOT_SUPPORTED suspends the current transaction and runs without one. NEVER throws IllegalTransactionStateException when a transaction is active. NESTED creates a savepoint inside the current transaction, or behaves like REQUIRED when none exists.",
+      "followUps": [
+        "Which propagation type is the default when you write plain @Transactional?",
+        "Which two propagation types require an existing transaction?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Compare REQUIRED, REQUIRES_NEW and NESTED when the outer transaction rolls back.",
+      "answer": "With REQUIRED the inner method joins the outer transaction, so the outer rollback undoes the inner write too (0 rows in the required experiment). With REQUIRES_NEW the inner method runs in its own transaction on another connection, commits when it returns, and the outer rollback cannot undo it (1 inner row survives). With NESTED the inner method runs on a savepoint inside the same transaction: if the inner method fails, only the savepoint is rolled back and a catching outer method can still commit its own work (1 outer row survives).",
+      "followUps": [
+        "Why does REQUIRES_NEW hold two database connections at the same time?",
+        "What happens to a NESTED savepoint if the outer method does not catch the exception?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How do you make transaction propagation visible and testable in a Spring codebase?",
+      "answer": "Call the transactional methods through real Spring proxies in separate beans so the transaction interceptor runs, and observe the outcome in the database instead of trusting annotations: count rows committed or rolled back under a dedicated test identifier. Inside the inner method, TransactionSynchronizationManager.isActualTransactionActive() shows whether a real transaction is bound, and TransactionAspectSupport.currentTransactionStatus().isNewTransaction() shows whether the call started a new transaction or joined one. Remember that self-invocation bypasses the proxy. Choose REQUIRED unless a piece of work must survive the caller's rollback (REQUIRES_NEW) or only the inner step should be undoable (NESTED), and clean up test rows in a finally block.",
+      "followUps": [
+        "How would you detect a call that accidentally opens REQUIRES_NEW inside an outer transaction?",
+        "Where could REQUIRES_NEW cause a deadlock with the outer transaction?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the surviving rows",
+      "description": "For each of the seven experiments, how many rows survive and which labels do they have when the outer transaction rolls back (or there is no outer transaction)?",
+      "hint": "Ask whether the inner method joined the outer transaction, started its own, ran without one, or was rejected before it ran.",
+      "solution": "required: 0 rows. supports: 1 row, inner. mandatory: 0 rows. requires-new: 1 row, inner. not-supported: 1 row, inner. never: 0 rows. nested: 1 row, outer."
+    },
+    {
+      "title": "Explain joinedOuter",
+      "description": "The lab reports innerJoinedOuter as true for REQUIRED and NESTED and false for REQUIRES_NEW and NOT_SUPPORTED. How do isActualTransactionActive() and isNewTransaction() produce those values?",
+      "hint": "isNewTransaction() is true only for a status that started a fresh transaction; NESTED creates a savepoint but does not start a new transaction.",
+      "solution": "REQUIRED and NESTED both have active=true and isNewTransaction()=false, so joinedOuter=true. REQUIRES_NEW has active=true and isNewTransaction()=true, so joinedOuter=false. NOT_SUPPORTED and SUPPORTS have active=false, so joinedOuter=false."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Explain how a Spring proxy and its transaction interceptor apply a propagation type to a method call.",
+    "Compare REQUIRED, REQUIRES_NEW and NESTED by their surviving rows and transaction readings.",
+    "Explain why MANDATORY and NEVER throw IllegalTransactionStateException and what happens to the outer transaction.",
+    "Explain how SUPPORTS and NOT_SUPPORTED differ when no transaction or an outer transaction exists."
+  ],
+  "resettable": false
+}
