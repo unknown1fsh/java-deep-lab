@@ -14,7 +14,8 @@
       "compare": "Compare",
       "memory": "Memory",
       "calc": "Calculations",
-      "buckets": "Buckets"
+      "buckets": "Buckets",
+      "pipeline": "Pipeline"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -31,7 +32,8 @@
       "compare": "Trace comparison",
       "memory": "Memory view",
       "calc": "Calculations",
-      "buckets": "Buckets"
+      "buckets": "Buckets",
+      "pipeline": "Pipeline"
     }
   },
   "dropped": {
@@ -329,5 +331,24 @@
     "spread": "spread",
     "index": "Bucket {{index}}",
     "emptySlot": "empty"
+  },
+  "pipeline": {
+    "emptyTitle": "No stream pipeline yet",
+    "emptyBody": "Run a scenario: each stream experiment records which elements entered each stage and in what order.",
+    "caption": "Stream pipeline execution by element and stage",
+    "element": "Element",
+    "totalCalls": "Lambda calls",
+    "untouched": "Untouched",
+    "result": "Result",
+    "lazyNotice": "Nothing ran: intermediate operations are lazy until a terminal operation triggers the pipeline.",
+    "unreached": "not reached",
+    "legend": "Numbers (#1, #2, …) show the call order. Streams process elements vertically through stages until a stateful barrier (like sorted) or short-circuit stops early.",
+    "outcomes": {
+      "PASSED": "passed",
+      "DROPPED": "dropped",
+      "MAPPED": "mapped",
+      "BUFFERED": "buffered",
+      "EMITTED": "emitted"
+    }
   }
 }

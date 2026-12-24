@@ -95,6 +95,20 @@ CO-02 models `java.util.ArrayList`'s capacity growth in a small `CapacityModel`:
 
 See the [definition](../backend/src/main/resources/laboratories/labs/arraylist-capacity.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/arraylist-capacity.tr.json).
 
+## Stream Pipeline Lab (Modern Java)
+
+MJ-01 runs real Java Stream pipelines in the server JVM and records every call each stage lambda receives, so the trace is `OBSERVED`: stages, source elements, calls with stage and element indexes and outcome, result, total calls and untouched elements in `data.pipeline`. `find-first-vs-count` traces two pipelines in two notes; a final `OBSERVED` note checks the taught facts in the Calculations tab.
+
+| Scenario | Kind | What the observed pipeline shows |
+| --- | --- | --- |
+| `lazy-no-terminal` | BREAK | `filter` and `map` with no terminal operation: 0 calls and all 8 elements untouched |
+| `vertical-order` | HAPPY | `filter(even).map(*10).toList()`: filter(1), filter(2), map(2), filter(3), ... 12 calls, result `[20, 40, 60, 80]` |
+| `short-circuit-limit` | COMPARE | `limit(2)` stops after 4 is mapped; 5..8 are never touched (4 untouched elements) |
+| `sorted-barrier` | BREAK | `peek -> sorted() -> map(*10) -> toList()`: all 5 peek and buffered calls finish before the first map |
+| `find-first-vs-count` | COMPARE | `filter(n > 3).findFirst()` makes 4 filter calls and emits 4; `count()` makes 8 filter calls and returns 5 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/stream-pipeline.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/stream-pipeline.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

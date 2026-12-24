@@ -83,7 +83,9 @@ public class SecurityConfig {
                                     // Java Core labs (JC-*): in-memory experiments, nothing stored, no user data.
                                     "/api/v1/labs/java-core/**",
                                     // Collections labs (CO-*): in-memory models, nothing stored, no user data.
-                                    "/api/v1/labs/collections/**")
+                                    "/api/v1/labs/collections/**",
+                                    // Modern Java labs (MJ-*): in-memory pipelines, nothing stored, no user data.
+                                    "/api/v1/labs/modern-java/**")
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
                             .permitAll()

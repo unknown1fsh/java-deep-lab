@@ -1,0 +1,271 @@
+{
+  "id": "stream-pipeline",
+  "title": "Stream Pipeline Lab",
+  "category": "Modern Java",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Visualise how a Java Stream is lazy, pushes each element vertically through the chain, short-circuits on limit and findFirst, and buffers everything at the sorted barrier. Every lambda call is observed in the server JVM as it happens.",
+  "prerequisites": [
+    "ArrayList Capacity Lab: how a list stores its elements"
+  ],
+  "learningObjectives": [
+    "Explain why a stream with no terminal operation runs no lambda at all.",
+    "Trace how each element travels through filter and map before the next element is pulled.",
+    "Explain how limit(2) stops the stream and why the later elements are never touched.",
+    "Explain why sorted() buffers every element before any later stage runs, and why findFirst() calls the filter fewer times than count()."
+  ],
+  "theoryContent": [
+    {
+      "title": "Streams are lazy",
+      "body": "filter, map, peek and sorted only build a pipeline: they return a new stream and record what should happen. Nothing runs until a terminal operation such as toList(), findFirst() or count() asks for a result. Without a terminal operation the lambdas are never called, so the work is zero."
+    },
+    {
+      "title": "Elements travel vertically, not stage by stage",
+      "body": "A stream does not filter all elements, then map all elements. The terminal operation pulls one element at a time; that element goes through every stage until it is dropped or reaches the end, and only then is the next source element pulled. The calls therefore interleave as filter(1), filter(2), map(2), filter(3), ... instead of filter(1..n) followed by map(...)."
+    },
+    {
+      "title": "Short-circuiting stops the pull",
+      "body": "limit(n) asks the upstream stages for only n elements. Once it has them it cancels the rest of the pipeline, so no later source element is pulled and no lambda sees it. findFirst() short-circuits the same way after the first element that passes. That is why untouched elements appear at the end of the source."
+    },
+    {
+      "title": "sorted() is a stateful barrier",
+      "body": "sorted() cannot pass an element on before it has seen all of them, because the last element might belong first. It pulls the whole source into its buffer, orders it, and only then sends the sorted elements to the later stages. Every earlier call finishes before the first map call after sorted()."
+    },
+    {
+      "title": "findFirst() vs count()",
+      "body": "findFirst() stops at the first match: with filter(n > 3) on 1..8 it calls the filter only for 1, 2, 3 and 4 and never touches 5..8. count() needs every element that passes, so the filter runs for all 8. Java 9+ can answer count() from the known source size only when no operation changes the size; filter does change it, so the shortcut cannot apply."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "lazy-no-terminal",
+      "title": "No terminal, no work",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Build source.stream().filter(even).map(*10) without a terminal operation and watch every lambda stay at 0 calls.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "filter and map with no terminal operation",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/stream/lazy-no-terminal",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The pipeline was built but never consumed: both lambdas were called 0 times and all 8 source elements stayed untouched.",
+        "why": "filter and map are intermediate operations; they only describe work. A terminal operation like toList(), findFirst() or count() is what starts pulling elements through the chain.",
+        "underTheHood": "The stream records a pipeline of stages whose lambdas live in the stage objects. Each stage is a consumer of its upstream and only runs when the terminal operation's sink requests an element; without a terminal call, nothing requests one.",
+        "alternative": "Collect the result with a terminal operation such as toList(), or use forEach when you only need side effects, so the pipeline actually runs.",
+        "productionRisk": "A stream result that is ignored looks like computation in code review but does nothing; worse, moving work into peek() to force side effects is fragile because peek is meant for debugging.",
+        "interviewAngle": "What happens when you call stream.filter(...).map(...) and never assign or consume the stream?"
+      }
+    },
+    {
+      "id": "vertical-order",
+      "title": "One element down the whole chain",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Run filter(even).map(*10).toList() on 1..8 and watch each element finish the chain before the next one starts.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "filter even, map *10, toList",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/stream/vertical-order",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The calls interleaved: filter(1) dropped, filter(2) passed, map(2) produced 20, filter(3) dropped, filter(4) passed, map(4) produced 40, and so on. There were 8 filter calls and 4 map calls, 12 in total, and the result was [20, 40, 60, 80].",
+        "why": "The terminal operation toList() pulls one element at a time. That single element walks the whole chain until it is dropped or collected, and only then does the terminal pull the next source element.",
+        "underTheHood": "Each stage wraps the next one in a sink chain: toList's sink asks map's sink for an element, map's sink asks filter's sink, and filter pulls from the source spliterator. An element dropped by filter never reaches map, which is why only 4 of the 8 elements are mapped.",
+        "alternative": "Rely on the vertical flow when reasoning about cost per element; if each element needs an expensive step, place filter before map so dropped elements never pay for it.",
+        "productionRisk": "Putting an expensive map before a selective filter makes every source element pay for work that only a few need; ordering stages by selectivity is a real performance lever.",
+        "interviewAngle": "In filter(...).map(...).toList(), does map run for every element or only for the filtered ones, and in what order do the calls happen?"
+      }
+    },
+    {
+      "id": "short-circuit-limit",
+      "title": "limit(2) stops pulling",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Run filter(even).map(*10).limit(2).toList() on 1..8 and watch elements 5..8 never be touched.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "filter even, map *10, limit(2), toList",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/stream/short-circuit-limit",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The stream pulled 1 (dropped), 2 (mapped to 20, accepted), 3 (dropped) and 4 (mapped to 40, accepted). limit had its two elements and stopped: elements 5, 6, 7 and 8 were never touched, for 8 calls in total and the result [20, 40].",
+        "why": "limit is a short-circuiting operation. It requests exactly as many elements as it needs from its upstream; once the count is reached its sink cancels the rest of the pipeline instead of asking for more.",
+        "underTheHood": "When limit(2) receives its second element it stops its loop and the terminal operation finishes; the source spliterator is never asked for elements after 4. That is also why an infinite stream such as Stream.iterate can be used safely with limit.",
+        "alternative": "Use limit or findFirst whenever only part of the source is needed; it turns a full O(n) pass into a pass over just the elements requested.",
+        "productionRisk": "Putting limit after an expensive sort or after a step that reads a remote page still pays for all of it; limit only saves work in the stages downstream of the last element it needs and upstream of the limit.",
+        "interviewAngle": "How many times does the source get pulled when a stream ends with limit(2), and what happens to the remaining elements?"
+      }
+    },
+    {
+      "id": "sorted-barrier",
+      "title": "sorted() waits for every element",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Run peek -> sorted() -> map(*10) -> toList() on [5, 3, 8, 1, 4] and watch every peek finish before the first map.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "peek, sorted, map *10, toList on [5, 3, 8, 1, 4]",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/stream/sorted-barrier",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "peek saw 5, 3, 8, 1, 4 and sorted buffered them all before map ran once. Then map produced 10, 30, 40, 50, 80 in sorted order, and the result was [10, 30, 40, 50, 80].",
+        "why": "sorted() is a stateful operation: it cannot know that 5 is first until it has seen 1, 4, 3 and 8. It has to consume the entire upstream into a buffer, sort it, and only then start passing elements downstream.",
+        "underTheHood": "The sorted stage's sink adds every element to an array, and when the upstream is exhausted it calls Arrays.sort and iterates the sorted array to the downstream sink. All 5 peek calls and 5 buffered calls happen before the first of the 5 map calls.",
+        "alternative": "When the source is already sorted, skip sorted(); when only the smallest few are needed, prefer a bounded priority queue or Stream.sorted with a limit, remembering that sorted still sees the whole source.",
+        "productionRisk": "sorted() holds every element in memory at once, so on a large or unbounded source it can exhaust the heap and it turns a streaming pipeline into a full buffering pass.",
+        "interviewAngle": "Why can't sorted() stream elements out as they arrive, and how does it change the order in which peek and map are called?"
+      }
+    },
+    {
+      "id": "find-first-vs-count",
+      "title": "findFirst() vs count()",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare filter(n > 3).findFirst() with filter(n > 3).count() on 1..8: 4 filter calls stop at 4, while count pulls all 8.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "filter(n > 3).findFirst() and filter(n > 3).count()",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/stream/find-first-vs-count",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "findFirst() called the filter for 1, 2 and 3 (all dropped) and for 4 (passed and emitted), then stopped: 4 filter calls, 1 emitted element, result 4, and 5..8 untouched. count() called the filter for all 8 elements (4, 5, 6, 7 and 8 passed) and returned 5.",
+        "why": "findFirst() is short-circuiting: it ends as soon as one element matches. count() needs every element that passes the filter, so it must pull the whole source.",
+        "underTheHood": "Java 9+ can answer count() from a known source size only when the stream is SIZED and no operation changes the size. filter clears SIZED because it may drop elements, so the shortcut is disabled and the filter really runs for all 8 elements; 5 of them pass and the count is 5.",
+        "alternative": "Use findFirst or anyMatch when only existence or the first match matters; use count only when the total is genuinely needed.",
+        "productionRisk": "Using count() on a filtered stream looks like a cheap check but pulls every element, which on a large or remote source is the full cost; findFirst/anyMatch stop at the first hit.",
+        "interviewAngle": "Why does count() run the filter for all elements even though Java 9 optimised count() for sized streams?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs a real Java Stream pipeline on the server JVM and traces an OBSERVED note with the calls its stage lambdas received in the pipeline view: stages, source elements, every call in global order with its stage and element index and outcome, the result, the total calls and the untouched elements. find-first-vs-count traces two pipelines in two notes. A final OBSERVED note checks the taught facts in the Calculations tab.",
+  "expectedErrors": [],
+  "visualizations": [
+    "pipeline-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.modernjava.stream.service.impl.PipelineRecorder",
+    "com.javadeeplab.modernjava.stream.service.impl.StreamExamples",
+    "com.javadeeplab.modernjava.stream.service.impl.StreamServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What happens when you build a stream pipeline with filter and map but never call a terminal operation?",
+      "answer": "Nothing runs. filter and map only build a lazy pipeline; the lambdas are called only when a terminal operation such as toList(), findFirst() or count() pulls elements. Without one, every lambda is called 0 times.",
+      "followUps": [
+        "Name three terminal operations and three intermediate ones."
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "In source.stream().filter(...).map(...).toList(), in what order do the lambda calls happen?",
+      "answer": "Vertically, one element at a time: filter receives element 1, then element 2, and if it passes, map receives element 2 before filter sees element 3. Each element travels the whole chain before the next source element is pulled.",
+      "followUps": [
+        "How many map calls run for 1..8 with an even filter? Why not 8?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does every peek call finish before the first map call when sorted() sits between them, and what does sorted() cost?",
+      "answer": "sorted() is stateful: it cannot emit anything until it has consumed the entire upstream, buffered it and sorted it. So it pulls every element first (peek runs for all of them), then passes the sorted elements to map. It holds the whole source in memory and needs O(n) extra space and O(n log n) comparisons.",
+      "followUps": [
+        "Why does count() still run the filter on all 8 elements?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Count the calls",
+      "description": "List.of(1,2,3,4,5,6,7,8).stream().filter(n -> n % 2 == 0).map(n -> n * 10).toList() runs: how many filter calls, how many map calls and in what order?",
+      "hint": "Trace one element all the way through before pulling the next one.",
+      "solution": "filter(1) dropped, filter(2) passed, map(2) -> 20, filter(3) dropped, filter(4) passed, map(4) -> 40, and so on. There are 8 filter calls and 4 map calls, 12 in total, and the result is [20, 40, 60, 80]."
+    },
+    {
+      "title": "How far does limit(2) pull?",
+      "description": "With List.of(1..8), a filter for even numbers, a map to n * 10 and limit(2), which elements of the source are never touched?",
+      "hint": "The filter drops odd numbers, so limit gets its two elements at 2 and 4.",
+      "solution": "The stream pulls 1 (dropped), 2 (accepted), 3 (dropped) and 4 (accepted). limit(2) then stops the pipeline, so elements 5, 6, 7 and 8 are never touched and 4 elements are untouched."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain why a stream without a terminal operation calls no lambda.",
+    "Trace the call order of filter and map on 1..8 and explain why it is vertical.",
+    "Explain why limit(2) leaves 5..8 untouched and why sorted() runs every peek before the first map.",
+    "Say why filter(n > 3).findFirst() calls the filter 4 times while filter(n > 3).count() calls it 8 times."
+  ],
+  "resettable": false
+}

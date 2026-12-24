@@ -51,9 +51,11 @@
           "title": "Modern Java",
           "icon": "sparkles",
           "phase": 3,
-          "status": "PLANNED",
+          "status": "PARTIAL",
           "description": "Stream, record, sealed, pattern matching, virtual threads, Java 8→25",
-          "laboratoryIds": []
+          "laboratoryIds": [
+            "stream-pipeline"
+          ]
         },
         {
           "id": "jvm-memory",
