@@ -427,6 +427,18 @@
             "n-plus-one"
           ]
         }
+,
+        {
+          "id": "jpa-specifications",
+          "title": "Dynamic Specifications",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Dynamic query builder: filter trees, field allowlist, Spring Data JPA Specifications, Page vs Slice counts and EXPLAIN plans on real PostgreSQL",
+          "laboratoryIds": [
+            "specifications"
+          ]
+        }
       ]
     }
   ]

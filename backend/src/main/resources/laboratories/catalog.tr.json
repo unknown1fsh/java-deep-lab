@@ -82,5 +82,7 @@
   "/groups/9/modules/0/title": "JPA & Hibernate",
   "/groups/9/modules/0/description": "Entity lifecycle: gerçek PostgreSQL üzerinde persist, flush, detach, merge, remove ve dirty checking",
   "/groups/9/modules/1/title": "N+1 Sorguları ve Fetching",
-  "/groups/9/modules/1/description": "N+1 sorguları: gerçek PostgreSQL üzerinde sayılan lazy koleksiyonlar, JOIN FETCH, @EntityGraph, batch fetching ve DTO projection"
+  "/groups/9/modules/1/description": "N+1 sorguları: gerçek PostgreSQL üzerinde sayılan lazy koleksiyonlar, JOIN FETCH, @EntityGraph, batch fetching ve DTO projection",
+  "/groups/9/modules/2/title": "Dinamik Specifications",
+  "/groups/9/modules/2/description": "Dinamik sorgu oluşturucu: gerçek PostgreSQL üzerinde filtre ağaçları, alan izin listesi, Spring Data JPA Specifications, Page ve Slice sayımları ve EXPLAIN planları"
 }

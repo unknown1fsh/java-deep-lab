@@ -1,0 +1,289 @@
+{
+  "id": "specifications",
+  "title": "Dynamic Query Builder Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Pass an AND / OR / NOT / comparison filter tree through a field allowlist, turn it into Spring Data JPA Specifications recursively and run it against 60 seeded products on PostgreSQL inside a read-only transaction. The allowlist rejects internalCost before any SQL runs (0 statements); the same filter on a Page runs 2 SQL statements (select + count) while a Slice runs 1, and the parameterized native EXPLAIN (FORMAT JSON) plan reports a Seq Scan on lab_spec_product. Expected match counts are computed in Java from the seed formula, never by running the query again.",
+  "prerequisites": [
+    "JPA basics: an entity maps a table and a repository reads rows from it",
+    "Spring Data JPA: JpaRepository returns entities and JpaSpecificationExecutor accepts a Specification",
+    "Reading a trace: the SQL console lists every statement datasource-proxy recorded and the Calculations tab lists the checked facts"
+  ],
+  "learningObjectives": [
+    "Explain how a recursive filter tree (AND, OR, NOT, comparisons) becomes a Spring Data JPA Specification built with the Criteria API.",
+    "Explain why a field allowlist must reject internalCost before a Specification or SQL is built, and what injection or data exposure this prevents.",
+    "Compare Page and Slice on the same filter: Page runs a SELECT and a COUNT query (2 statements), Slice runs only one SELECT with size + 1 rows (1 statement).",
+    "Read the root of a PostgreSQL EXPLAIN (FORMAT JSON) plan and explain why an allowlisted, parameterized filter on a small unindexed column yields a Seq Scan."
+  ],
+  "theoryContent": [
+    {
+      "title": "Filter trees become Specifications",
+      "body": "Dynamic filtering lets a caller combine conditions freely: category = BOOKS AND price >= 30.00, or a nested OR inside an AND inside a NOT. A sealed FilterNode tree models that request as data: And and Or hold child nodes, Not holds one child and Compare holds a field, an Operator (EQ, GT, GTE, LT, LTE, LIKE) and a value. SpecificationBuilder walks the tree recursively and returns a Spring Data JPA Specification. A Specification is a function from (Root, CriteriaQuery, CriteriaBuilder) to a JPA Predicate: AND becomes cb.and, OR becomes cb.or, NOT becomes cb.not, LIKE becomes cb.like and each comparison becomes cb.equal, cb.greaterThan, cb.greaterThanOrEqualTo, cb.lessThan or cb.lessThanOrEqualTo on root.get(entityPath). Hibernate turns those Criteria predicates into parameterized SQL, so the values are bound as JDBC parameters and never concatenated into a query string. The renderer prints the same tree as a readable string such as AND(category = BOOKS, price >= 30.00) for the trace and the Calculations tab."
+    },
+    {
+      "title": "The allowlist is a security boundary",
+      "body": "A filter tree is caller input, and not every column should be filterable. lab_spec_product has internal_cost, a price the shop pays that must not be exposed. If a generic builder simply called root.get(compare.field()) for any name, a caller could filter on internalCost, infer the value by binary search or trigger errors on unknown columns. FieldAllowlist maps only public field names (name, category, price, stock) to entity paths. SpecificationBuilder validates the whole tree through the allowlist before it creates a Specification, and NativeSqlRenderer resolves every column through the same allowlist. A tree naming internalCost therefore throws RejectedFieldException before any repository call, Criteria query or SQL statement runs: the rejected-field experiment records 0 SQL statements and 0 matching rows. The lesson is to treat field names, operators and sort directions as an allowlist, not as strings passed through to the ORM."
+    },
+    {
+      "title": "Page versus Slice",
+      "body": "A repository method returning Page performs two SQL statements: one SELECT with ORDER BY and LIMIT/OFFSET for the rows of the page, and one SELECT count(*) with the same WHERE clause for the total number of matching rows. The count query lets the caller show a total page count, but on large filtered tables it can be as expensive as the page query itself. Slice only answers whether a next page exists. Spring Data asks the database for page size + 1 rows (here 5 + 1 = 6) in a single SELECT and computes hasNext from the extra row: if 6 rows come back there is a next page, and the content keeps the first 5. The page-vs-slice experiment runs the same AND(category = BOOKS, price >= 30.00) filter with page size 5 twice: Page records 2 SQL statements, Slice records 1. With 13 matching rows both pages have 5 rows and a next page. Choose Slice when the screen only has a next / previous button, and Page only when a total count is really needed."
+    },
+    {
+      "title": "EXPLAIN (FORMAT JSON) and parameterized SQL",
+      "body": "The explain experiment shows that the same tree can also be rendered to native SQL safely. NativeSqlRenderer walks the tree with the same FieldAllowlist and emits a WHERE clause with ? placeholders plus the parameter list in order: AND(category = BOOKS, price >= 30.00) becomes (category = ? AND price >= ?) with parameters BOOKS and 30.00. The values are bound through JdbcTemplate, never concatenated. Running EXPLAIN (FORMAT JSON) on that parameterized query returns a JSON array whose first element has a Plan object with Node Type and Relation Name. Because lab_spec_product has only its primary key index and the filter is on category and price, PostgreSQL chooses a Seq Scan on lab_spec_product: it reads all 60 rows and filters them. That is fine for 60 rows, but on a growing table an index on the filtered columns would let the planner choose an Index Scan instead. EXPLAIN shows what the database will do; you read the plan instead of guessing."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "and-filter",
+      "title": "A simple AND filter becomes a Specification",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Build the tree AND(category = BOOKS, price >= 30.00), pass it through the field allowlist and run the resulting Specification with repository.findAll(spec). Spring Data runs 1 SQL statement with category = ? and price >= ? bound as parameters, and 13 of the 60 seeded products match. The Calculations tab checks the rendered tree, the SQL statement count (1), the matching rows (13) and the expected count computed in Java from the same seed formula.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "build the AND(category = BOOKS, price >= 30.00) Specification and run it",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/specifications/and-filter",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The AND filter tree was validated against the allowlist, turned into a Specification and executed as 1 SQL statement that returned 13 matching products out of 60.",
+        "why": "SpecificationBuilder walked the And node and its two Compare leaves: category EQ BOOKS became cb.equal(root.get(\"category\"), ?) and price GTE 30.00 became cb.greaterThanOrEqualTo(root.get(\"price\"), ?). Both fields are in the allowlist, so building the Specification succeeded and repository.findAll(spec) ran one SELECT with the values bound as parameters.",
+        "underTheHood": "The service runs inside a read-only TransactionTemplate. SpecificationBuilder.build(FilterRenderer.render(...)) first validates every Compare field through FieldAllowlist.entityPath, then returns a lambda (root, query, cb) -> predicate(...). Spring Data JPA passes that lambda to Hibernate, which adds its predicate to the query for LabSpecProduct. Before the repository call the service started a SqlCounter meter; after the call the meter reads the trace context SQL count delta (1) and the first SQL sample. The 13 expected matches come from iterating ids 1 to 60 with the Java mirror of the seed formula, not from running the query again.",
+        "alternative": "A repository method with fixed query methods such as findByCategoryAndPriceGreaterThanEqual is type-safe and simpler for one fixed screen, but every new combination of filters needs a new method. A Specification built from a validated tree adds combinations dynamically while keeping the field allowlist in one place.",
+        "productionRisk": "Do not map a Compare field straight to root.get(field) without an allowlist: a caller could filter on internal_cost or receive an exception that reveals column names. Also keep expected values in tests independent of the query under test, otherwise a broken Specification can agree with a tautological expectation.",
+        "interviewAngle": "How does a filter tree become a JPA Specification, and where do the values end up in the SQL?"
+      }
+    },
+    {
+      "id": "or-tree",
+      "title": "A nested OR, AND and NOT tree is built recursively",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Build the nested tree AND(OR(category = BOOKS, price < 15.00), NOT(name LIKE %Java%)) and run it as one Specification. The builder recurses through AND, OR, NOT and LIKE, binding every value as a parameter. One SQL statement runs and 22 of the 60 seeded products match. The Calculations tab checks the rendered tree, the statement count (1) and the matching rows (22) against the count computed in Java from the seed formula.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "build the nested AND(OR(...), NOT(...)) Specification recursively and run it",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/specifications/or-tree",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The nested tree was turned into one Specification and ran as 1 SQL statement that returned 22 matching products out of 60.",
+        "why": "SpecificationBuilder recurses on the tree shape: And becomes cb.and over its children, Or becomes cb.or, Not becomes cb.not over its child predicate and the LIKE leaf becomes cb.like(path, ?). Nesting does not change the number of SQL statements: a tree is still one WHERE clause executed by one repository call.",
+        "underTheHood": "The OR node joins category = BOOKS and price < 15.00; the NOT node wraps name LIKE %Java%, so the whole predicate keeps rows that satisfy the OR and whose name does not contain Java. Spring Data JPA passes the Specification lambda to Hibernate, which produces one SELECT with nested parentheses and all values bound as JDBC parameters (name LIKE ? receives %Java%). The renderer prints the tree so the trace and the Calculations tab show the same structure. The expected 22 matches are computed in Java by evaluating the same tree over the 60 seed rows in memory.",
+        "alternative": "Query by Example can only combine fields with AND and cannot express OR, NOT or LIKE trees. Criteria API calls written by hand work but are verbose and easy to leak into controllers. A sealed tree plus a recursive builder keeps the tree data, the renderer and the Specification translation separate and testable.",
+        "productionRisk": "Unbounded trees from clients can produce deeply nested predicates, huge SQL and slow plans, so cap the depth and number of leaves. A LIKE pattern that starts with % cannot use a normal B-tree index; consider trigram indexes or a search engine when name search grows.",
+        "interviewAngle": "How would you translate a nested AND / OR / NOT filter request into a JPA Criteria query?"
+      }
+    },
+    {
+      "id": "rejected-field",
+      "title": "The allowlist rejects internalCost before any SQL runs",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Build the tree AND(category = BOOKS, internalCost < 25.00) and pass it to SpecificationBuilder. internalCost is not in the FieldAllowlist, so the builder throws RejectedFieldException while it validates the tree, before any Specification is built or any repository call runs. The experiment records 0 SQL statements and 0 matching rows; the Calculations tab checks the rendered tree, the rejected field internalCost, the statement count (0) and the matching rows (0).",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "try to build a Specification from a tree naming internalCost and observe the rejection",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/specifications/rejected-field",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The tree naming internalCost was rejected by the FieldAllowlist with RejectedFieldException, no query ran, and the experiment recorded 0 SQL statements and 0 matching rows.",
+        "why": "internalCost is an internal column that is exposed on the entity for the lab but deliberately missing from FieldAllowlist. SpecificationBuilder validates every Compare field before it returns a Specification, so the rejection happens at build time, not when Hibernate compiles SQL. This is the FIX that prevents a caller from filtering on a column that should stay hidden.",
+        "underTheHood": "The service renders the tree for the Calculations tab, then calls SpecificationBuilder.build(tree) inside the try block without touching the repository at all. validate recurses into the And and stops on Compare(\"internalCost\", LT, 25.00); FieldAllowlist.entityPath throws RejectedFieldException carrying the field name and the list of allowed fields. The service catches it, records the rejected field and checks that the trace SQL counter delta is 0. The same allowlist is also applied by NativeSqlRenderer, so the native SQL path cannot bypass the check either.",
+        "alternative": "A separate projection or DTO without internalCost would keep the field out of the entity altogether, which is stronger when the column should never leave the database. Validation annotations on a request DTO can reject bad fields before the service runs, but the allowlist must still exist next to the builder because the tree can come from several entry points.",
+        "productionRisk": "Without an allowlist, an attacker can filter on sensitive columns and infer values one bit at a time through result counts, or cause 500 errors with unknown properties that reveal schema details. Reject the field explicitly and return a safe error to real clients; the lab keeps the rejection as observed data so the trace can show 0 SQL statements.",
+        "interviewAngle": "Why is a field allowlist needed for dynamic filters, and how do you make sure a rejected field never reaches the database?"
+      }
+    },
+    {
+      "id": "page-vs-slice",
+      "title": "Page runs a count query, Slice does not",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Run the filter AND(category = BOOKS, price >= 30.00) with page size 5 twice: once through repository.findAll(spec, pageable) which returns a Page, and once through repository.findBy(spec, query -> query.slice(pageable)) which returns a Slice. Page runs 2 SQL statements (one SELECT with LIMIT/OFFSET and one COUNT query); Slice runs 1 SQL statement that asks for 6 rows and computes hasNext from the extra row. 13 products match, so both pages have 5 rows and a next page.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run the same Specification as a Page and as a Slice with page size 5 and compare SQL statements",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/specifications/page-vs-slice",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Page ran 2 SQL statements (select + count) and Slice ran 1 SQL statement for the same filter and page size; both returned 5 rows and reported a next page because 13 products match.",
+        "why": "Page exposes getTotalElements(), so Spring Data has to run a second query with the same WHERE clause to count every matching row. Slice only exposes hasNext(); Spring Data fetches page size + 1 rows in one query and treats the presence of the extra row as proof that another page exists, trimming the content back to 5 rows.",
+        "underTheHood": "The service builds the Specification once and starts a separate SqlCounter meter around each repository call. findAll(spec, PageRequest.of(0, 5, Sort.by(\"id\"))) issues SELECT ... ORDER BY id LIMIT 5 OFFSET 0 and then SELECT count(*) ... with the same predicates: the first meter reads 2. findBy(spec, query -> query.sortBy(sort).slice(pageable)) issues one SELECT with LIMIT 6 (size + 1) and returns a Slice with 5 content rows and hasNext true: the second meter reads 1. The total of 13 rows is computed in Java from the seed formula and compared with Page.getTotalElements().",
+        "alternative": "A custom repository method returning a keyset-paginated list or a Slice avoids the count query entirely. When the UI needs a total count for a large filtered table, compute it with a separate, cached or approximate query rather than paying for count(*) on every page change.",
+        "productionRisk": "A COUNT query over a large filtered table can scan the same rows as the page query and doubles database work on every navigation. Indexes on the filtered and sorted columns help both statements, but they do not remove the count; for infinite scroll or next-page buttons, return a Slice or keyset cursor instead of a Page.",
+        "interviewAngle": "What is the difference between Page and Slice in Spring Data JPA, and how do you decide which one to return?"
+      }
+    },
+    {
+      "id": "explain",
+      "title": "The same filter rendered to parameterized native SQL and EXPLAIN",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Render AND(category = BOOKS, price >= 30.00) to parameterized native SQL (category = ? AND price >= ?) using only allowlisted columns, run SELECT count(*) with bound parameters (13 rows) and run EXPLAIN (FORMAT JSON) on the parameterized query. PostgreSQL reports the root plan node as Seq Scan on lab_spec_product because the table has only its primary key index. The Calculations tab checks the rendered tree, the statement count (2), the matching rows (13), the plan node type (Seq Scan) and the relation (lab_spec_product).",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "render the tree to parameterized native SQL, count rows and run EXPLAIN (FORMAT JSON)",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/specifications/explain",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The tree rendered to (category = ? AND price >= ?), the native count returned 13 matching rows and EXPLAIN (FORMAT JSON) reported a Seq Scan on lab_spec_product, in 2 SQL statements in total.",
+        "why": "NativeSqlRenderer walks the tree through the same FieldAllowlist and emits placeholders for every value, appending the values to a parameter list that JdbcTemplate binds, so no value is concatenated into SQL text. EXPLAIN returns the plan without executing the query; the root Plan object says how PostgreSQL would access the table, and with no index on category or price on a 60-row table it picks a Seq Scan.",
+        "underTheHood": "The service renders NativePredicate{where: \"(category = ? AND price >= ?)\", parameters: [BOOKS, 30.00]}, runs SELECT count(*) FROM lab_spec_product WHERE ... with those parameters, then runs EXPLAIN (FORMAT JSON) SELECT id, name, category, price, stock FROM lab_spec_product WHERE ... with the same parameters. The returned JSON is parsed with Jackson, the Plan object gives Node Type Seq Scan and Relation Name lab_spec_product. Both statements run inside the read-only TransactionTemplate and are counted by the trace SQL counter (2).",
+        "alternative": "Hibernate can also show the plan through SQL logging or a statement inspector, but EXPLAIN (FORMAT JSON) with bound parameters gives the exact SQL a native path would run. On a large table an index on (category, price) would let the planner choose an Index Scan or Bitmap Heap Scan; compare plans with EXPLAIN (ANALYZE, BUFFERS) to see real timings.",
+        "productionRisk": "Never build native filter SQL by concatenating values from the request: use placeholders and bound parameters as the lab does, and keep the same allowlist on column names. Remember that PostgreSQL plans depend on statistics and table size, so a plan observed on 60 rows (Seq Scan) is not proof that an index is useless on production data; measure with EXPLAIN ANALYZE.",
+        "interviewAngle": "How do you build a dynamic native SQL filter safely, and what does a Seq Scan in an EXPLAIN plan tell you?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment runs inside a read-only TransactionTemplate against PostgreSQL and leaves the 60 seeded lab_spec_product rows unchanged. Every experiment records one OBSERVED NOTE whose className is com.javadeeplab.database.specification.service.impl.SpecificationLabServiceImpl, whose methodName is the experiment method (andFilter, orTree, rejectedField, pageVsSlice, explain) and whose data.queries is {\"strategy\":\"<slug>\",\"statements\":<n>,\"sample\":[...]} where statements is the real number of SQL statements datasource-proxy recorded for this request during the experiment and sample holds up to the first three SQL strings, each at most 300 characters. A final OBSERVED NOTE carries data.calculations, each row exact only when the observed value equals the expected one: every experiment starts with filter tree (the rendered tree); and-filter has SQL statements 1 and matching rows 13; or-tree has SQL statements 1 and matching rows 22; rejected-field has rejected field internalCost, SQL statements 0 and matching rows 0; page-vs-slice has SQL statements (Page) 2, SQL statements (Slice) 1, matching rows 13, page content rows 5, slice content rows 5 and slice has next true; explain has SQL statements 2, matching rows 13, plan node type Seq Scan and plan relation lab_spec_product. All expected match counts are computed in Java from the seed formula for ids 1 to 60. Its status is SUCCESS when all rows are exact and INFO otherwise.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.specification.entity.LabSpecProduct",
+    "com.javadeeplab.database.specification.model.SpecificationLabExperiment",
+    "com.javadeeplab.database.specification.dto.SpecificationLabResult",
+    "com.javadeeplab.database.specification.filter.FilterNode",
+    "com.javadeeplab.database.specification.filter.Operator",
+    "com.javadeeplab.database.specification.filter.FieldAllowlist",
+    "com.javadeeplab.database.specification.filter.SpecificationBuilder",
+    "com.javadeeplab.database.specification.filter.FilterRenderer",
+    "com.javadeeplab.database.specification.filter.NativeSqlRenderer",
+    "com.javadeeplab.database.specification.repository.LabSpecProductRepository",
+    "com.javadeeplab.database.specification.controller.SpecificationLabController",
+    "com.javadeeplab.database.specification.service.SpecificationLabService",
+    "com.javadeeplab.database.specification.service.impl.SpecificationLabServiceImpl",
+    "com.javadeeplab.database.specification.service.impl.TraceSqlCounter"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is a Spring Data JPA Specification and how does it turn a filter tree into a query?",
+      "answer": "A Specification is a function (Root, CriteriaQuery, CriteriaBuilder) -> Predicate that describes a WHERE condition with the JPA Criteria API. A recursive builder walks the filter tree: AND becomes cb.and, OR becomes cb.or, NOT becomes cb.not, LIKE becomes cb.like and each comparison becomes cb.equal or cb.greaterThan and similar on root.get(field). Hibernate turns the resulting predicate tree into a parameterized SELECT with the values bound as JDBC parameters.",
+      "followUps": [
+        "Which CriteriaBuilder method turns a Compare leaf with LIKE into a predicate?",
+        "Why are the values bound as parameters instead of concatenated into SQL?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does a filter tree need a field allowlist, and what happens when internalCost is used?",
+      "answer": "A filter tree comes from caller input, so any field name it accepts becomes a column the caller can filter on. internalCost must stay hidden because filtering on it leaks internal cost through result counts. FieldAllowlist maps only name, category, price and stock to entity paths; the builder validates every field before building the Specification, so internalCost throws RejectedFieldException before any repository call, Criteria query or SQL statement runs. The rejected-field experiment shows 0 SQL statements.",
+      "followUps": [
+        "How would filtering on internalCost leak its value without returning the column?",
+        "Where else should the allowlist be applied besides SpecificationBuilder?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "Compare Page and Slice for a filtered list endpoint, and explain what the EXPLAIN plan adds.",
+      "answer": "Page runs two SQL statements: a SELECT with LIMIT/OFFSET for the page and a COUNT query for the total, which can be as expensive as the page query on large filtered tables. Slice fetches page size + 1 rows in one SELECT and computes hasNext from the extra row, so it runs 1 statement and is enough for next/previous or infinite scroll. A parameterized EXPLAIN (FORMAT JSON) plan shows how the database executes the filter: on the 60-row lab_spec_product table with only a primary key index the planner chooses a Seq Scan, while a large table with an index on the filtered columns could use an Index Scan. Build native SQL with placeholders and bound parameters, never concatenated values.",
+      "followUps": [
+        "When is a COUNT query acceptable despite the extra cost?",
+        "Which index would you add for the category and price filter, and how would you verify its effect?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the statement counts",
+      "description": "For the same filtered Specification: how many SQL statements do repository.findAll(spec), a Page query with page size 5, a Slice query with page size 5 and a tree naming internalCost each run?",
+      "hint": "Count the select queries and the count query; remember that a rejected field never reaches the repository.",
+      "solution": "findAll(spec): 1 SELECT. Page with page size 5: 2 statements (SELECT + COUNT). Slice with page size 5: 1 SELECT with LIMIT 6. Tree naming internalCost: 0 statements, rejected by the allowlist while the tree is validated."
+    },
+    {
+      "title": "Read the EXPLAIN plan",
+      "description": "The explain experiment reports a Seq Scan on lab_spec_product for AND(category = BOOKS, price >= 30.00). Why does PostgreSQL pick a Seq Scan, and what would change on a table with 10 million rows and an index on (category, price)?",
+      "hint": "Think about the table size, the existing index (only the primary key) and the selectivity of the filter.",
+      "solution": "The table has 60 rows and only a primary key index, so reading the whole table in a sequential scan is cheaper than using any other access path. On a large table with an index on (category, price), the filter matches a small fraction of rows and the planner can choose an Index Scan or Bitmap Heap Scan on that index; verify with EXPLAIN (ANALYZE, BUFFERS)."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Explain how a recursive filter tree becomes a Spring Data JPA Specification with bound parameters.",
+    "Explain why the allowlist rejects internalCost before any SQL runs and why that matters.",
+    "Compare the SQL statement counts of Page (2) and Slice (1) and explain how Slice detects a next page.",
+    "Read the root node and relation of a PostgreSQL EXPLAIN (FORMAT JSON) plan for the parameterized filter."
+  ],
+  "resettable": false
+}
