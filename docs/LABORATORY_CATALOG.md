@@ -203,6 +203,18 @@ MAP-01 runs the real MapStruct-generated `ProductMapperImpl` on fresh transient 
 
 See the [definition](../backend/src/main/resources/laboratories/labs/mapstruct-generated.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/mapstruct-generated.tr.json).
 
+## Custom Validation Lab (Spring Core)
+
+VAL-01 validates demo request records with the application's real `jakarta.validation.Validator` bean and never touches a repository or the database. `custom-constraint` checks `SkuRequest(abc-1)` and `SkuRequest(ABC-1234)` against `@ValidSku`, whose `SkuValidator` receives the `SkuRule` `@Component` through Spring's `SpringConstraintValidatorFactory`: `abc-1` gives 1 violation on property `sku` with constraint `ValidSku`, `ABC-1234` gives 0, and the validator instance reports that it received the `SkuRule` bean. `field-only-dates` validates `FieldOnlyBooking` with `@NotNull` on `checkIn` 2027-01-10 and `checkOut` 2027-01-05: field constraints see only their own field, so 0 violations are reported even though check-out is before check-in. `cross-field-dates` validates `RangeCheckedBooking` with the class-level `@ValidDateRange`: `DateRangeValidator` compares the two dates, disables the default class-level violation and adds one on the `checkOut` property (`propertyPath` `checkOut`, constraint `ValidDateRange`), while a valid range gives 0 violations. Every experiment traces an `OBSERVED` note on the validator that was exercised (`SkuValidator`, Hibernate Validator's `NotNullValidator` or `DateRangeValidator`) with `methodName` `isValid` and the violations in `data.violations`, plus a final `OBSERVED` note with the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the real validator observed |
+| --- | --- | --- |
+| `custom-constraint` | HAPPY | `@ValidSku` rejects `abc-1` on `sku` with `ValidSku`, accepts `ABC-1234`, and the validator received the `SkuRule` bean |
+| `field-only-dates` | BREAK | `@NotNull` on each date accepts a booking whose check-out is before check-in (0 violations) |
+| `cross-field-dates` | FIX | class-level `@ValidDateRange` reports 1 violation on `checkOut` with `ValidDateRange`; a valid range gives 0 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/custom-validation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/custom-validation.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

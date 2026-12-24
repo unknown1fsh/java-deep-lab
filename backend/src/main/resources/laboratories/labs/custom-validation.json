@@ -1,0 +1,206 @@
+{
+  "id": "custom-validation",
+  "title": "Custom Validation Lab",
+  "category": "Spring Core",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Validate demo request records with the application's real Jakarta Bean Validation Validator and observe how a custom @ValidSku constraint runs through the Spring-injected SkuRule bean, why field-level @NotNull constraints accept a booking whose check-out is before its check-in, and how a class-level @ValidDateRange constraint catches the same reversed range and reports the violation on the checkOut property.",
+  "prerequisites": [
+    "Spring Core basics: the ApplicationContext creates beans and injects their dependencies",
+    "Bean Dependency Graph Lab: reading an observed trace note and checking facts in the Calculations tab",
+    "Product CRUD Lab: Bean Validation rejects an invalid request body with 400"
+  ],
+  "learningObjectives": [
+    "Write a custom constraint as a @Constraint annotation paired with a ConstraintValidator and explain how Spring's SpringConstraintValidatorFactory creates the validator as a Spring bean so it can receive a dependency such as SkuRule.",
+    "Explain why a field-level constraint on checkIn or checkOut only sees its own value and cannot compare the two dates.",
+    "Write a class-level constraint that validates the whole object and reports the violation on the checkOut property with addPropertyNode.",
+    "Read the property path and constraint name from a ConstraintViolation to check which constraint rejected a value."
+  ],
+  "theoryContent": [
+    {
+      "title": "A custom constraint is an annotation plus a ConstraintValidator",
+      "body": "@ValidSku is an ordinary annotation that carries @Constraint(validatedBy = SkuValidator.class), a default message, groups and payload. It holds no logic. Hibernate Validator reads validatedBy at runtime and asks a ConstraintValidatorFactory for a SkuValidator instance, then calls isValid(value, context) for the annotated field. A field-level validator implements ConstraintValidator<ValidSku, String>, so it receives only the annotated String and returns true when the value is acceptable. Spring Boot configures its LocalValidatorFactoryBean with SpringConstraintValidatorFactory, which creates the validator through the application AutowireCapableBeanFactory: the validator is built as a Spring bean and its constructor parameter SkuRule is injected from the context. That is why SkuValidator can use the SkuRule @Component holding the pattern ^[A-Z]{3}-\\d{4}$ instead of hard-coding the regex. The lab records an OBSERVED note on com.javadeeplab.springcore.validation.constraint.SkuValidator with methodName isValid and the violations in data.violations, and it reads the validator instance flag to confirm that the SkuRule bean really arrived."
+    },
+    {
+      "title": "A field constraint only sees its own field",
+      "body": "Bean Validation calls a field constraint with the value of that one field. FieldOnlyBooking carries only @NotNull on checkIn and @NotNull on checkOut: the validator for checkIn sees 2027-01-10, the validator for checkOut sees 2027-01-05, and both are non-null, so validation returns 0 violations. Nothing tells either validator what the other field holds. The same limit applies to a custom field-level constraint on checkOut: isValid(String value, ...) has no access to checkIn. This is why a rule about two fields, such as check-out being after check-in, cannot be expressed on one field and needs a class-level constraint."
+    },
+    {
+      "title": "A class-level constraint validates the object and chooses the property path",
+      "body": "@ValidDateRange is placed on the RangeCheckedBooking record type. Because the constraint targets the type, its validator implements ConstraintValidator<ValidDateRange, RangeCheckedBooking> and receives the whole object, so it can compare booking.checkOut() with booking.checkIn(). When checkOut is before checkIn, the validator calls context.disableDefaultConstraintViolation() to drop the violation that would otherwise point at the class, and then context.buildConstraintViolationWithTemplate(...).addPropertyNode(\"checkOut\").addConstraintViolation() to report the failure on the checkOut property. The resulting ConstraintViolation has property path checkOut and constraint name ValidDateRange, the same shape a field constraint would produce. The validator returns true for a null booking or null dates so @NotNull stays responsible for missing values."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "custom-constraint",
+      "title": "A custom @ValidSku constraint",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Validate SkuRequest(abc-1) and SkuRequest(ABC-1234) with the application's real Validator bean. Hibernate Validator creates SkuValidator through Spring's SpringConstraintValidatorFactory, which injects the SkuRule component into the constructor, and isValid compares the sku with the pattern ^[A-Z]{3}-\\d{4}$. abc-1 gives 1 violation on the sku property with constraint name ValidSku, ABC-1234 gives 0 violations, and the validator instance reports that it received the SkuRule bean. The violations are recorded on the SkuValidator note in the trace and the checked facts are listed in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "validate SkuRequest with abc-1 and ABC-1234 through the real Validator",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/validation/custom-constraint",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "SkuRequest(abc-1) produced 1 violation whose property path was sku and whose constraint name was ValidSku; SkuRequest(ABC-1234) produced 0 violations. The SkuValidator instance that ran isValid reported that it held the injected SkuRule bean.",
+        "why": "@ValidSku is only an annotation with @Constraint(validatedBy = SkuValidator.class); the rule lives in SkuValidator. Spring's SpringConstraintValidatorFactory created the validator as a Spring bean, so the SkuRule @Component holding the regex was injected through the constructor. abc-1 does not match ^[A-Z]{3}-\\d{4}$, so isValid returned false; ABC-1234 matches, so isValid returned true.",
+        "underTheHood": "The service injects the jakarta.validation.Validator bean, which Spring Boot auto-configures as a LocalValidatorFactoryBean backed by Hibernate Validator. It calls validator.validate(new SkuRequest(\"abc-1\")) and validator.validate(new SkuRequest(\"ABC-1234\")) and never instantiates SkuValidator itself. When Hibernate Validator needs a validator for @ValidSku it calls the Spring factory, which builds SkuValidator through the application's AutowireCapableBeanFactory. The service reads the property path and the annotation simple name from the ConstraintViolation, reads SkuValidator.lastRuleInjected() set during isValid, and records the OBSERVED note on SkuValidator.isValid with data.violations.",
+        "alternative": "Writing the regex check directly in a service or controller works for one field but hides the rule from every other request that uses the same field. A custom constraint keeps the rule next to the field, reuses it across DTOs, and integrates with Bean Validation: @Valid on a controller request body rejects the request with 400 before the controller method runs. A @Pattern(regexp = ...) annotation is the simpler built-in option when the rule is a plain regex; @ValidSku adds a Spring bean when the rule needs other configuration or services.",
+        "productionRisk": "The default ConstraintValidatorFactory from Hibernate Validator calls the no-arg constructor, so a validator with constructor dependencies fails with a RuntimeException or a null dependency when it is not created by Spring. In a Spring Boot web application the LocalValidatorFactoryBean supplies SpringConstraintValidatorFactory automatically; in a manually built Validator or in tests that constructor must be wired too. Validators are created once per constraint and type and reused, so they must be thread-safe and should not keep per-request state in fields.",
+        "interviewAngle": "How do you write a custom Bean Validation constraint, and how can its ConstraintValidator get a Spring bean injected?"
+      }
+    },
+    {
+      "id": "field-only-dates",
+      "title": "Field constraints cannot compare two fields",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Validate FieldOnlyBooking(checkIn 2027-01-10, checkOut 2027-01-05), whose only constraints are @NotNull on each date, with the same Validator bean. Each field constraint sees just one date and both dates are non-null, so the validator returns 0 violations even though the check-out date is before the check-in date. The OBSERVED note lists the empty violations list and the Calculations tab shows both facts.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "validate FieldOnlyBooking with check-in 2027-01-10 and check-out 2027-01-05",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/validation/field-only-dates",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "FieldOnlyBooking with checkIn 2027-01-10 and checkOut 2027-01-05 passed validation with 0 violations, although checkOut is before checkIn.",
+        "why": "Every constraint on FieldOnlyBooking is a field-level @NotNull. Bean Validation hands a field validator only the value of that field: 2027-01-10 and 2027-01-05 are both non-null, so both validators return true. Neither validator ever sees the other date, so no field constraint can express a rule that compares two fields.",
+        "underTheHood": "The service calls validator.validate(new FieldOnlyBooking(LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 5))). Hibernate Validator runs its NotNullValidator on checkIn and on checkOut; both pass, so validate returns an empty Set. The service records the OBSERVED note on the NotNullValidator with methodName isValid and an empty data.violations list, then checks violations == 0 and booking.checkOut().isBefore(booking.checkIn()) == true.",
+        "alternative": "A common attempt is to put a custom annotation on checkOut, but a field validator receives only the checkOut String or LocalDate, so it still cannot read checkIn. Options that do work are a class-level constraint such as @ValidDateRange, a validation in the service after binding, or checking the range in a method the controller calls explicitly. The class-level constraint is the Bean Validation way because it keeps the rule declarative and reports the error on the right property.",
+        "productionRisk": "A request with checkOut before checkIn passing validation reaches the business logic and can be persisted, producing a negative stay or a wrong price. Because the annotation looks like it checks the booking, a reviewer may assume the range is validated when only presence was checked. Tests should send a reversed range and assert a violation, not only a missing field.",
+        "interviewAngle": "Why can a field-level constraint not check that check-out is after check-in, and what kind of constraint can?"
+      }
+    },
+    {
+      "id": "cross-field-dates",
+      "title": "A class-level constraint catches the date range",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Validate RangeCheckedBooking(checkIn 2027-01-10, checkOut 2027-01-05), which carries the class-level @ValidDateRange annotation in addition to @NotNull on each date. DateRangeValidator receives the whole booking, compares checkOut with checkIn, disables the default class-level violation and adds one on the checkOut property, so validation returns 1 violation with property path checkOut and constraint name ValidDateRange. A second booking with the valid range 2027-01-05 to 2027-01-10 returns 0 violations.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "validate RangeCheckedBooking with a reversed range and then with a valid range",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/validation/cross-field-dates",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "RangeCheckedBooking with checkIn 2027-01-10 and checkOut 2027-01-05 produced 1 violation whose property path was checkOut and whose constraint name was ValidDateRange. RangeCheckedBooking with checkIn 2027-01-05 and checkOut 2027-01-10 produced 0 violations.",
+        "why": "@ValidDateRange is placed on the record type, so its validator implements ConstraintValidator<ValidDateRange, RangeCheckedBooking> and receives the whole object with both dates. When checkOut is before checkIn, the validator disables the default violation, which would point at the class, and builds a violation with addPropertyNode(\"checkOut\") so the error is attached to the checkOut property while the constraint name stays ValidDateRange.",
+        "underTheHood": "The service calls validator.validate(new RangeCheckedBooking(LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 5))). Hibernate Validator invokes DateRangeValidator.isValid with the full record; DateRangeValidator returns false after calling context.disableDefaultConstraintViolation() and context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate()).addPropertyNode(\"checkOut\").addConstraintViolation(). The service then validates the same type with LocalDate.of(2027, 1, 5) and LocalDate.of(2027, 1, 10), where isValid returns true. The OBSERVED note names DateRangeValidator with methodName isValid and data.violations holds the single violation.",
+        "alternative": "Instead of a class-level annotation, the range can be checked in a service method or a custom handler after validation, but then the error is no longer part of the ConstraintViolations set and is easy to forget on a new endpoint. A class-level constraint can also report on multiple properties by adding property nodes for both checkIn and checkOut, or keep the default class-level path when the error belongs to the object as a whole.",
+        "productionRisk": "Returning true when either date is null is deliberate: @NotNull already reports the missing value, and a class-level validator that also rejects nulls would produce two violations for one problem. The property node must match the real property name on the record, otherwise the violation cannot be mapped back to the right field in an error response. Like any constraint, the validator is shared and must stay stateless.",
+        "interviewAngle": "How do you write a class-level Bean Validation constraint and report its violation on a specific property?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment validates fixed demo records through the application's real jakarta.validation.Validator bean and never touches a repository or the database. The first OBSERVED NOTE has data.violations listing each violation with propertyPath, constraint, message and invalidValue: custom-constraint names com.javadeeplab.springcore.validation.constraint.SkuValidator, field-only-dates names the Hibernate Validator NotNullValidator that ran on both @NotNull fields, and cross-field-dates names com.javadeeplab.springcore.validation.constraint.DateRangeValidator, all with methodName isValid. The final OBSERVED NOTE has data.calculations with the checked facts, each exact only when the observed value equals the expected one. custom-constraint reports 1 violation for abc-1 on property sku with constraint ValidSku, 0 violations for ABC-1234 and that the validator received the SkuRule bean. field-only-dates reports 0 violations and that check-out is before check-in. cross-field-dates reports 1 violation on property checkOut with constraint ValidDateRange and 0 violations for the valid range.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.springcore.validation.constraint.ValidSku",
+    "com.javadeeplab.springcore.validation.constraint.SkuValidator",
+    "com.javadeeplab.springcore.validation.constraint.SkuRule",
+    "com.javadeeplab.springcore.validation.constraint.ValidDateRange",
+    "com.javadeeplab.springcore.validation.constraint.DateRangeValidator",
+    "com.javadeeplab.springcore.validation.dto.SkuRequest",
+    "com.javadeeplab.springcore.validation.dto.FieldOnlyBooking",
+    "com.javadeeplab.springcore.validation.dto.RangeCheckedBooking",
+    "com.javadeeplab.springcore.validation.controller.CustomValidationLabController",
+    "com.javadeeplab.springcore.validation.service.impl.CustomValidationLabServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What are the two parts of a custom Bean Validation constraint, and how are they connected?",
+      "answer": "The annotation, such as @ValidSku, carries @Constraint(validatedBy = SkuValidator.class) together with message, groups and payload. The validator, SkuValidator, implements ConstraintValidator<ValidSku, String> and puts the rule in isValid. Hibernate Validator reads validatedBy from the annotation and asks the ConstraintValidatorFactory for a validator instance, so the annotation declares the rule and the validator implements it.",
+      "followUps": [
+        "What should isValid return when the field value is null, and why?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does @NotNull on checkIn and checkOut accept a booking whose check-out is before its check-in, and how does a class-level constraint fix it?",
+      "answer": "A field-level constraint receives only the value of its own field: each @NotNull sees one non-null date and passes, so validation returns 0 violations. A class-level constraint such as @ValidDateRange is placed on the type, and its validator implements ConstraintValidator<ValidDateRange, RangeCheckedBooking> and receives the whole object, so it can compare checkOut with checkIn. When the range is reversed it disables the default class-level violation and adds a violation on the checkOut property with addPropertyNode(\"checkOut\"), so the property path is checkOut while the constraint name is ValidDateRange.",
+      "followUps": [
+        "Why should the class-level validator return true when one of the dates is null?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How can a ConstraintValidator get a Spring bean injected, and what happens if the validator is created by the default Hibernate Validator factory instead?",
+      "answer": "Spring Boot's LocalValidatorFactoryBean configures Hibernate Validator with SpringConstraintValidatorFactory, which creates each validator through the application's AutowireCapableBeanFactory. The validator is therefore instantiated as a Spring bean and its constructor or field dependencies, such as the SkuRule @Component, are injected. With Hibernate Validator's default ConstraintValidatorFactory the validator is built with its no-arg constructor and Spring is not involved, so a validator that only has a constructor with dependencies fails to instantiate or receives no beans. Validator instances are cached per constraint and target type, so they are created once and must be stateless and thread-safe.",
+      "followUps": [
+        "In a unit test that uses LocalValidatorFactoryBean directly, what must be set so the custom validator receives its Spring bean?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the violations",
+      "description": "For SkuRequest(abc-1), SkuRequest(ABC-1234), FieldOnlyBooking(2027-01-10, 2027-01-05) and RangeCheckedBooking(2027-01-10, 2027-01-05), predict how many violations each validation returns and, for each violation, its property path and constraint name.",
+      "hint": "Look at which constraints sit on a field and which sit on the type, and check each value against the regex and the date order.",
+      "solution": "SkuRequest(abc-1) returns 1 violation with property path sku and constraint ValidSku because abc-1 does not match ^[A-Z]{3}-\\d{4}$. SkuRequest(ABC-1234) returns 0. FieldOnlyBooking returns 0 because both dates are non-null and no constraint compares them. RangeCheckedBooking returns 1 violation with property path checkOut and constraint ValidDateRange because DateRangeValidator reports the reversed range on checkOut."
+    },
+    {
+      "title": "Move the violation to checkIn",
+      "description": "Suppose the product wants the reversed-range error shown on the checkIn field instead of checkOut. What would you change in DateRangeValidator, and why does the constraint name stay ValidDateRange?",
+      "hint": "The property path is chosen by addPropertyNode, while the constraint name comes from the annotation that declared the validator.",
+      "solution": "Change addPropertyNode(\"checkOut\") to addPropertyNode(\"checkIn\") in the violation builder. The violation descriptor is still derived from the @ValidDateRange annotation that triggered DateRangeValidator, so its constraint name remains ValidDateRange while the property path becomes checkIn."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Describe how @ValidSku and SkuValidator form a custom constraint, and explain how SpringConstraintValidatorFactory creates SkuValidator as a Spring bean so SkuRule is injected.",
+    "Explain why field-level constraints on checkIn and checkOut cannot compare the two dates and accept a reversed range.",
+    "Write a class-level constraint with addPropertyNode that reports the violation on checkOut with constraint name ValidDateRange."
+  ],
+  "resettable": false
+}
