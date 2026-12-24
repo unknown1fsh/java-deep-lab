@@ -1,0 +1,236 @@
+{
+  "id": "virtual-threads",
+  "title": "Virtual vs Platform Threads Lab",
+  "category": "Concurrency",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run the same work on virtual threads and on a bounded platform-thread pool in the server JVM and measure the real wall time with System.nanoTime(): 2 000 tasks that each sleep 50 ms finish in about 50 ms on virtual threads while a fixed pool of 100 platform threads needs at least 1000 ms; 200 virtual threads share a handful of carrier platform threads; CPU-bound work takes the same time on both because virtual threads do not make computation faster; and sleeping inside synchronized pins the carrier on JDK 21–23 until JEP 491 unmounts it on JDK 24+.",
+  "prerequisites": [
+    "Thread Timeline & Race Condition Lab: real platform threads, monitors and the shared state they protect"
+  ],
+  "learningObjectives": [
+    "Explain why thousands of blocking tasks finish far faster on virtual threads than on a small platform-thread pool: a sleeping virtual thread unmounts from its carrier instead of holding a platform thread.",
+    "Read a virtual thread's description to find the carrier platform thread it is mounted on, and explain why many virtual threads share few carriers.",
+    "Explain why virtual threads do not speed up CPU-bound work and when a platform pool or a bounded number of virtual threads is still needed.",
+    "Describe carrier pinning inside synchronized on JDK 21–23 and how JEP 491 in JDK 24 lets a virtual thread unmount there too."
+  ],
+  "theoryContent": [
+    {
+      "title": "Platform threads hold an OS thread",
+      "body": "A platform thread is a thin wrapper around an operating system thread: it has a reserved stack (typically 1 MB of address space), costs microseconds to create and the OS scheduler decides when it runs. When a platform thread calls Thread.sleep() or blocks on a socket, the OS thread is parked and waits while still occupied: it cannot do anything else until the call returns. A pool of 100 platform threads can therefore keep at most 100 blocking operations waiting at the same time. With 2 000 tasks that each sleep 50 ms, the remaining 1 900 wait in the queue, so the work runs in ceil(2000 / 100) = 20 waves and needs at least 20 × 50 = 1000 ms."
+    },
+    {
+      "title": "Virtual threads unmount while they wait",
+      "body": "A virtual thread is a task scheduled by the JVM, not by the OS. It runs on a carrier platform thread from a ForkJoinPool whose parallelism defaults to the number of processors. When a virtual thread calls Thread.sleep(), blocks on I/O or parks on a lock, it unmounts: its stack is moved from the carrier thread onto the heap and the carrier is immediately free to run another virtual thread. When the wait is over the virtual thread is scheduled again, possibly on a different carrier, and resumes exactly where it stopped. All 2 000 sleeping tasks can therefore wait at the same time, and the whole batch finishes in about one 50 ms sleep, no matter how many processors there are."
+    },
+    {
+      "title": "Virtual threads do not make CPU work faster",
+      "body": "CPU-bound code never parks, so a virtual thread stays mounted on its carrier for the whole loop. The amount of parallel computation is still bounded by the number of carriers, which equals the number of processors. Running twice as many CPU-bound tasks on virtual threads as there are processors therefore takes the same wall time as a platform pool of that size: the extra tasks simply wait their turn on a carrier. Virtual threads make waiting cheap, not computation fast. Use them for blocking I/O at high concurrency, and keep a bound (for example a semaphore or a fixed pool) when the work touches a limited resource such as a database connection."
+    },
+    {
+      "title": "Carrier pinning inside synchronized",
+      "body": "In JDK 21 to 23 a virtual thread that blocks inside a synchronized block or method cannot unmount, because the monitor is tied to the carrier thread while the block runs. The virtual thread is pinned: the carrier is blocked with it for the whole wait, so other virtual threads cannot use that carrier. With N = availableProcessors × 4 virtual threads sleeping 20 ms inside synchronized, the carriers run the sleeps in waves and the wall time grows towards 4 × 20 = 80 ms. JEP 491, delivered in JDK 24, changed the monitor implementation so a virtual thread inside synchronized unmounts like anywhere else; the same experiment then takes about a single 20 ms sleep. The lab reads Runtime.version().feature() from the running JVM and reports the wall time it really measured, without assuming either version."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "blocking-tasks",
+      "title": "2 000 sleeping tasks finish far faster on virtual threads",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Submit 2 000 tasks that each call Thread.sleep(50) once to Executors.newVirtualThreadPerTaskExecutor() and once to Executors.newFixedThreadPool(100). Observe both wall times, the speedup factor and the theoretical platform minimum ceil(2000 / 100) × 50 ms = 1000 ms.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run 2 000 × 50 ms sleeps on virtual threads and on a fixed pool of 100 platform threads",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/virtual/blocking-tasks",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The virtual threads finished the 2 000 sleeps in about the duration of a single 50 ms sleep, while the fixed pool of 100 platform threads needed at least 1000 ms. The lab reports both wall times, their ratio as the speedup factor, and whether the virtual run beat half of the platform run.",
+        "why": "Sleeping is an I/O-like wait. A virtual thread unmounts from its carrier while it sleeps, so all 2 000 waits happen at the same time. A platform thread that sleeps still occupies its OS thread, so a pool of 100 can only wait for 100 tasks at once and runs the rest in waves.",
+        "underTheHood": "The same Runnable is submitted 2 000 times to Executors.newVirtualThreadPerTaskExecutor() and then to Executors.newFixedThreadPool(100). Wall time is measured with System.nanoTime() around submission and the get() of every Future. Both executors are shut down with shutdown() and awaitTermination() inside the experiment's 10 second budget, so no thread is left behind. The platform minimum row is computed as ceil(2000 / 100) × 50 ms = 1000 ms; the observed wall time is always a little above it because of scheduling overhead.",
+        "alternative": "With platform threads the same throughput needs a much larger pool (2 000 threads, which is expensive in memory and context switches) or asynchronous, non-blocking I/O with callbacks or reactive streams. Virtual threads keep the simple blocking style without one OS thread per waiting task. A semaphore or a bounded pool is still wise when the work hits a limited resource such as a database.",
+        "productionRisk": "A servlet or JDBC service with a fixed pool of 200 threads stops serving requests as soon as 200 of them wait on a slow downstream call, however many requests per second the CPU could handle. Virtual threads remove that thread-per-wait limit for I/O-bound work, but they do not create database connections or bandwidth: bound the concurrency of the scarce resource separately.",
+        "interviewAngle": "Why do 2 000 tasks that each sleep 50 ms finish in about 50 ms on virtual threads, and what is the theoretical minimum for the same tasks on a fixed pool of 100 platform threads?"
+      }
+    },
+    {
+      "id": "carrier-threads",
+      "title": "200 virtual threads share a few carrier platform threads",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Run 200 virtual threads that each sleep 5 ms and then record Thread.currentThread().toString() and isVirtual(). Observe how many distinct carrier platform threads (the name after '@') they ran on next to the processor count, and that every thread reports isVirtual() true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run 200 virtual threads that sleep briefly and report their carrier",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/virtual/carrier-threads",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "200 virtual threads slept for 5 ms and then printed their own description, for example VirtualThread[#41]/runnable@ForkJoinPool-1-worker-3. They reported a handful of distinct carrier names, between 1 and the number of processors, and every one of them answered isVirtual() with true.",
+        "why": "A virtual thread is not attached to one platform thread. It runs on a carrier from a ForkJoinPool whose parallelism defaults to Runtime.getRuntime().availableProcessors(), and it is remounted on whichever carrier is free after each unmount. Because each thread parked during its sleep, the 200 tasks reused the same carriers over and over, which is why far fewer than 200 platform threads were needed.",
+        "underTheHood": "The description comes from Thread.currentThread().toString() called after the sleep, while the virtual thread is mounted again. The lab takes the text after '@' as the carrier name and counts how many distinct names appeared. isVirtual() is true only for virtual threads; the running JVM's availableProcessors is shown next to the count, and the 1 <= carriers <= processors row checks that the carriers really are the scheduler's worker threads.",
+        "alternative": "A platform thread's description looks like Thread[main,5,main] and has no '@' carrier part, because a platform thread is itself the OS thread. The same 200 sleeping platform threads would need 200 OS threads and about 200 MB of reserved stack address space.",
+        "productionRisk": "Because carriers are shared, a task that blocks while holding a carrier without unmounting (a native call, a long synchronized block on JDK 21–23) reduces the throughput of every virtual thread. Keep blocking inside virtual threads to calls the JDK knows how to unmount, such as sleep, sockets and java.util.concurrent locks.",
+        "interviewAngle": "What is a carrier thread, how many carriers does the default virtual thread scheduler use, and why did 200 virtual threads need only a few of them?"
+      }
+    },
+    {
+      "id": "cpu-bound",
+      "title": "Virtual threads do not make CPU-bound work faster",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Run 2 × availableProcessors tasks that each sum Math.sqrt over 2 000 000 numbers, once on virtual threads and once on a platform pool of availableProcessors threads. Observe both wall times and their ratio: virtual threads do not make CPU work faster.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run the same CPU-bound loop on virtual threads and on a platform pool of one per processor",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/virtual/cpu-bound",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both runs took roughly the same time. The ratio of the virtual wall time to the platform wall time is close to 1, and the lab reports the timings without an expected value because the exact milliseconds depend on the machine.",
+        "why": "This is the misconception the experiment breaks: virtual threads make waiting cheap, they do not make computation faster. The loop never sleeps or waits, so each virtual thread stays mounted on its carrier until it finishes. The pool of carriers has as many threads as the platform pool and as many as the processors, so in both runs only that many loops really execute at once and the extra tasks wait for a carrier.",
+        "underTheHood": "availableProcessors is read from Runtime.getRuntime().availableProcessors(). The tasks count is twice that number, so the work needs two waves on either executor. Each task runs a fixed loop of 2 000 000 Math.sqrt calls and stores the sum in a volatile field so the JIT cannot remove the work. Both runs are timed with System.nanoTime() and both executors are shut down inside the 10 second budget.",
+        "alternative": "For pure CPU work the platform pool of processors threads is already the right size, or a parallel stream, and adding more threads only adds context switches. Virtual threads fit I/O-bound work; mix them with a semaphore when a CPU-heavy step must not flood the processors.",
+        "productionRisk": "Replacing every pool with virtual threads does not increase CPU throughput. A service that parses huge payloads or computes hashes for 10 000 concurrent virtual threads will still saturate the processors, and unbounded queues of CPU work can grow the heap. Bound the CPU-bound stage separately from the I/O stage.",
+        "interviewAngle": "If you run 2 × N CPU-bound tasks on virtual threads and on a fixed pool of N platform threads on an N-core machine, what do you expect for the two wall times, and why?"
+      }
+    },
+    {
+      "id": "synchronized-pinning",
+      "title": "Sleeping inside synchronized pins the carrier on JDK 21–23",
+      "kind": "COMPARE",
+      "teachingStep": "OBSERVE",
+      "description": "Read Runtime.version().feature() and run availableProcessors × 4 virtual threads that each call Thread.sleep(20) inside a synchronized block on its own lock. Observe the wall time and whether JEP 491 is present: on JDK 21–23 the sleeping virtual threads pin their carriers and the time grows with N / carriers, while JDK 24+ unmounts them.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run availableProcessors × 4 virtual threads sleeping inside synchronized and read the Java feature version",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/virtual/synchronized-pinning",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The lab reports the running Java feature version, the number of virtual threads, the measured wall time and a row saying whether JEP 491 is present. On JDK 21–23 the wall time is several times a single 20 ms sleep because the threads pinned their carriers; on JDK 24+ it drops towards 20 ms.",
+        "why": "synchronized is implemented with a monitor that in JDK 21–23 is owned by the carrier thread while the block runs, so a virtual thread that sleeps inside it cannot be unmounted: the carrier is pinned and blocked for the whole wait. Other virtual threads queue for that carrier. JEP 491 in JDK 24 changed the monitor so a virtual thread can unmount inside synchronized like it does anywhere else.",
+        "underTheHood": "N = Runtime.getRuntime().availableProcessors() × 4 virtual threads are started on Executors.newVirtualThreadPerTaskExecutor(). Each creates its own lock object and calls Thread.sleep(20) inside synchronized (lock). The version comes from Runtime.version().feature(); the JEP 491 row compares it to 24 the same way the lab computes it, so it is true on JDK 24+ and false on JDK 21–23. The timings are informational: no exact value is asserted because the result depends on the JDK and the machine.",
+        "alternative": "On JDK 21–23 the workaround is ReentrantLock instead of synchronized, because java.util.concurrent locks unmount a waiting virtual thread. Upgrading to JDK 24 removes the pinning for synchronized too. Either way, keep blocking calls inside synchronized blocks short.",
+        "productionRisk": "A few pinned carriers can stall a whole virtual-thread service: if every carrier is pinned by threads sleeping or waiting inside synchronized, new virtual threads cannot run at all. This is why JEP 491 matters for libraries with legacy synchronized code, and why -Djdk.tracePinnedThreads=full was used on JDK 21 to find pinned frames.",
+        "interviewAngle": "What is carrier pinning, which JDK release fixed it inside synchronized, and what can you use on JDK 21 instead?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real virtual threads, and where it compares, real platform threads in the server JVM and records one OBSERVED note whose data.calculations lists the observed facts. blocking-tasks reports both wall times in milliseconds, the speedup factor and the 1000 ms theoretical minimum for the platform pool, with exact checking that the virtual run beat half the platform time; the platform pool always takes at least 1000 ms. carrier-threads reports all isVirtual() true and 1 <= distinct carriers <= availableProcessors, with the carrier count and processor count shown as observed values. cpu-bound reports both wall times and their ratio with no expected values, because virtual threads do not make CPU work faster. synchronized-pinning reports the Java feature version, the thread count, the wall time and whether JEP 491 is present (Java 24 or later), computed from the version of the running JVM. A second request while one experiment runs gets 409 VIRTUAL_THREADS_LAB_BUSY.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND",
+    "409 VIRTUAL_THREADS_LAB_BUSY"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.concurrency.virtual.service.impl.VirtualThreadsWorker",
+    "com.javadeeplab.concurrency.virtual.service.impl.CarrierNames",
+    "com.javadeeplab.concurrency.virtual.service.impl.VirtualThreadsServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Why do 2 000 tasks that each sleep 50 ms finish in about 50 ms on virtual threads but need at least 1000 ms on a fixed pool of 100 platform threads?",
+      "answer": "A sleeping platform thread still occupies its OS thread, so a pool of 100 can only wait for 100 tasks at once and runs the rest in 20 waves of 50 ms: at least 1000 ms. A sleeping virtual thread unmounts from its carrier thread instead of holding it, so all 2 000 waits happen at the same time and the batch finishes after about one 50 ms sleep.",
+      "followUps": [
+        "What does a virtual thread do with its stack while it is unmounted?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What is a carrier thread, and why did 200 virtual threads report only a few distinct carrier names?",
+      "answer": "A carrier is a platform thread from the ForkJoinPool that runs virtual threads; by default the pool has as many workers as there are processors. A virtual thread runs on a carrier only while it is executing and unmounts when it sleeps or blocks, so the 200 tasks were remounted on whichever carriers were free and reused the same few platform threads.",
+      "followUps": [
+        "Where in a virtual thread's toString() do you find the carrier it is currently mounted on?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "Do virtual threads make CPU-bound work faster? What happens with sleeping inside synchronized on JDK 21 and on JDK 24?",
+      "answer": "No. CPU-bound code never parks, so each virtual thread stays mounted on its carrier for the whole loop and the parallelism is limited to the number of carriers, which equals the processors; wall time matches a platform pool of that size. On JDK 21–23 a virtual thread that sleeps inside synchronized pins its carrier and cannot unmount, so the carriers run the waits in waves and the wall time grows with threads over carriers. JEP 491 in JDK 24 lets the virtual thread unmount inside synchronized, so the waits overlap and the time drops to about one sleep.",
+      "followUps": [
+        "What can a service on JDK 21 use instead of synchronized around a blocking call to avoid pinning?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the platform pool time",
+      "description": "In blocking-tasks, 2 000 tasks each sleep 50 ms on a fixed pool of 100 platform threads. What is the theoretical minimum wall time, and why is the observed time slightly above it?",
+      "hint": "How many tasks can wait at the same time, and how many waves does that make?",
+      "solution": "A fixed pool of 100 threads runs 100 tasks at once, so 2 000 tasks take ceil(2000 / 100) = 20 waves. Each wave sleeps at least 50 ms, so the theoretical minimum is 20 × 50 = 1000 ms. The measured time is slightly higher because of submitting 2 000 tasks, handing them to worker threads and scheduling overhead between waves."
+    },
+    {
+      "title": "Why the CPU-bound ratio stays near 1",
+      "description": "In cpu-bound, the tasks are twice the processor count and run on virtual threads and on a platform pool of availableProcessors. Why do the two wall times stay close, instead of the virtual run winning like in blocking-tasks?",
+      "hint": "Does the loop ever park, and how many carriers exist?",
+      "solution": "The loop only computes, so a virtual thread never unmounts and holds its carrier until the loop ends. The virtual thread scheduler has availableProcessors carriers, the same number as the platform pool has threads, so both runs execute two waves of loops on the same number of cores and take about the same time. Virtual threads cheapen waiting, not computation."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain why sleeping virtual threads finish 2 000 tasks in about one sleep while a fixed pool of 100 platform threads needs at least 1000 ms.",
+    "Explain what a carrier thread is and why 200 virtual threads share only a few carriers.",
+    "Explain why virtual threads do not speed up CPU-bound work and when a bound is still needed.",
+    "Describe carrier pinning inside synchronized on JDK 21–23 and the effect of JEP 491 on JDK 24+."
+  ],
+  "resettable": false
+}
