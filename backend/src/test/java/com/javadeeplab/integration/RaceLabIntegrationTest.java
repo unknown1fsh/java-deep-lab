@@ -98,8 +98,9 @@ class RaceLabIntegrationTest {
         assertThat(steps.getFirst())
                 .containsOnlyKeys("seq", "lane", "action", "value", "note")
                 .containsEntry("seq", 1)
-                .containsEntry("lane", "worker-A")
                 .containsEntry("action", "START");
+        // Which thread the scheduler starts first is not fixed; only the order around the barrier is.
+        assertThat(steps.getFirst().get("lane")).isIn("worker-A", "worker-B");
         int lastRead = steps.stream()
                 .filter(step -> step.get("action").equals("READ"))
                 .mapToInt(step -> (Integer) step.get("seq"))
