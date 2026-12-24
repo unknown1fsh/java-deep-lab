@@ -400,6 +400,23 @@
           "laboratoryIds": []
         }
       ]
+    },
+    {
+      "id": "database",
+      "title": "Database & Transactions",
+      "modules": [
+        {
+          "id": "jpa-lifecycle",
+          "title": "JPA & Hibernate",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Entity lifecycle: persist, flush, detach, merge, remove, and dirty checking on real PostgreSQL",
+          "laboratoryIds": [
+            "entity-lifecycle"
+          ]
+        }
+      ]
     }
   ]
 }

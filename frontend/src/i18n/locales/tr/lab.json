@@ -17,7 +17,8 @@
       "buckets": "Bucket'lar",
       "pipeline": "Pipeline",
       "threads": "Thread'ler",
-      "beans": "Bean'ler"
+      "beans": "Bean'ler",
+      "lifecycle": "Yaşam döngüsü"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -37,7 +38,8 @@
       "buckets": "Bucket görünümü",
       "pipeline": "Pipeline görünümü",
       "threads": "Thread görünümü",
-      "beans": "Bean grafiği"
+      "beans": "Bean grafiği",
+      "lifecycle": "Varlık yaşam döngüsü"
     }
   },
   "dropped": {
@@ -399,5 +401,18 @@
       "COMPONENT": "Component",
       "CONFIGURATION": "Configuration"
     }
+  },
+  "lifecycle": {
+    "emptyTitle": "Henüz yaşam döngüsü izi yok",
+    "emptyBody": "Bir senaryo çalıştır: her EntityManager çağrısı varlığın durumunu ve persistence context üyeliğini kaydeder.",
+    "diagramAria": "{{entity}} için JPA varlık yaşam döngüsü durum diyagramı, güncel durum {{state}}",
+    "stepsAria": "Yaşam döngüsü adımları",
+    "stepsHeading": "Adımlar",
+    "entity": "Varlık",
+    "currentState": "Güncel durum",
+    "contains": "em.contains",
+    "id": "ID",
+    "nullId": "null",
+    "legend": "Vurgulanan düğüm varlığın güncel JPA durumunu gösterir. Adımlar EntityManager işlemleri çalıştıkça yürütme sırasıyla birikir."
   }
 }

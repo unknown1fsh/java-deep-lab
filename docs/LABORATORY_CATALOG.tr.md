@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate, Specifications, Transactions, Locking, SQL | 4 | ⬜ |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions, Locking, SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -52,8 +52,8 @@ expected (HTTP status, events that must appear), explanation`.
 | 15 | Parent-child entity kaydetme | JPA | 4 | ⬜ |
 | 16 | Cascade delete | JPA | 4 | ⬜ |
 | 17 | Orphan removal | JPA | 4 | ⬜ |
-| 18 | Entity lifecycle | JPA | 4 | ⬜ |
-| 19 | Dirty checking | JPA | 1/4 | 🟡 (PATCH'te `save()` çağrılmadan UPDATE gözlenir) |
+| 18 | Entity lifecycle | JPA | 4 | ✅ (`entity-lifecycle` lab'ı) |
+| 19 | Dirty checking | JPA | 1/4 | ✅ (`dirty-checking` lab'ı; PATCH'te de `save()` çağrılmadan UPDATE gözlenir) |
 | 20 | Flush vs commit | JPA | 4 | ⬜ |
 | 21 | First-level cache | JPA | 4 | ⬜ |
 | 22 | N+1 query | JPA | 4 | ⬜ |
@@ -340,3 +340,17 @@ VAL-01 demo istek record'larını uygulamanın gerçek `jakarta.validation.Valid
 | `cross-field-dates` | FIX | sınıf düzeyindeki `@ValidDateRange` `checkOut` üzerinde `ValidDateRange` ile 1 ihlal raporlar; geçerli aralık 0 ihlal verir |
 
 Tanım: [custom-validation.json](../backend/src/main/resources/laboratories/labs/custom-validation.json), Türkçe katman: [custom-validation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/custom-validation.tr.json).
+
+## Entity Yaşam Döngüsü Lab'ı (Database)
+
+JPA-01, PostgreSQL üzerinde gerçek `EntityManager` beani ile dört deney çalıştırır; her deney bir `TransactionTemplate` içinde çalışır ve sonunda `status.setRollbackOnly()` çağırır, böylece geride hiçbir `lab_jpa_note` satırı kalmaz ve hiçbir repository ya da `save()` çağrısı kullanılmaz. `persist-flush`, `LabNote("original")` oluşturur: `contains` `persist` öncesinde false, `persist` sonrasında true döner ve id değeri `flush` sonrasında atanır. `detach-merge` persist ve flush eder, örneği detach eder, detached nesne üzerinde başlığı `changed` yapar, flush eder ve satırı yeniden bulur: başlık hala `original` değeridir (BREAK; detached değişiklik hiçbir zaman flush edilmez); sonra `merge(detached)` farklı bir yönetilen örnek döndürür (`contains(returned)` true, `contains(detached)` false) ve flush, clear ve find sonrasında başlık `changed` olur (FIX). `dirty-checking`, persist ve flush sonrasında version 0 okur, managed entity üzerinde `setTitle("changed")` çağırır ve yeniden flush eder: dirty checking UPDATE ifadesini çalıştırır ve `save()` çağrısı olmadan version 1 olur. `remove`, entity değerini persistence context dışına çıkarır (`contains` false) ve flush sonrasında id ile `find` null döner. Her yaşam döngüsü adımı `EntityLifecycleLabServiceImpl` üzerinde bir `GÖZLEMLENEN` not kaydeder; `data.lifecycle` birikimli `steps` (`seq`, `operation`, `state`, `contains`, `id`, `note`) ve `current` taşır; son `GÖZLEMLENEN` not Hesap sekmesindeki kontrol edilen olguları içerir.
+
+| Senaryo id | Tür | Gerçek EntityManager'ın gözlemlediği |
+| --- | --- | --- |
+| `persist-flush` | HAPPY | `persist` öncesinde transient (`contains` false), sonrasında managed (`contains` true), `flush` sonrasında id atanmış |
+| `detach-merge` | BREAK | detached entity üzerindeki değişiklik flush sırasında kaybolur (başlık `original` kalır); `merge` farklı bir yönetilen örnek döndürür ve başlık `changed` olur |
+| `dirty-checking` | HAPPY | persist ve flush sonrasında version 0; managed `setTitle` `save()` olmadan UPDATE ve version 1 flush eder |
+| `remove` | HAPPY | `remove` sonrasında `contains` false; flush sonrasında `find` null döner |
+
+Tanım: [entity-lifecycle.json](../backend/src/main/resources/laboratories/labs/entity-lifecycle.json), Türkçe katman: [entity-lifecycle.tr.json](../backend/src/main/resources/laboratories/labs/i18n/entity-lifecycle.tr.json).
+

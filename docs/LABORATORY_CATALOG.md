@@ -215,6 +215,19 @@ VAL-01 validates demo request records with the application's real `jakarta.valid
 
 See the [definition](../backend/src/main/resources/laboratories/labs/custom-validation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/custom-validation.tr.json).
 
+## Entity Lifecycle Lab (Database)
+
+JPA-01 runs four experiments against the real `EntityManager` on PostgreSQL inside a `TransactionTemplate` that calls `status.setRollbackOnly()` at the end, so no `lab_jpa_note` row is left behind and no repository or `save()` call is used. `persist-flush` creates `LabNote("original")`: `contains` is false before `persist`, true after `persist`, and the id is assigned after `flush`. `detach-merge` persists and flushes, detaches the instance, sets the title to `changed` on the detached object, flushes and finds the row again: the title is still `original` (the BREAK, because a detached change is never flushed); `merge(detached)` then returns a different managed instance (`contains(returned)` true, `contains(detached)` false) and after flush, clear and find the title is `changed` (the FIX). `dirty-checking` reads version 0 after persist and flush, calls `setTitle("changed")` on the managed entity and flushes again: dirty checking runs the UPDATE and version becomes 1 with no `save()` call. `remove` takes the entity out of the persistence context (`contains` false) and after flush `find` by id returns null. Every lifecycle step records an `OBSERVED` note on `EntityLifecycleLabServiceImpl` with `data.lifecycle` holding the cumulative `steps` (`seq`, `operation`, `state`, `contains`, `id`, `note`) and `current`, plus a final `OBSERVED` note with the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the real EntityManager observed |
+| --- | --- | --- |
+| `persist-flush` | HAPPY | transient before `persist` (`contains` false), managed after (`contains` true), id assigned after `flush` |
+| `detach-merge` | BREAK | a change on a detached entity is lost on flush (title stays `original`); `merge` returns a different managed instance and the title becomes `changed` |
+| `dirty-checking` | HAPPY | version 0 after persist and flush; a managed `setTitle` flushes an UPDATE and version 1 with no `save()` |
+| `remove` | HAPPY | `contains` false after `remove`; after flush `find` returns null |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/entity-lifecycle.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/entity-lifecycle.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

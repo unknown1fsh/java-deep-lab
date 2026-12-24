@@ -77,5 +77,8 @@
   "/groups/8/modules/1/title": "Code Playground",
   "/groups/8/modules/1/description": "Monaco + izole sandbox",
   "/groups/8/modules/2/title": "Personal Progress",
-  "/groups/8/modules/2/description": "İlerleme, spaced repetition"
+  "/groups/8/modules/2/description": "İlerleme, spaced repetition",
+  "/groups/9/title": "Veritabanı ve Transaction'lar",
+  "/groups/9/modules/0/title": "JPA & Hibernate",
+  "/groups/9/modules/0/description": "Entity lifecycle: gerçek PostgreSQL üzerinde persist, flush, detach, merge, remove ve dirty checking"
 }

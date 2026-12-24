@@ -17,7 +17,8 @@
       "buckets": "Buckets",
       "pipeline": "Pipeline",
       "threads": "Threads",
-      "beans": "Beans"
+      "beans": "Beans",
+      "lifecycle": "Lifecycle"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -37,7 +38,8 @@
       "buckets": "Buckets",
       "pipeline": "Pipeline",
       "threads": "Threads",
-      "beans": "Bean graph"
+      "beans": "Bean graph",
+      "lifecycle": "Entity lifecycle"
     }
   },
   "dropped": {
@@ -399,5 +401,18 @@
       "COMPONENT": "Component",
       "CONFIGURATION": "Configuration"
     }
+  },
+  "lifecycle": {
+    "emptyTitle": "No lifecycle trace yet",
+    "emptyBody": "Run a scenario: each EntityManager call records the entity state and persistence context membership.",
+    "diagramAria": "JPA entity lifecycle state diagram for {{entity}}, current state {{state}}",
+    "stepsAria": "Lifecycle steps",
+    "stepsHeading": "Steps",
+    "entity": "Entity",
+    "currentState": "Current state",
+    "contains": "em.contains",
+    "id": "ID",
+    "nullId": "null",
+    "legend": "The highlighted node shows the entity's current JPA state. Steps accumulate in execution order as EntityManager operations run."
   }
 }
