@@ -87,7 +87,10 @@ public class SecurityConfig {
                                     // Modern Java labs (MJ-*): in-memory pipelines, nothing stored, no user data.
                                     "/api/v1/labs/modern-java/**",
                                     // JVM memory lab (JVM-01): an isolated child JVM, nothing stored, no user data.
-                                    "/api/v1/labs/jvm/**")
+                                    "/api/v1/labs/jvm/**",
+                                    // Concurrency labs (CC-*): real worker threads, in-memory, nothing stored, no user
+                                    // data.
+                                    "/api/v1/labs/concurrency/**")
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
                             .permitAll()

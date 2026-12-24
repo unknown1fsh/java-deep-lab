@@ -137,6 +137,20 @@ JVM-01 starts a separate child JVM with `-Xmx64m -Xms16m -XX:+UseSerialGC ... -X
 See the [definition](../backend/src/main/resources/laboratories/labs/jvm-memory.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/jvm-memory.tr.json).
 
 
+## Thread Timeline & Race Condition Lab (Concurrency)
+
+CC-01 runs real platform threads in the server JVM against a shared counter and records every step each thread takes in `data.threads`: lanes, steps with a global `seq`, expected and actual counter, and lost updates. The `lost-update` barrier forces both reads to finish before either write, so the bad interleaving happens deterministically: both threads read 0 and both write 1, leaving 1 where 2 was expected. `synchronized-fix` and `atomic-fix` make the same two increments count with a monitor or a CAS loop; `unsynchronized-loop` runs 4 x 10 000 plain increments and reports the real, run-dependent total (at most 40 000). Every experiment traces two `OBSERVED` notes: the thread timeline in the Thread view and the facts in the Calculations tab.
+
+| Scenario | Kind | What the thread timeline shows |
+| --- | --- | --- |
+| `lost-update` | BREAK | both READ 0 and WAIT at the barrier before both WRITE 1: expected 2, actual 1, lost updates 1 |
+| `synchronized-fix` | FIX | LOCK, READ, WRITE, UNLOCK inside `synchronized (lock)`: expected 2, actual 2, lost updates 0 |
+| `atomic-fix` | FIX | `AtomicInteger.incrementAndGet()` records CAS 1 and CAS 2: expected 2, actual 2, lost updates 0 |
+| `unsynchronized-loop` | COMPARE | four lanes START and END around 10 000 plain `counter++` each: expected 40 000, actual varies per run and is at most 40 000 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/race-condition.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/race-condition.tr.json).
+
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

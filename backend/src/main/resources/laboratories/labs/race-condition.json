@@ -1,0 +1,236 @@
+{
+  "id": "race-condition",
+  "title": "Thread Timeline & Race Condition Lab",
+  "category": "Concurrency",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Two real platform threads increment a shared counter, and a CyclicBarrier forces both to READ the counter before either WRITEs, so the lost update happens on every run instead of by luck: 2 expected increments leave the counter at 1. Then watch synchronized (lock) and AtomicInteger.incrementAndGet() turn the same two increments into 2, and see four unsynchronized threads lose an unpredictable number of 40 000 plain counter++ operations.",
+  "prerequisites": [
+    "Pass-by-Value Lab: local variables hold copies, so counter++ reads into a local and writes the result back"
+  ],
+  "learningObjectives": [
+    "Explain why counter++ is a read-modify-write of three steps and why two threads can both read 0 and both write 1.",
+    "Read a thread timeline to find the interleaving that loses an update: both READ steps come before both WRITE steps.",
+    "Explain why synchronized (lock) around the read and the write, or AtomicInteger.incrementAndGet() with a CAS loop, makes both increments count.",
+    "Describe why the result of unsynchronized counter++ in a loop varies from run to run and why volatile alone does not fix it."
+  ],
+  "theoryContent": [
+    {
+      "title": "Read-modify-write is not atomic",
+      "body": "The expression counter++ looks like one operation, but the JVM executes it as three: read the field into a local, add one to the local, write the local back to the field. Nothing stops another thread from running between those steps. If worker-A reads 0, then worker-B also reads 0 before worker-A has written, both compute 1 and both write 1. The counter grew by one while two increments happened: one update was lost. The same three-step pattern is behind every read-modify-write bug, from a status field that is checked and then set to a cache value that is read, computed and stored back."
+    },
+    {
+      "title": "A deterministic race with a barrier",
+      "body": "Races are hard to see because the bad interleaving usually needs lucky timing. The lost-update experiment removes the luck: each thread reads the counter, records a WAIT step and calls await() on a shared CyclicBarrier(2). A barrier releases neither thread until both have arrived, so both reads are guaranteed to finish before either thread reaches its write. Both threads then write 1. The thread timeline shows the bad interleaving every single time: two READ steps with value 0, then two WRITE steps with value 1. The barrier only schedules the interleaving; the bug is the unsynchronized read-modify-write itself."
+    },
+    {
+      "title": "Fixing it: a lock or compare-and-swap",
+      "body": "synchronized (lock) makes the whole read-modify-write one critical section: a thread must own the monitor to enter, so the second thread cannot read until the first has written and unlocked. The second thread then reads 1 and writes 2. The start barrier sits before the lock, never inside it: a barrier inside the synchronized block would deadlock, because the first thread would wait at the barrier while holding the lock the second thread needs to reach it. AtomicInteger.incrementAndGet() takes the other route: a hardware compare-and-swap (CAS) atomically replaces value v with v + 1 only if the field is still v, retrying otherwise. Both approaches give 2, and both make the read, the add and the write indivisible."
+    },
+    {
+      "title": "Why the unsynchronized loop varies",
+      "body": "With four threads each running 10 000 plain counter++ operations the lost updates depend on how the threads happen to interleave on that run, so the final total is never the same twice and is at most 40 000. The lab reports the real total and computes lost updates as 40 000 minus it; only the upper bound is guaranteed. Declaring the counter volatile would make every read and write immediately visible to other threads, but visibility is not atomicity: a volatile increment is still a read followed by a write, so updates would still be lost. The fix is a thread-safe counter such as AtomicInteger or AtomicLong, or a lock that covers the whole read-modify-write."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "lost-update",
+      "title": "Both threads read 0 before either writes",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Run two real worker threads that read a shared plain int, wait at a CyclicBarrier until both have read, then write local + 1. Observe the thread timeline where both READ steps come before both WRITE steps, expected counter 2, actual counter 1 and lost updates 1 on every run.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run two worker threads with a barrier between READ and WRITE",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/race/lost-update",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "worker-A and worker-B both read counter = 0, both waited at the CyclicBarrier and then both wrote 1. The counter the threads left behind is 1, while two increments were expected: lost updates 1.",
+        "why": "counter++ is a read, an add and a write. The barrier forced both reads to happen before either write, so each thread computed 0 + 1 from a stale copy and the second write overwrote the first. The unsynchronized read-modify-write is the bug; the barrier only made the bad interleaving happen on demand.",
+        "underTheHood": "Each thread is a platform Thread named worker-A or worker-B, created per request and joined with a 5 second timeout. Every step (START, READ, WAIT, WRITE, END) is appended by the thread itself to a RaceRecorder with an AtomicInteger sequence, so seq is the real global order. CyclicBarrier(2).await(5, SECONDS) gives happens-before between the reads and the writes and releases neither thread until both have arrived. The counter is a plain, non-volatile int field.",
+        "alternative": "Making the counter volatile or calling Thread.yield() would not fix it: volatile gives visibility but the read-modify-write is still two separate steps. The next two experiments wrap the read and the write in synchronized (lock), or replace the int with AtomicInteger.incrementAndGet().",
+        "productionRisk": "The same pattern in a service loses requests or money: read an account balance, add an amount, write it back concurrently, and one deposit disappears. In databases this is the lost update that optimistic locking with @Version or SELECT ... FOR UPDATE prevents; in memory it is fixed with AtomicInteger, LongAdder or a lock.",
+        "interviewAngle": "Two threads each run counter++ on the same int starting from 0. What can the final value be, and how do you make the bad interleaving happen deterministically?"
+      }
+    },
+    {
+      "id": "synchronized-fix",
+      "title": "synchronized makes read and write one step",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Run the same two threads but put the read and the write inside synchronized (lock), with a barrier before the lock so both threads start together. Observe the LOCK, READ, WRITE, UNLOCK steps of each lane in the timeline, expected counter 2, actual counter 2 and lost updates 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run two worker threads that synchronize on a shared lock",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/race/synchronized-fix",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both threads started and waited at a barrier, then one acquired the lock, read 0, wrote 1 and unlocked; only then the other acquired the lock, read 1, wrote 2 and unlocked. The counter is 2 and no update was lost.",
+        "why": "The monitor makes the whole read-modify-write one critical section. A thread cannot read while the other thread is between its read and its write, because it cannot enter the synchronized block until the lock is released. The second read therefore sees the first write.",
+        "underTheHood": "Each thread records LOCK, READ, WRITE and UNLOCK inside synchronized (lock) on a shared Object. The steps show the two LOCK..UNLOCK blocks never overlap in seq. The start barrier is awaited before entering the synchronized block: a CyclicBarrier inside the lock would deadlock, because the first thread would hold the lock while waiting for the second thread that is blocked trying to enter. The recorder itself synchronizes only briefly to append a step, and that is not the counter's lock.",
+        "alternative": "ReentrantLock with lock() and unlock() in a try/finally gives the same exclusion plus features such as tryLock and fairness. A lock works but serializes the threads; for a simple counter, AtomicInteger avoids blocking a monitor altogether.",
+        "productionRisk": "A lock that is too wide turns a race into a bottleneck, and a lock held across I/O or another lock invites deadlock. Always keep the critical section to the shared state it protects and never wait on another thread, a callback or a barrier while holding the lock.",
+        "interviewAngle": "Why must the barrier sit outside the synchronized block, and what happens if two threads each hold one of two locks and then need the other?"
+      }
+    },
+    {
+      "id": "atomic-fix",
+      "title": "AtomicInteger incrementAndGet never loses an update",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Run two real threads released together by a barrier that each call AtomicInteger.incrementAndGet(). Observe the CAS step of each lane with the value returned to that thread, expected counter 2, actual counter 2 and lost updates 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run two worker threads that increment an AtomicInteger",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/race/atomic-fix",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both threads started and waited at a barrier, then called incrementAndGet() on the same AtomicInteger. One CAS returned 1 and the other returned 2, and the counter ended at 2 with no lost update.",
+        "why": "incrementAndGet() is implemented as a compare-and-swap loop: it reads the current value v, atomically replaces it with v + 1 only if it is still v, and retries if another thread changed it first. No interleaving can split the read, the add and the write, so every call contributes exactly one.",
+        "underTheHood": "AtomicInteger stores the value in a volatile int and calls a native CAS instruction (compareAndSet) in a loop inside incrementAndGet(). The step recorded for each lane is the value the call returned, labelled CAS. Because a losing thread retries without blocking on a monitor, many threads can increment concurrently; under heavy contention LongAdder spreads updates over cells and sums them on read.",
+        "alternative": "synchronized or ReentrantLock also gives the correct 2 but blocks the other thread while one holds the lock. volatile int alone does not: it makes the value visible but counter++ is still read, add, write. For read-modify-write with more complex logic, LongAdder or a lock may fit better than a single AtomicInteger.",
+        "productionRisk": "AtomicInteger is ideal for a single counter such as metrics or an id sequence, but composing several atomic variables is not atomic together: two AtomicIntegers updated under one invariant can still be observed inconsistent. Use one atomic holder or a lock when several fields must change as one unit.",
+        "interviewAngle": "How does AtomicInteger.incrementAndGet() avoid losing updates without a lock, and what does CAS do when two threads read the same value?"
+      }
+    },
+    {
+      "id": "unsynchronized-loop",
+      "title": "Four threads lose an unpredictable number of 40 000 increments",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Run four real threads that each execute 10 000 plain counter++ operations on a shared int with no synchronization. Observe the START and END steps of the four lanes, expected counter 40000, the actual counter this run left behind (at most 40000) and the lost updates.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run four worker threads doing 10 000 plain increments each",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/concurrency/race/unsynchronized-loop",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Four threads named worker-A to worker-D started together and each ran 10 000 counter++ operations on the same plain int. The counter finished below 40000 and the lab reported the real total as actual counter and 40000 minus it as lost updates. The exact number changes on every run.",
+        "why": "Each ++ reads, adds and writes; with thousands of overlapping reads and writes, many threads read the same value and overwrite each other's result. How many collisions happen depends on thread scheduling and hardware, so the final total is nondeterministic. Only the bound actual <= 40000 and the arithmetic 40000 - actual are fixed.",
+        "underTheHood": "Four platform threads are released by a CyclicBarrier(4) and joined with a 5 second timeout. Only START and END are recorded, because 40 000 per-step records would swamp the trace; the timeline has four lanes with one START and one END each. The shared counter is a plain int field in a holder, and the final value is read after all threads have been joined. The END value of each lane is the counter that thread happened to see as it finished.",
+        "alternative": "AtomicInteger.incrementAndGet() or a synchronized increment gives exactly 40000 every time. volatile int does not help, because volatile only guarantees visibility, not atomicity of the read-modify-write. LongAdder scales better than AtomicInteger when many threads hammer one counter.",
+        "productionRisk": "A counter that is off by a few units after a burst of traffic is a classic production symptom: request counts, rate-limit budgets or stock levels drift with load and never reproduce in tests with one request. Use thread-safe types for shared counters and treat any check-then-act sequence as a candidate for a race.",
+        "interviewAngle": "Why does 4 threads x 10 000 increments end below 40 000, why is the exact value nondeterministic, and why does volatile not fix it?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real platform threads against a shared counter in the server JVM and records two OBSERVED notes. The first note carries data.threads with the lanes, every step the threads recorded in real global sequence order, the expected and actual counter and the lost updates. The second note carries data.calculations with the expected counter, the actual counter and the lost updates, marking the actual row exact only when it equals the expected value. lost-update deterministically leaves the counter at 1 because both reads finish at the barrier before either write, while synchronized-fix and atomic-fix deterministically leave it at 2. unsynchronized-loop runs 4 x 10 000 plain increments and reports the real total, which is at most 40000 and varies per run.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "thread-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.concurrency.race.service.impl.RaceWorker",
+    "com.javadeeplab.concurrency.race.service.impl.RaceRecorder",
+    "com.javadeeplab.concurrency.race.service.impl.RaceServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Why is counter++ not atomic, and what can the final value of an int counter be when two threads each run it once from 0?",
+      "answer": "counter++ is three steps: read the value, add one, write it back. Two threads can both read 0 before either writes, both compute 1 and both write 1, so the final value can be 1 instead of 2. That is a lost update.",
+      "followUps": [
+        "What is the difference between a race that happens sometimes and the lost-update experiment, where it happens every run?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How do synchronized (lock) and AtomicInteger.incrementAndGet() each make the two increments count?",
+      "answer": "synchronized makes the whole read-modify-write a critical section: only the thread owning the monitor can enter, so the second thread reads only after the first wrote and unlocked. AtomicInteger.incrementAndGet() uses a compare-and-swap loop: it atomically replaces v with v + 1 only if the field is still v, and retries if another thread changed it. Both make the read, the add and the write indivisible, but a CAS retries without blocking a monitor.",
+      "followUps": [
+        "What happens if a CyclicBarrier is awaited inside a synchronized block held by one of the two threads?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "Why does making the counter volatile not fix the lost update, and when would you choose a lock over AtomicInteger?",
+      "answer": "volatile guarantees visibility and ordering of each individual read and write, but counter++ is still two operations, so two threads can still read the same value and overwrite each other. Choose AtomicInteger or LongAdder for a single counter or independent fields; choose a lock when several fields must change together under one invariant, or when the read-modify-write logic is more complex than one CAS can express.",
+      "followUps": [
+        "What kind of bug can two AtomicInteger fields updated one after the other still expose to another thread?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the timeline",
+      "description": "In lost-update, how many steps does the timeline contain and which actions appear? Why must every READ step have a smaller seq than every WRITE step?",
+      "hint": "Each of the two lanes records START, READ, WAIT, WRITE and END, and the barrier waits for both threads after READ.",
+      "solution": "There are 10 steps in total, five per lane. Because each thread records READ and then WAIT before awaiting the CyclicBarrier(2), the barrier cannot release either thread until both have read, so both READ steps and both WAIT steps have smaller seq than the first WRITE step. The two WRITE steps both carry value 1, which is why the counter ends at 1."
+    },
+    {
+      "title": "Why not just a volatile counter",
+      "description": "The unsynchronized-loop experiment reports fewer than 40 000 increments. Would declaring the shared int volatile make it report 40 000? Explain why or why not.",
+      "hint": "Visibility and atomicity are two different guarantees.",
+      "solution": "No. volatile forces each read to see the latest write and each write to become visible immediately, but counter++ is still a read followed by a write with a gap between them. Two threads can still read the same value in that gap and both write v + 1, losing one update. To reach 40 000 the read-modify-write must be atomic: synchronized, AtomicInteger or LongAdder."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain why counter++ is a read-modify-write and identify the interleaving that loses an update in the thread timeline.",
+    "Explain why the CyclicBarrier makes the lost update happen on every run instead of occasionally.",
+    "Explain how synchronized (lock) and AtomicInteger.incrementAndGet() each give a counter of 2, and why the barrier must stay outside the lock.",
+    "Explain why the unsynchronized loop result varies per run, why volatile does not fix it, and what to use instead."
+  ],
+  "resettable": false
+}

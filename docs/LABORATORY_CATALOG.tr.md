@@ -264,3 +264,17 @@ JVM-01, tek bir sınıf dosyasının kopyasını tutan geçici bir dizinden ayr�
 | `gc-log` | HAPPY | `Pause Young (Allocation Failure) 4M->0M(15M) 0.145ms` gibi birleşik GC günlük satırları Young, Full ve toplam duraklama ms olarak ayrıştırılır |
 
 Tanım: [jvm-memory.json](../backend/src/main/resources/laboratories/labs/jvm-memory.json), Türkçe katman: [jvm-memory.tr.json](../backend/src/main/resources/laboratories/labs/i18n/jvm-memory.tr.json).
+
+
+## İş Parçacığı Zaman Çizelgesi ve Yarış Durumu Lab'ı (Concurrency)
+
+CC-01 sunucu JVM'inde paylaşılan bir sayaç üzerinde gerçek platform iş parçacıkları çalıştırır ve her iş parçacığının attığı her adımı `data.threads` içinde kaydeder: şeritler, global `seq` değerli adımlar, beklenen ve gerçek sayaç ile kayıp güncellemeler. `lost-update` bariyeri iki okumanın da herhangi bir yazmadan önce bitmesini zorlar, böylece kötü araya girme deterministik olarak gerçekleşir: iki iş parçacığı da 0 okur ve 1 yazar, 2 beklenirken sayaç 1'de kalır. `synchronized-fix` ve `atomic-fix` aynı iki artırmayı bir monitor ya da CAS döngüsüyle sayar; `unsynchronized-loop` 4 x 10 000 düz artırma çalıştırır ve çalıştırmaya göre değişen gerçek toplamı (en fazla 40 000) raporlar. Her deney iki `GÖZLEMLENEN` not izler: Thread görünümündeki iş parçacığı zaman çizelgesi ve Hesap sekmesindeki olgular.
+
+| Senaryo id | Tür | İş parçacığı zaman çizelgesinin gösterdiği |
+| --- | --- | --- |
+| `lost-update` | BREAK | iki iş parçacığı da bariyerde 0 READ ve WAIT yapar, sonra ikisi de 1 WRITE eder: beklenen 2, gerçek 1, kayıp güncelleme 1 |
+| `synchronized-fix` | FIX | `synchronized (lock)` içinde LOCK, READ, WRITE, UNLOCK: beklenen 2, gerçek 2, kayıp güncelleme 0 |
+| `atomic-fix` | FIX | `AtomicInteger.incrementAndGet()` CAS 1 ve CAS 2 kaydeder: beklenen 2, gerçek 2, kayıp güncelleme 0 |
+| `unsynchronized-loop` | COMPARE | dört şerit 10 000 düz `counter++` etrafında START ve END: beklenen 40 000, gerçek çalıştırmaya göre değişir ve en fazla 40 000 |
+
+Tanım: [race-condition.json](../backend/src/main/resources/laboratories/labs/race-condition.json), Türkçe katman: [race-condition.tr.json](../backend/src/main/resources/laboratories/labs/i18n/race-condition.tr.json).

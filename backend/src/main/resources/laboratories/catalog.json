@@ -74,9 +74,11 @@
           "title": "Concurrency",
           "icon": "git-branch",
           "phase": 3,
-          "status": "PLANNED",
+          "status": "PARTIAL",
           "description": "Thread timeline, race condition, deadlock, virtual threads",
-          "laboratoryIds": []
+          "laboratoryIds": [
+            "race-condition"
+          ]
         }
       ]
     },
