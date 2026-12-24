@@ -198,3 +198,17 @@ Parayı sunucu JVM'inde `double` ve `BigDecimal` ile hesaplar. Her değer kod ç
 | `constant-hash-code` | COMPARE | sabit `42` doğrudur ama 1000 anahtarın hepsini tek bucket'a koyar |
 
 Tanım: [equals-hashcode.json](../backend/src/main/resources/laboratories/labs/equals-hashcode.json), Türkçe katman: [equals-hashcode.tr.json](../backend/src/main/resources/laboratories/labs/i18n/equals-hashcode.tr.json).
+
+## HashMap Internals Lab (Collections, CO-01)
+
+`java.util.HashMap`'in put yolunu küçük bir `BucketTable` ile modeller: hash yayma ve bucket maskesi, çakışma zincirleri ve her zinciri bölen yük faktörü büyümesi. Her put `SİMÜLE` olarak izlenir; son bir `GÖZLEMLENEN` not aynı anahtarları sunucu JVM'inde gerçek bir `java.util.HashMap`'e koyar ve cevaplarını Hesap sekmesinde listeler.
+
+| Senaryo id | Tür | Modelin ve gerçek HashMap'in gösterdiği |
+|---|---|---|
+| `where-a-key-lands` | COMPARE | `apple` ve `cherry` 1. bucket'a, `banana` ve `date` 0. bucket'a, `elderberry` 12. bucket'a düşer |
+| `collisions-build-a-chain` | BREAK | `Aa` ve `BB` `2112` hashCode'unu, dört karakterli dört anahtar `2031744`'ü paylaşır; 2 ve 4 elemanlı zincirler oluşur |
+| `resize-doubles-the-table` | BREAK | 13. Integer anahtar 12 eşiğini aşar: kapasite 16 → 32, eşik 24, `16, 24, 48, 56, 80, 88` anahtarları index + 16'ya taşınır |
+| `presize-the-map` | FIX | `HashMap.newHashMap(13)` 32 kapasite ve 24 eşikle başlar; 13 anahtar büyüme olmadan sığar |
+
+Tanım: [hashmap-internals.json](../backend/src/main/resources/laboratories/labs/hashmap-internals.json), Türkçe katman: [hashmap-internals.tr.json](../backend/src/main/resources/laboratories/labs/i18n/hashmap-internals.tr.json).
+

@@ -39,9 +39,11 @@
           "title": "Collections",
           "icon": "layers",
           "phase": 3,
-          "status": "PLANNED",
+          "status": "PARTIAL",
           "description": "HashMap buckets and resizing, ArrayList capacity, fail-fast iterators, and Big O",
-          "laboratoryIds": []
+          "laboratoryIds": [
+            "hashmap-internals"
+          ]
         },
         {
           "id": "modern-java",

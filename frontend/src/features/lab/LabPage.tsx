@@ -8,6 +8,7 @@ import {
   FileCode,
   GitCompareArrows,
   GraduationCap,
+  LayoutGrid,
   Lightbulb,
   MemoryStick,
   MousePointerClick,
@@ -17,6 +18,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { EmptyState } from '@/components/ui/panel'
 import { Tabs } from '@/components/ui/tabs'
 import { useLaboratory } from '@/hooks/queries'
+import { BucketView } from './BucketView'
 import { CalculationView } from './CalculationView'
 import { ComparePanel } from './ComparePanel'
 import { DroppedEventsNotice } from './DroppedEventsNotice'
@@ -53,7 +55,7 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  // null until the user picks a tab: labs with a memory or calculation view open on it, the rest on the inspector.
+  // null until the user picks a tab: labs with a bucket, memory, or calculation view open on it, the rest on the inspector.
   const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
@@ -65,6 +67,7 @@ export function LabPage() {
   const scenarioId = searchParams.get('scenario') ?? lab.scenarios[0]?.id ?? ''
   const scenario = lab.scenarios.find((s) => s.id === scenarioId) ?? lab.scenarios[0] ?? null
   const allEvents = trace?.events ?? []
+  const hasBuckets = lab.visualizations?.includes('bucket-view') ?? false
   const hasMemory = lab.visualizations?.includes('memory-view') ?? false
   const hasCalc = lab.visualizations?.includes('calculation-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
@@ -82,6 +85,7 @@ export function LabPage() {
       | 'graph'
       | 'player'
       | 'timeline'
+      | 'buckets'
       | 'memory'
       | 'calc'
       | 'inspector'
@@ -131,9 +135,22 @@ export function LabPage() {
       <ResizablePanel defaultSize="30%" minSize="280px">
         <div className="h-full bg-surface">
           <Tabs
-            value={tab ?? (hasMemory ? 'memory' : hasCalc ? 'calc' : 'inspector')}
+            value={tab ?? (hasBuckets ? 'buckets' : hasMemory ? 'memory' : hasCalc ? 'calc' : 'inspector')}
             onChange={setTab}
             items={[
+              ...(hasBuckets
+                ? [
+                    {
+                      id: 'buckets',
+                      label: (
+                        <>
+                          <LayoutGrid /> {t('lab.tabs.buckets')}
+                        </>
+                      ),
+                      content: guard(p('buckets'), <BucketView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
               ...(hasMemory
                 ? [
                     {

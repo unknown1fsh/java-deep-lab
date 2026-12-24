@@ -69,6 +69,19 @@ JC-04 defines `equals` and `hashCode` in the server JVM and runs them inside a r
 
 See the [definition](../backend/src/main/resources/laboratories/labs/equals-hashcode.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/equals-hashcode.tr.json).
 
+## HashMap Internals Lab (Collections)
+
+CO-01 models `java.util.HashMap`'s put path in a small `BucketTable`: hash spreading and the bucket mask, collision chains, and the load-factor resize that splits every chain. Each put is traced as `SIMULATED`; a final `OBSERVED` note runs the same keys on a real `java.util.HashMap` in the server JVM and lists its answers in the Calculations tab.
+
+| Scenario | Kind | What the model and the real HashMap show |
+| --- | --- | --- |
+| `where-a-key-lands` | COMPARE | `apple` and `cherry` land in bucket 1, `banana` and `date` in bucket 0, `elderberry` in bucket 12 |
+| `collisions-build-a-chain` | BREAK | `Aa` and `BB` share hashCode `2112`; four 4-character keys share `2031744`, forming chains of 2 and 4 |
+| `resize-doubles-the-table` | BREAK | the 13th Integer key crosses threshold 12: capacity 16 → 32, threshold 24, keys `16, 24, 48, 56, 80, 88` move to index + 16 |
+| `presize-the-map` | FIX | `HashMap.newHashMap(13)` starts at capacity 32 and threshold 24, so 13 keys fit with no resize |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/hashmap-internals.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/hashmap-internals.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
