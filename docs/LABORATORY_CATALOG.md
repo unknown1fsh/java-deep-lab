@@ -228,6 +228,20 @@ JPA-01 runs four experiments against the real `EntityManager` on PostgreSQL insi
 
 See the [definition](../backend/src/main/resources/laboratories/labs/entity-lifecycle.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/entity-lifecycle.tr.json).
 
+## N+1 Query Lab (Database)
+
+JPA-02 loads the 100 seeded `lab_n1_order` rows with their 200 `lab_n1_order_line` rows inside a read-only `TransactionTemplate` and counts the SQL statements that really reached the PostgreSQL driver. The count comes from the Learning Trace Engine: `JdbcTraceListener` records one `SQL` event through datasource-proxy for every statement, `TraceRecorder` increments the request's SQL counter, and `TraceSqlCounter` diffs that counter before and after the experiment, so nothing is hard-coded and the seeded rows never change. `naive-loop` runs `SELECT o FROM LabOrder o ORDER BY o.id` and touches each lazy `lines` collection in a loop: 101 statements (1 + 100, the BREAK). `join-fetch` uses `SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines ORDER BY o.id`: 1 statement. `entity-graph` calls a Spring Data repository method with `@EntityGraph(attributePaths = "lines")`: 1 statement. `batch-size` calls `Session.setFetchBatchSize(25)` for its own transaction only and keeps the lazy mapping and global settings unchanged: 1 + ceil(100 / 25) = 5 statements. `dto-projection` runs the constructor-expression query `SELECT new ...OrderLineCount(o.id, count(l)) ... GROUP BY o.id ORDER BY o.id`: 1 statement, 100 rows and 200 lines counted with no entity loaded. Every experiment records one `OBSERVED` note on `NPlusOneLabServiceImpl` with `data.queries` (`strategy`, `statements`, `sample` of the first up to three SQL strings truncated to 300 characters), plus a final `OBSERVED` note with the checked facts (`SQL statements`, `orders loaded` 100, `order lines loaded` 200) in the Calculations tab.
+
+| Scenario | Kind | What the real trace recorded |
+| --- | --- | --- |
+| `naive-loop` | BREAK | a lazy collection in a loop: 1 + 100 = 101 SELECT statements for 100 orders and 200 lines |
+| `join-fetch` | FIX | `LEFT JOIN FETCH o.lines` with `DISTINCT`: 1 statement for 100 orders and 200 lines |
+| `entity-graph` | FIX | `@EntityGraph(attributePaths = "lines")` repository method: 1 statement |
+| `batch-size` | FIX | `Session.setFetchBatchSize(25)`: 1 order query + 4 `IN` batches = 5 statements |
+| `dto-projection` | FIX | `OrderLineCount` constructor expression with `GROUP BY`: 1 statement, 100 rows, 200 lines, no entities |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/n-plus-one.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/n-plus-one.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

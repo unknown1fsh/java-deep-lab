@@ -415,6 +415,17 @@
           "laboratoryIds": [
             "entity-lifecycle"
           ]
+        },
+        {
+          "id": "jpa-n-plus-one",
+          "title": "N+1 Queries & Fetching",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "N+1 queries: lazy collections, JOIN FETCH, @EntityGraph, batch fetching and DTO projections counted on real PostgreSQL",
+          "laboratoryIds": [
+            "n-plus-one"
+          ]
         }
       ]
     }

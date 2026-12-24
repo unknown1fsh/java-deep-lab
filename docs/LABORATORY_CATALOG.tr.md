@@ -56,7 +56,7 @@ expected (HTTP status, events that must appear), explanation`.
 | 19 | Dirty checking | JPA | 1/4 | ✅ (`dirty-checking` lab'ı; PATCH'te de `save()` çağrılmadan UPDATE gözlenir) |
 | 20 | Flush vs commit | JPA | 4 | ⬜ |
 | 21 | First-level cache | JPA | 4 | ⬜ |
-| 22 | N+1 query | JPA | 4 | ⬜ |
+| 22 | N+1 query | JPA | 5 | ✅ (`n-plus-one` lab'ı) |
 | 23 | Fetch join optimizasyonu | JPA | 4 | ⬜ |
 | 24 | DTO projection | JPA | 4 | ⬜ |
 | 25 | Banka transferi commit | Transactions | 4 | ⬜ |
@@ -354,3 +354,18 @@ JPA-01, PostgreSQL üzerinde gerçek `EntityManager` beani ile dört deney çal�
 
 Tanım: [entity-lifecycle.json](../backend/src/main/resources/laboratories/labs/entity-lifecycle.json), Türkçe katman: [entity-lifecycle.tr.json](../backend/src/main/resources/laboratories/labs/i18n/entity-lifecycle.tr.json).
 
+
+
+## N+1 Sorgu Lab'ı (Database)
+
+JPA-02, başlangıçta yüklenen 100 `lab_n1_order` satırını ve 200 `lab_n1_order_line` satırını salt okunur bir `TransactionTemplate` içinde yükler ve PostgreSQL sürücüsüne gerçekte ulaşan SQL ifadelerini sayar. Sayım Learning Trace Engine kaynağından gelir: `JdbcTraceListener` datasource-proxy üzerinden her ifade için bir `SQL` olayı kaydeder, `TraceRecorder` isteğin SQL sayacını artırır ve `TraceSqlCounter` bu sayacın deney öncesi ve sonrası farkını alır; böylece hiçbir sayı sabit kodlanmaz ve başlangıç satırları değişmez. `naive-loop`, `SELECT o FROM LabOrder o ORDER BY o.id` çalıştırır ve döngüde her lazy `lines` koleksiyonuna dokunur: 101 ifade (1 + 100, BREAK). `join-fetch`, `SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines ORDER BY o.id` kullanır: 1 ifade. `entity-graph`, `@EntityGraph(attributePaths = "lines")` taşıyan bir Spring Data repository metodu çağırır: 1 ifade. `batch-size`, yalnızca kendi transactionı için `Session.setFetchBatchSize(25)` çağırır ve lazy eşleme ile global ayarları değiştirmez: 1 + ceil(100 / 25) = 5 ifade. `dto-projection`, `SELECT new ...OrderLineCount(o.id, count(l)) ... GROUP BY o.id ORDER BY o.id` constructor expression sorgusunu çalıştırır: hiç entity yüklemeden 1 ifade, 100 satır ve sayılan 200 satır. Her deney `NPlusOneLabServiceImpl` üzerinde `data.queries` (`strategy`, `statements`, en çok ilk üç SQL metni 300 karaktere kısaltılmış `sample`) taşıyan bir `GÖZLEMLENEN` not ve Hesap sekmesinde kontrol edilen olguları (`SQL statements`, `orders loaded` 100, `order lines loaded` 200) taşıyan son bir `GÖZLEMLENEN` not kaydeder.
+
+| Senaryo id | Tür | Gerçek izin kaydettiği |
+| --- | --- | --- |
+| `naive-loop` | BREAK | döngüdeki lazy koleksiyon: 100 sipariş ve 200 satır için 1 + 100 = 101 SELECT ifadesi |
+| `join-fetch` | FIX | `DISTINCT` ile `LEFT JOIN FETCH o.lines`: 100 sipariş ve 200 satır için 1 ifade |
+| `entity-graph` | FIX | `@EntityGraph(attributePaths = "lines")` repository metodu: 1 ifade |
+| `batch-size` | FIX | `Session.setFetchBatchSize(25)`: 1 sipariş sorgusu + 4 `IN` grubu = 5 ifade |
+| `dto-projection` | FIX | `GROUP BY` ile `OrderLineCount` constructor expression: 1 ifade, 100 satır, 200 satır sayımı, entity yok |
+
+Tanım: [n-plus-one.json](../backend/src/main/resources/laboratories/labs/n-plus-one.json), Türkçe katman: [n-plus-one.tr.json](../backend/src/main/resources/laboratories/labs/i18n/n-plus-one.tr.json).
