@@ -55,6 +55,20 @@ JC-03 computes money with `double` and with `BigDecimal` in the server JVM. Ever
 
 See the [definition](../backend/src/main/resources/laboratories/labs/bigdecimal-money.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/bigdecimal-money.tr.json).
 
+## equals & hashCode Lab (Java Core)
+
+JC-04 defines `equals` and `hashCode` in the server JVM and runs them inside a real `HashSet`. Every value is computed while the code runs; only the expected answers are fixed. The Calculations tab lists each expression with its result, its type and the expected answer, and marks the values that differ.
+
+| Scenario | Kind | What the JVM answers |
+| --- | --- | --- |
+| `no-override-two-copies` | BREAK | no override: `equals` is false and a `HashSet` keeps two copies of `Point(1, 2)` |
+| `equals-without-hash-code` | BREAK | `equals` is true but the hash codes differ, so the set keeps both and `contains` is false |
+| `override-both` | FIX | overriding both, or a record, gives equal hash codes, one element and a hit on `contains` |
+| `mutating-a-key` | BREAK | after `p.x = 5`, `contains` and `remove` miss the object that is still in the set |
+| `constant-hash-code` | COMPARE | a constant `42` is correct but puts all 1000 keys in one bucket |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/equals-hashcode.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/equals-hashcode.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

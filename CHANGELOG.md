@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- The equals & hashCode lab (JC-04): a `Point` with no override, `equals` without `hashCode`, overriding both or using a record, a key mutated after insertion, and a constant `hashCode` with 1000 points in one bucket, computed by the server JVM and listed in the Calculations tab (#88).
 - The BigDecimal Money lab (JC-03): `0.1 + 0.2` and a ten-times-`0.10` loop in `double`, `new BigDecimal(0.1)` against the String constructor and `valueOf`, `equals` against `compareTo`, a division that throws `ArithmeticException` and its fix, and the drift of `HALF_UP` against `HALF_EVEN`, computed by the server JVM and listed in a new Calculations tab (#86).
 - The String Pool & Integer Cache lab (JC-02): `==` and `equals` on literals, `new String`, `intern()`, compile-time and run-time concatenation, and boxed `127` vs. `128`, answered by the server JVM, with the comparison shown in the Memory tab (#84).
 - The first Java Core lab, Pass-by-Value (JC-01): `swap()`, mutate vs. reassign and return-the-new-values run real Java code, and a new Memory tab draws the stack frames and heap objects of each call with the objects' real identity hashes (#79).

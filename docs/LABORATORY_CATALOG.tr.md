@@ -184,3 +184,17 @@ Parayı sunucu JVM'inde `double` ve `BigDecimal` ile hesaplar. Her değer kod ç
 | `equals-sees-the-scale` | COMPARE | `2.0` ve `2.00`: `equals` false, `compareTo` 0, `HashSet` ikisini de tutar |
 | `divide-needs-a-rounding-mode` | FIX | `10 / 3` `ArithmeticException` fırlatır; ölçek 2 ve `HALF_EVEN` ile `3.33` |
 | `half-up-vs-half-even` | COMPARE | `0.125 … 0.155` tutarları `HALF_UP` ile yuvarlanınca toplam `0.58`, `HALF_EVEN` ile `0.56` |
+
+## equals & hashCode Lab (Java Core, JC-04)
+
+`equals` ve `hashCode`'u sunucu JVM'inde tanımlar ve gerçek bir `HashSet` içinde çalıştırır. Her değer kod çalışırken hesaplanır; yalnızca beklenen cevaplar sabittir. Hesap sekmesi her ifadeyi sonucu, tipi ve beklenen cevapla listeler; farklı olan değerleri işaretler.
+
+| Senaryo id | Tür | JVM'in cevabı |
+|---|---|---|
+| `no-override-two-copies` | BREAK | ezme yok: `equals` false, `HashSet` `Point(1, 2)`'nin iki kopyasını tutar |
+| `equals-without-hash-code` | BREAK | `equals` true ama hash kodları farklı; küme ikisini de tutar, `contains` false |
+| `override-both` | FIX | ikisini de ezmek ya da bir record, eşit hash kodları, tek eleman ve `contains` için true verir |
+| `mutating-a-key` | BREAK | `p.x = 5` sonrası `contains` ve `remove`, kümede hâlâ duran nesneyi bulamaz |
+| `constant-hash-code` | COMPARE | sabit `42` doğrudur ama 1000 anahtarın hepsini tek bucket'a koyar |
+
+Tanım: [equals-hashcode.json](../backend/src/main/resources/laboratories/labs/equals-hashcode.json), Türkçe katman: [equals-hashcode.tr.json](../backend/src/main/resources/laboratories/labs/i18n/equals-hashcode.tr.json).
