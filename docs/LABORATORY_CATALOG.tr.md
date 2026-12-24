@@ -45,7 +45,7 @@ expected (HTTP status, events that must appear), explanation`.
 | 8 | Partial product update | CRUD | 1 | ✅ (PATCH, dirty fields) |
 | 9 | MapStruct entity-DTO dönüşümü | DTO & Mapping | 1/3 | 🟡 (trace'te mapper katmanı; üretilen kod görüntüleme Phase 3) |
 | 10 | Custom Bean Validation | Validation | 3 | ✅ (`custom-validation` lab'ı) |
-| 11 | Dynamic Specification filtering | Specifications | 4 | ⬜ |
+| 11 | Dynamic Specification filtering | Specifications | 4 | ✅ (`specifications` lab'ı) |
 | 12 | Multi-column sorting | CRUD | 1 | ✅ (allowlist'li sort) |
 | 13 | Pagination ve count query | CRUD | 1 | ✅ (SQL console'da count query) |
 | 14 | Offset vs keyset pagination | CRUD | 4 | ⬜ |
@@ -369,3 +369,17 @@ JPA-02, başlangıçta yüklenen 100 `lab_n1_order` satırını ve 200 `lab_n1_o
 | `dto-projection` | FIX | `GROUP BY` ile `OrderLineCount` constructor expression: 1 ifade, 100 satır, 200 satır sayımı, entity yok |
 
 Tanım: [n-plus-one.json](../backend/src/main/resources/laboratories/labs/n-plus-one.json), Türkçe katman: [n-plus-one.tr.json](../backend/src/main/resources/laboratories/labs/i18n/n-plus-one.tr.json).
+
+## Dinamik Sorgu Oluşturucu Lab'ı (Database)
+
+SPEC-01, deterministik kategori, fiyat, stok ve ada sahip 60 `lab_spec_product` satırını yükler (Flyway `V7`, birincil anahtar dışında indeks yok) ve bilinçli olarak filtrelenemeyen bir `internal_cost` kolonu içerir. Sealed `FilterNode` ağacı (AND / OR / NOT / EQ, GT, GTE, LT, LTE ve LIKE karşılaştırmaları) `FieldAllowlist` ile doğrulanır ve `SpecificationBuilder` tarafından özyinelemeli olarak Spring Data JPA `Specification` değerine dönüştürülür; `FilterRenderer` ağacı iz için yazdırır ve `NativeSqlRenderer` aynı ağacı değerleri bağlanmış parametreli native SQL olarak üretir. Her deney salt okunur bir `TransactionTemplate` içinde çalışır. `and-filter`, `AND(category = BOOKS, price >= 30.00)` filtresini çalıştırır: 1 SQL ifadesi ve 13 eşleşen satır. `or-tree`, iç içe `AND(OR(category = BOOKS, price < 15.00), NOT(name LIKE %Java%))` ağacını çalıştırır: 1 ifade ve 22 satır. `rejected-field`, `internalCost` alanını kullanır: izin listesi herhangi bir Specification ya da SQL kurulmadan onu `RejectedFieldException` ile reddeder, bu yüzden 0 SQL ifadesi çalışır. `page-vs-slice`, aynı filtreyi 5 lik sayfa boyutuyla çalıştırır: `Page` 2 ifade (select + count), `Slice` 1 ifade (boyut + 1 satırlık select) çalıştırır. `explain`, filtreyi `(category = ? AND price >= ?)` olarak üretir, native count (13 satır) ve bağlı parametrelerle `EXPLAIN (FORMAT JSON)` çalıştırır; 2 ifadede `lab_spec_product` üzerinde `Seq Scan` bildirir. Beklenen eşleşme sayıları Specification tekrar çalıştırılmadan, 1 ile 60 arası id değerleri için seed formülünden Java tarafında hesaplanır.
+
+| Senaryo id | Tür | Gerçek izin kaydettiği |
+| --- | --- | --- |
+| `and-filter` | HAPPY | `AND(category = BOOKS, price >= 30.00)` Specification: 1 ifade, 13 eşleşen satır |
+| `or-tree` | HAPPY | iç içe `AND(OR(...), NOT(... LIKE ...))` Specification: 1 ifade, 22 eşleşen satır |
+| `rejected-field` | FIX | `internalCost` herhangi bir SQL çalışmadan `FieldAllowlist` tarafından reddedilir: 0 ifade, 0 satır |
+| `page-vs-slice` | COMPARE | `Page`: 2 ifade (select + count); `Slice`: 1 ifade (boyut + 1 satır); 13 eşleşme |
+| `explain` | HAPPY | parametreli native SQL: `lab_spec_product` üzerinde `Seq Scan` ve 2 ifadede 13 eşleşen satır |
+
+Tanım: [specifications.json](../backend/src/main/resources/laboratories/labs/specifications.json), Türkçe katman: [specifications.tr.json](../backend/src/main/resources/laboratories/labs/i18n/specifications.tr.json).

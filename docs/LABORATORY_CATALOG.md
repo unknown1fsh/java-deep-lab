@@ -242,6 +242,20 @@ JPA-02 loads the 100 seeded `lab_n1_order` rows with their 200 `lab_n1_order_lin
 
 See the [definition](../backend/src/main/resources/laboratories/labs/n-plus-one.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/n-plus-one.tr.json).
 
+## Dynamic Query Builder Lab (Database)
+
+SPEC-01 seeds 60 `lab_spec_product` rows (Flyway `V7`, no index other than the primary key) with a deterministic category, price, stock and name, including an `internal_cost` column that is deliberately not filterable. A sealed `FilterNode` tree (AND / OR / NOT / comparisons with EQ, GT, GTE, LT, LTE and LIKE) is checked against `FieldAllowlist` and turned recursively into a Spring Data JPA `Specification` by `SpecificationBuilder`; `FilterRenderer` prints the tree for the trace and `NativeSqlRenderer` renders the same tree to parameterized native SQL with bound values. Every experiment runs in a read-only `TransactionTemplate`. `and-filter` runs `AND(category = BOOKS, price >= 30.00)`: 1 SQL statement and 13 matching rows. `or-tree` runs the nested `AND(OR(category = BOOKS, price < 15.00), NOT(name LIKE %Java%))`: 1 statement and 22 rows. `rejected-field` names `internalCost`: the allowlist rejects it with `RejectedFieldException` before any Specification or SQL is built, so 0 SQL statements run. `page-vs-slice` runs the same filter with page size 5: `Page` runs 2 statements (select + count), `Slice` runs 1 statement (select with size + 1 rows). `explain` renders the filter to `(category = ? AND price >= ?)`, runs a native count (13 rows) and `EXPLAIN (FORMAT JSON)` with bound parameters, reporting a `Seq Scan` on `lab_spec_product` in 2 statements. Expected match counts are computed in Java from the seed formula for ids 1 to 60, never by running the Specification again.
+
+| Scenario | Kind | What the real trace recorded |
+| --- | --- | --- |
+| `and-filter` | HAPPY | `AND(category = BOOKS, price >= 30.00)` Specification: 1 statement, 13 matching rows |
+| `or-tree` | HAPPY | nested `AND(OR(...), NOT(... LIKE ...))` Specification: 1 statement, 22 matching rows |
+| `rejected-field` | FIX | `internalCost` rejected by `FieldAllowlist` before any SQL: 0 statements, 0 rows |
+| `page-vs-slice` | COMPARE | `Page`: 2 statements (select + count); `Slice`: 1 statement (size + 1 rows); 13 matches |
+| `explain` | HAPPY | parameterized native SQL: `Seq Scan` on `lab_spec_product` and 13 matching rows in 2 statements |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/specifications.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/specifications.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
