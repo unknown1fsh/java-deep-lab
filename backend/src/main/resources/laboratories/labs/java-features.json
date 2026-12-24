@@ -1,0 +1,270 @@
+{
+  "id": "java-features",
+  "title": "Java 21–25 Features Lab",
+  "category": "Modern Java",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Show Java 21–25 features according to the JVM that is actually running: record patterns and sequenced collections run directly, while Java 24 Gatherers and Java 25 ScopedValue are detected at runtime with Runtime.version() and reflection, run for real when present, and reported as unavailable with the required release when absent.",
+  "prerequisites": [
+    "Stream Pipeline Lab: how a Java Stream pulls elements"
+  ],
+  "learningObjectives": [
+    "Explain which Java feature release each API needs and why Runtime.version() describes the running JVM, not the --release compile target.",
+    "Classify sealed shapes with switch record deconstruction patterns and when guards.",
+    "Use getFirst, getLast, reversed and addFirst on List, LinkedHashSet and LinkedHashMap and compare them with the pre-21 ways.",
+    "Detect Java 22+ APIs with Runtime.version() and reflection so code compiled for Java 21 runs for real on a newer JVM and reports an honest unavailable answer on an older one."
+  ],
+  "theoryContent": [
+    {
+      "title": "Compile target vs running JVM",
+      "body": "The lab is compiled with Java 21 syntax and APIs, so it builds on both JDK 21 and JDK 25. Runtime.version().feature() reports the JVM that is executing the code right now. A class such as java.util.stream.Gatherers or java.lang.ScopedValue can therefore be absent or present at runtime, and code that must compile everywhere checks for it with Class.forName before calling anything."
+    },
+    {
+      "title": "Pattern matching for switch (Java 21)",
+      "body": "Record patterns, pattern matching for switch and when guards are final in Java 21. A switch over a sealed interface needs no default because the compiler knows every permitted record; each case deconstructs a record like Circle(int radius), and a when guard adds a condition that must hold for that case to match. Adding a new permitted type makes the switch fail to compile until it is handled."
+    },
+    {
+      "title": "Sequenced collections (Java 21)",
+      "body": "Java 21 added SequencedCollection, SequencedSet and SequencedMap with a uniform order: getFirst(), getLast(), reversed() and addFirst() (putFirst(), firstEntry() and pollLastEntry() on a map). List, LinkedHashSet and LinkedHashMap implement them. Before Java 21 the same answers needed list.get(0), list.get(list.size() - 1) or an iterator walk, and reversed() returns a live view rather than a copy."
+    },
+    {
+      "title": "Stream gatherers (Java 24)",
+      "body": "Stream.gather(Gatherer) lets a stream use custom intermediate operations, and java.util.stream.Gatherers ships ready-made ones. windowFixed(3) groups elements into fixed-size windows and emits the final partial window at the end, so 1..7 becomes [[1, 2, 3], [4, 5, 6], [7]]. Because the API only exists from Java 24, this lab looks up Gatherers.windowFixed and Stream.gather by reflection after checking the running feature release."
+    },
+    {
+      "title": "Scoped values (Java 25)",
+      "body": "ScopedValue was finalized in Java 25. newInstance() creates a key; ScopedValue.where(key, value).run(...) binds the value only for the duration of the runnable, get() reads it inside, and the binding disappears when run returns so isBound() is false outside. Unlike ThreadLocal the value is immutable inside the scope and is unbound automatically. On Java 21–24 the lab reports the API as unavailable with the release it needs."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "runtime-version",
+      "title": "Which Java is running?",
+      "kind": "COMPARE",
+      "teachingStep": "LEARN",
+      "description": "Report Runtime.version().feature() and java.vendor, then probe with Class.forName whether java.util.SequencedCollection (21), java.util.stream.Gatherers (24) and java.lang.ScopedValue (25) exist in this JVM.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "probe the running JVM version and three APIs",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/features/runtime-version",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The server reported its feature release and vendor, then checked the three API classes in the running JVM. Each row says present or unavailable with the Java release it needs.",
+        "why": "Runtime.version().feature() is the JVM that runs the code, which can be newer or older than the --release target. Checking Class.forName before calling an API is how Java-21-compiled code stays safe on every JVM.",
+        "underTheHood": "Runtime.version() reads the version recorded in the java.base module at startup. Class.forName(name, false, loader) loads the class metadata without running its static initialiser and throws ClassNotFoundException when the class is absent.",
+        "alternative": "Use reflection with a feature-number guard when a library API only exists on a newer JDK; if the code can require the newer JDK, compile with that --release and call the API directly.",
+        "productionRisk": "A direct call to a Java 24 API in code compiled with --release 25 throws NoClassDefFoundError or NoSuchMethodError on a Java 21 runtime; an explicit version-aware probe turns that crash into a clear, testable answer.",
+        "interviewAngle": "How can a jar compiled for Java 21 run on both Java 21 and Java 25 and use a Java 24 API when it is available?"
+      }
+    },
+    {
+      "id": "pattern-matching",
+      "title": "Sealed shapes with record patterns",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Classify Circle, Rectangle and Square records through a sealed Shape interface with switch record deconstruction patterns and a when guard, and count the permitted subclasses.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "classify sealed shapes with record patterns and a when guard",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/features/pattern-matching",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The switch classified every shape without a default branch: Circle(5) became \"circle 5\", Circle(12) hit the when guard and became \"large circle\", Rectangle(3, 4) became \"rectangle 3x4\", Rectangle(4, 4) matched the equal-sides guard and became \"square rectangle 4\", Square(6) became \"square 6\", and the sealed interface reported 3 permitted subclasses.",
+        "why": "A sealed interface lists its permitted implementations, so the compiler can prove that the five cases cover every Shape. Record patterns deconstruct the record in the case label, and when guards add a condition without an if inside the branch.",
+        "underTheHood": "The compiler generates an invokedynamic typeSwitch over the selector and pattern labels; the record pattern calls the record accessors to bind radius, width, height or side. Because Shape is sealed, no default label is required and a new permitted record becomes a compile error here.",
+        "alternative": "Without pattern matching the same logic needs instanceof checks, explicit casts and accessor calls, plus a defensive default branch that only fails at runtime when a new type appears.",
+        "productionRisk": "A non-sealed hierarchy forces a default branch that swallows a new subtype until someone notices; keeping the interface sealed makes the compiler point at every switch that must be updated.",
+        "interviewAngle": "Why does a switch over a sealed interface not need a default branch, and why does adding a permitted record break compilation?"
+      }
+    },
+    {
+      "id": "sequenced-collections",
+      "title": "Sequenced collections vs the old way",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Call getFirst, getLast, reversed and addFirst on List, LinkedHashSet and LinkedHashMap, including firstEntry and pollLastEntry, and compare each result with list.get(0), list.get(list.size() - 1) and iterator walks.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "compare sequenced collection calls with pre-21 code",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/features/sequenced-collections",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "On the list, getFirst returned 10 and getLast 30, exactly what get(0) and get(size - 1) return; reversed() gave [30, 20, 10] and addFirst(0) gave [0, 10, 20, 30]. On the set, getFirst was b, getLast c, the iterator's next() also b, reversed() [c, a, b] and addFirst(\"z\") [z, b, a, c]. On the map, firstEntry was one=1, lastEntry three=3, the key iterator one, reversed() {three=3, two=2, one=1}, pollLastEntry removed three=3 and left {one=1, two=2}.",
+        "why": "Java 21 added SequencedCollection, SequencedSet and SequencedMap so every ordered collection offers first, last, reversed and add-at-ends under the same names instead of list indexes, iterator walks or map-specific methods.",
+        "underTheHood": "List.reversed(), LinkedHashSet.reversed() and LinkedHashMap.reversed() return lightweight live views backed by the original collection, so the lab copies them into a new collection before later mutations. addFirst on LinkedHashSet inserts a new node at the head of the linked list; pollLastEntry on LinkedHashMap unlinks the tail node.",
+        "alternative": "On Java 21+, prefer the sequenced interfaces in method signatures (SequencedCollection, SequencedSet, SequencedMap) when order matters; before Java 21 or when mutating while reading, use get(0), get(size - 1) or an explicit iterator.",
+        "productionRisk": "Storing a reversed() view and assuming it is a snapshot breaks when the original changes later; callers that need a stable copy must copy it explicitly.",
+        "interviewAngle": "What do SequencedCollection and SequencedMap add in Java 21, and what does reversed() return?"
+      }
+    },
+    {
+      "id": "stream-gatherers",
+      "title": "Gatherers.windowFixed(3) on Java 24+",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Call Gatherers.windowFixed(3) through Stream.gather(...) on 1..7 by reflection, expecting [[1, 2, 3], [4, 5, 6], [7]]; on an older JVM report the row as unavailable with the release it needs.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "gather 1..7 into fixed windows of 3",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/features/stream-gatherers",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "On Java 24 or newer the row holds [[1, 2, 3], [4, 5, 6], [7]]; the seven elements form two full windows of three and a final partial window of one. On Java 21 the row is \"unavailable on Java 21\" with expected \"needs Java 24\".",
+        "why": "Stream.gather(Gatherer) and java.util.stream.Gatherers arrived in Java 24. The lab compiles for Java 21, so it can only reach the API through reflection and only when Runtime.version().feature() is at least 24.",
+        "underTheHood": "FeatureProbe looks up Gatherers.windowFixed(int) and Stream.gather(Gatherer), creates the gatherer and passes it to the stream. windowFixed keeps a buffer of the window size, emits a list whenever it fills and flushes the remaining partial list at end of stream. On an older JVM the availability check is false, so no reflective call is made and nothing throws.",
+        "alternative": "Before Java 24 the same grouping needs a manual index loop over the list, IntStream.range with subList, or a third-party stream library.",
+        "productionRisk": "Calling a Java 24 API directly in a library built for Java 21 crashes on older runtimes; a version check plus reflection, or a multi-release jar, keeps the same artefact usable everywhere.",
+        "interviewAngle": "What does Stream.gather add, and how do you call Gatherers.windowFixed from code compiled for Java 21?"
+      }
+    },
+    {
+      "id": "scoped-values",
+      "title": "ScopedValue on Java 25+",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Create a ScopedValue key by reflection, bind it to \"alice\" with where(key, \"alice\").run(...), read \"alice\" inside and check isBound() is false outside; on an older JVM report the rows as unavailable with the release they need.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "bind alice in a ScopedValue scope and read it inside",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/modern-java/features/scoped-values",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "On Java 25 or newer key.get() inside run() returned \"alice\" and isBound() outside returned false. On Java 21 the rows say \"unavailable on Java 21\" with expected \"needs Java 25\".",
+        "why": "ScopedValue was finalized in Java 25 and passed values are bound only for the duration of run(...) or call(...). The lab compiles for Java 21, so FeatureProbe checks the feature release and looks up newInstance, where, run, get and isBound by reflection first.",
+        "underTheHood": "where(key, value) returns a Carrier; run(Runnable) binds the key for the current thread only while the runnable executes and restores the previous state when it returns or throws, so isBound() is true inside and false outside. Unlike ThreadLocal the binding cannot be changed inside the scope and does not leak into thread pools.",
+        "alternative": "Before Java 25 the same pattern used ThreadLocal set/finally remove, or passing parameters explicitly through method calls; ScopedValue avoids both leaks and parameter plumbing.",
+        "productionRisk": "A ThreadLocal set on a pooled thread that is never removed leaks context into the next request; ScopedValue bounds the value to the run() block so it cannot outlive the scope.",
+        "interviewAngle": "How does ScopedValue differ from ThreadLocal, and what does isBound() return after run() finishes?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each scenario runs real code in the server JVM and traces an OBSERVED note with the observed facts in the Calculations tab. Java 21 features (runtime-version probing, pattern matching, sequenced collections) run directly. Java 24 Gatherers and Java 25 ScopedValue are detected with Runtime.version().feature() and reflection: on a JVM that has them the real call runs and the rows show the expected result, while on an older JVM the rows report \"unavailable on Java N\" with the required release as the expected value and exact true, and the explanation says why.",
+  "expectedErrors": [],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.modernjava.features.service.impl.FeatureProbe",
+    "com.javadeeplab.modernjava.features.service.impl.JavaFeaturesExamples",
+    "com.javadeeplab.modernjava.features.service.impl.JavaFeaturesServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the difference between the Java version your code is compiled for and the Java version that runs it?",
+      "answer": "The compile target (--release) is the API and bytecode level the compiler accepts; the running JVM is the one executing the class files. Runtime.version().feature() reports the running JVM, which can be newer than the compile target, so an API added later may or may not be present at runtime.",
+      "followUps": [
+        "How do you check whether java.util.stream.Gatherers exists at runtime?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does a switch over a sealed interface not need a default branch, and what happens when a new record is permitted?",
+      "answer": "The sealed interface lists its permitted subtypes, so the compiler can prove the cases are exhaustive. If a new record is added to the permits list, every exhaustive switch that does not handle it fails to compile until it is updated.",
+      "followUps": [
+        "What does the when guard in a case label do?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How do you call Gatherers.windowFixed or ScopedValue from code compiled for Java 21, and what should happen on a JVM that does not have them?",
+      "answer": "Check Runtime.version().feature() (at least 24 for Gatherers, 25 for ScopedValue) and load the classes with Class.forName, then invoke the methods with reflection only when present. On an older JVM skip the call and report the API as unavailable with the release it needs instead of letting a reflective call throw.",
+      "followUps": [
+        "Why is ScopedValue reported unavailable on Java 24 even though the class exists as a preview API?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Gather the windows",
+      "description": "Stream.of(1, 2, 3, 4, 5, 6, 7).gather(Gatherers.windowFixed(3)).toList() runs on Java 24+: what list does it produce, and what does it produce if the source has 6 elements?",
+      "hint": "windowFixed emits a full list whenever it has 3 elements, and flushes the remainder at the end.",
+      "solution": "For 1..7 the result is [[1, 2, 3], [4, 5, 6], [7]]: two full windows and the final partial window of one. For 1..6 the result is [[1, 2, 3], [4, 5, 6]], with no third window because the last flush has nothing buffered."
+    },
+    {
+      "title": "Order at both ends",
+      "description": "Given LinkedHashSet<String> set = new LinkedHashSet<>(List.of(\"b\", \"a\", \"c\")), what do set.reversed() and set.addFirst(\"z\") return, and what would the pre-21 code use instead?",
+      "hint": "LinkedHashSet keeps insertion order and implements SequencedSet in Java 21.",
+      "solution": "reversed() is the live view [c, a, b] (copy it before mutating), and addFirst(\"z\") makes the set [z, b, a, c]. Before Java 21, getting the last element needed an iterator walk or copying the set into a List, and adding at the front was not supported directly."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain the difference between the --release compile target and Runtime.version().feature().",
+    "Classify sealed shapes with switch record patterns and a when guard and explain why no default is needed.",
+    "Use getFirst, getLast, reversed and addFirst on sequenced collections and name the pre-21 equivalents.",
+    "Explain how reflection and Runtime.version() let Java-21-compiled code run Gatherers and ScopedValue when present and report them unavailable when absent."
+  ],
+  "resettable": false
+}

@@ -238,3 +238,17 @@ MJ-01 sunucu JVM'inde gerçek Java Stream hatları çalıştırır ve her aşama
 | `find-first-vs-count` | COMPARE | `filter(n > 3).findFirst()` 4 filter çağrısı yapar ve 4'ü yayınlar; `count()` 8 filter çağrısı yapar ve 5 döndürür |
 
 Tanım: [stream-pipeline.json](../backend/src/main/resources/laboratories/labs/stream-pipeline.json), Türkçe katman: [stream-pipeline.tr.json](../backend/src/main/resources/laboratories/labs/i18n/stream-pipeline.tr.json).
+
+## Java 21–25 Özellikleri Lab (Modern Java, MJ-02)
+
+MJ-02, Java 21–25 özelliklerini gerçekten çalışan JVM'e göre gösterir. Lab yalnızca Java 21 sözdizimi ve API'leriyle Java 21 için derlenir; bu yüzden desen eşleme ve sequenced koleksiyonlar doğrudan çalışırken Java 24 `Gatherers` ve Java 25 `ScopedValue`, `Runtime.version().feature()` ve yansıma ile tespit edilir: varsa gerçekten çalıştırılır, yoksa gereken sürümle birlikte `unavailable on Java N` olarak raporlanır. Her deney, olgularını Hesap sekmesinde `GÖZLEMLENEN` bir notla izler.
+
+| Senaryo id | Tür | Çalışan JVM'in cevabı |
+| --- | --- | --- |
+| `runtime-version` | COMPARE | `Runtime.version().feature()`, `java.vendor` ve `SequencedCollection` (21), `Gatherers` (24), `ScopedValue` (25) var mı? |
+| `pattern-matching` | HAPPY | sealed `Shape` ve kayıtlar `switch` kayıt parçalama desenleri ve bir `when` korumasıyla sınıflandırılır |
+| `sequenced-collections` | COMPARE | `getFirst`, `getLast`, `reversed`, `addFirst`, `firstEntry` ve `pollLastEntry`; `get(0)`, `get(size - 1)` ve iterator ile karşılaştırma |
+| `stream-gatherers` | HAPPY | Java 24+: 1..7 üzerinde `windowFixed(3)` `[[1, 2, 3], [4, 5, 6], [7]]` verir; öncesi: kullanılamaz, Java 24 gerekir |
+| `scoped-values` | HAPPY | Java 25+: `where(key, "alice").run(...)` içeride `alice` okur, dışarıda `isBound` false olur; öncesi: kullanılamaz, Java 25 gerekir |
+
+Tanım: [java-features.json](../backend/src/main/resources/laboratories/labs/java-features.json), Türkçe katman: [java-features.tr.json](../backend/src/main/resources/laboratories/labs/i18n/java-features.tr.json).

@@ -109,6 +109,21 @@ MJ-01 runs real Java Stream pipelines in the server JVM and records every call e
 
 See the [definition](../backend/src/main/resources/laboratories/labs/stream-pipeline.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/stream-pipeline.tr.json).
 
+## Java 21–25 Features Lab (Modern Java)
+
+MJ-02 shows Java 21–25 features according to the JVM that is actually running. The lab compiles for Java 21 with Java 21 syntax and APIs only, so pattern matching and sequenced collections run directly while Java 24 `Gatherers` and Java 25 `ScopedValue` are detected with `Runtime.version().feature()` and reflection: they run for real when present and report `unavailable on Java N` with the required release when absent. Every experiment traces an `OBSERVED` note with its facts in the Calculations tab.
+
+| Scenario | Kind | What the running JVM answers |
+| --- | --- | --- |
+| `runtime-version` | COMPARE | `Runtime.version().feature()`, `java.vendor`, and whether `SequencedCollection` (21), `Gatherers` (24) and `ScopedValue` (25) exist |
+| `pattern-matching` | HAPPY | sealed `Shape` + records classified by `switch` record deconstruction patterns and a `when` guard |
+| `sequenced-collections` | COMPARE | `getFirst`, `getLast`, `reversed`, `addFirst`, `firstEntry` and `pollLastEntry` next to `get(0)`, `get(size - 1)` and iterators |
+| `stream-gatherers` | HAPPY | on Java 24+: `windowFixed(3)` on 1..7 gives `[[1, 2, 3], [4, 5, 6], [7]]`; earlier: unavailable, needs Java 24 |
+| `scoped-values` | HAPPY | on Java 25+: `where(key, "alice").run(...)` reads `alice` inside and `isBound` is false outside; earlier: unavailable, needs Java 25 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/java-features.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/java-features.tr.json).
+
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

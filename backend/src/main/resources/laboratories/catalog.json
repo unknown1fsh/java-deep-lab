@@ -54,7 +54,8 @@
           "status": "PARTIAL",
           "description": "Stream, record, sealed, pattern matching, virtual threads, Java 8→25",
           "laboratoryIds": [
-            "stream-pipeline"
+            "stream-pipeline",
+            "java-features"
           ]
         },
         {
