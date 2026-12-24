@@ -438,6 +438,17 @@
           "laboratoryIds": [
             "specifications"
           ]
+        },
+        {
+          "id": "tx-propagation",
+          "title": "Transaction Propagation",
+          "icon": "arrow-left-right",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Transaction propagation: all seven Spring @Transactional propagation types through real proxies on PostgreSQL with rollback outcomes, JDBC savepoints and checked facts",
+          "laboratoryIds": [
+            "transaction-propagation"
+          ]
         }
       ]
     }
