@@ -224,3 +224,17 @@ Tanım: [hashmap-internals.json](../backend/src/main/resources/laboratories/labs
 | `trim-to-size` | COMPARE | 90 remove, boyutu kapasite 109'da 10 bırakır; `trimToSize()` 10'a küçültür ve 10 eleman kopyalar |
 
 Tanım: [arraylist-capacity.json](../backend/src/main/resources/laboratories/labs/arraylist-capacity.json), Türkçe katman: [arraylist-capacity.tr.json](../backend/src/main/resources/laboratories/labs/i18n/arraylist-capacity.tr.json).
+
+## Stream Pipeline Lab (Modern Java, MJ-01)
+
+MJ-01 sunucu JVM'inde gerçek Java Stream hatları çalıştırır ve her aşama lambda'sının aldığı her çağrıyı kaydeder; bu yüzden iz `GÖZLEMLENEN`'dir: aşamalar, kaynak elemanlar, aşama ve eleman indeksi ile sonucu olan çağrılar, sonuç, toplam çağrı ve dokunulmamış elemanlar `data.pipeline` içinde yer alır. `find-first-vs-count` iki hattı iki notta izler; son bir `GÖZLEMLENEN` not öğretilen olguları Hesap sekmesinde kontrol eder.
+
+| Senaryo id | Tür | Gözlemlenen hattın gösterdiği |
+| --- | --- | --- |
+| `lazy-no-terminal` | BREAK | terminal işlem olmadan `filter` ve `map`: 0 çağrı ve 8 elemanın tümüne dokunulmaz |
+| `vertical-order` | HAPPY | `filter(even).map(*10).toList()`: filter(1), filter(2), map(2), filter(3), ... 12 çağrı, sonuç `[20, 40, 60, 80]` |
+| `short-circuit-limit` | COMPARE | `limit(2)` 4 eşlendikten sonra durur; 5..8'e hiç dokunulmaz (4 dokunulmamış eleman) |
+| `sorted-barrier` | BREAK | `peek -> sorted() -> map(*10) -> toList()`: 5 peek ve buffered çağrısının tümü ilk map'ten önce biter |
+| `find-first-vs-count` | COMPARE | `filter(n > 3).findFirst()` 4 filter çağrısı yapar ve 4'ü yayınlar; `count()` 8 filter çağrısı yapar ve 5 döndürür |
+
+Tanım: [stream-pipeline.json](../backend/src/main/resources/laboratories/labs/stream-pipeline.json), Türkçe katman: [stream-pipeline.tr.json](../backend/src/main/resources/laboratories/labs/i18n/stream-pipeline.tr.json).

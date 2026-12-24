@@ -14,7 +14,8 @@
       "compare": "Karşılaştır",
       "memory": "Bellek",
       "calc": "Hesap",
-      "buckets": "Bucket'lar"
+      "buckets": "Bucket'lar",
+      "pipeline": "Pipeline"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -31,7 +32,8 @@
       "compare": "Trace karşılaştırması",
       "memory": "Bellek görünümü",
       "calc": "Hesaplar",
-      "buckets": "Bucket görünümü"
+      "buckets": "Bucket görünümü",
+      "pipeline": "Pipeline görünümü"
     }
   },
   "dropped": {
@@ -329,5 +331,24 @@
     "spread": "spread",
     "index": "Bucket {{index}}",
     "emptySlot": "boş"
+  },
+  "pipeline": {
+    "emptyTitle": "Henüz stream pipeline yok",
+    "emptyBody": "Bir senaryo çalıştır: her stream deneyi hangi elemanların hangi aşamalara hangi sırayla girdiğini kaydeder.",
+    "caption": "Eleman ve aşama bazında stream pipeline çalışması",
+    "element": "Eleman",
+    "totalCalls": "Lambda çağrısı",
+    "untouched": "Dokunulmayan",
+    "result": "Sonuç",
+    "lazyNotice": "Hiçbir şey çalışmadı: bir terminal işlem pipeline'ı tetikleyene kadar ara işlemler tembeldir (lazy).",
+    "unreached": "ulaşılmadı",
+    "legend": "Sayılar (#1, #2, …) çağrı sırasını gösterir. Stream'ler elemanları aşamalardan dikey olarak geçirir; ta ki durumlu bir bariyer (ör. sorted) veya kısa devre erken durdurana kadar.",
+    "outcomes": {
+      "PASSED": "geçti",
+      "DROPPED": "elendi",
+      "MAPPED": "dönüştü",
+      "BUFFERED": "tamponlandı",
+      "EMITTED": "çıktı"
+    }
   }
 }

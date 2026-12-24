@@ -12,6 +12,7 @@ import {
   Lightbulb,
   MemoryStick,
   MousePointerClick,
+  Workflow,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
@@ -26,6 +27,7 @@ import { EventInspector } from './EventInspector'
 import { ExecutionGraph } from './ExecutionGraph'
 import { MemoryView } from './MemoryView'
 import { MentorPanel } from './MentorPanel'
+import { PipelineView } from './PipelineView'
 import { PlayerControls } from './PlayerControls'
 import { ScenarioPanel } from './ScenarioPanel'
 import { SqlConsole } from './SqlConsole'
@@ -55,7 +57,7 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  // null until the user picks a tab: labs with a bucket, memory, or calculation view open on it, the rest on the inspector.
+  // null until the user picks a tab: labs with a bucket, pipeline, memory, or calculation view open on it, the rest on the inspector.
   const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
@@ -68,6 +70,7 @@ export function LabPage() {
   const scenario = lab.scenarios.find((s) => s.id === scenarioId) ?? lab.scenarios[0] ?? null
   const allEvents = trace?.events ?? []
   const hasBuckets = lab.visualizations?.includes('bucket-view') ?? false
+  const hasPipeline = lab.visualizations?.includes('pipeline-view') ?? false
   const hasMemory = lab.visualizations?.includes('memory-view') ?? false
   const hasCalc = lab.visualizations?.includes('calculation-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
@@ -86,6 +89,7 @@ export function LabPage() {
       | 'player'
       | 'timeline'
       | 'buckets'
+      | 'pipeline'
       | 'memory'
       | 'calc'
       | 'inspector'
@@ -135,7 +139,9 @@ export function LabPage() {
       <ResizablePanel defaultSize="30%" minSize="280px">
         <div className="h-full bg-surface">
           <Tabs
-            value={tab ?? (hasBuckets ? 'buckets' : hasMemory ? 'memory' : hasCalc ? 'calc' : 'inspector')}
+            value={
+              tab ?? (hasBuckets ? 'buckets' : hasPipeline ? 'pipeline' : hasMemory ? 'memory' : hasCalc ? 'calc' : 'inspector')
+            }
             onChange={setTab}
             items={[
               ...(hasBuckets
@@ -148,6 +154,19 @@ export function LabPage() {
                         </>
                       ),
                       content: guard(p('buckets'), <BucketView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
+              ...(hasPipeline
+                ? [
+                    {
+                      id: 'pipeline',
+                      label: (
+                        <>
+                          <Workflow /> {t('lab.tabs.pipeline')}
+                        </>
+                      ),
+                      content: guard(p('pipeline'), <PipelineView events={visible} index={index} />),
                     },
                   ]
                 : []),
