@@ -178,6 +178,19 @@ SC-01 reads the real running application context as a bean dependency graph and 
 See the [definition](../backend/src/main/resources/laboratories/labs/bean-graph.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/bean-graph.tr.json).
 
 
+## Self-Invocation Trap Lab (Spring Core)
+
+AOP-01 runs a proxied `GreetingService` in a fresh child context per request, with a plain config class that enables `@EnableAspectJAutoProxy` and `@EnableTransactionManagement` and a counting in-memory `AbstractPlatformTransactionManager`, and closes every context afterwards. `external-call` calls `inner()` on the bean: it is a CGLIB AOP proxy, the call passes `caller` to `proxy` to `advice` to `target.inner` and back, and the `@Around @Audited` advice runs once. `self-invocation` calls `outer()`, which calls `this.inner()`: `inner()` still executes but the advice count is 0 because the call never leaves the target. `self-injection-fix` calls `outerViaProxy()`, which gets its own proxy through an injected `ObjectProvider<GreetingService>` and calls `inner()` on it, so the advice runs once. `transactional-self-invocation` compares `outerTx()` calling `this.innerTx()` with `outerTxViaProxy()` calling `innerTx()` through the proxy: `@Transactional(REQUIRES_NEW)` begins 0 transactions and `isActualTransactionActive()` is false on the self call, and 1 transaction with active true through the proxy. Every experiment traces two `OBSERVED` notes: the call steps in `data.calls` and the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the child context observed |
+| --- | --- | --- |
+| `external-call` | HAPPY | bean is a CGLIB AOP proxy; a call through the proxy runs the `@Audited` advice once |
+| `self-invocation` | BREAK | `this.inner()` skips the proxy and the advice (count 0) but `inner()` still executed |
+| `self-injection-fix` | FIX | `ObjectProvider.getObject()` returns the self proxy, so `inner()` runs through the advice again (count 1) |
+| `transactional-self-invocation` | COMPARE | `outerTx()` begins 0 transactions with active false; `outerTxViaProxy()` begins 1 with active true |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/self-invocation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/self-invocation.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
