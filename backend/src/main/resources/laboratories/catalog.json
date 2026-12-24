@@ -95,7 +95,8 @@
           "status": "PARTIAL",
           "description": "IoC, bean lifecycle, dependency graph, auto-configuration",
           "laboratoryIds": [
-            "bean-graph"
+            "bean-graph",
+            "self-invocation"
           ]
         },
         {

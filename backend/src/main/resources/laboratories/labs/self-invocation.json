@@ -1,0 +1,232 @@
+{
+  "id": "self-invocation",
+  "title": "Self-Invocation Trap Lab",
+  "category": "Spring Core",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run a proxied GreetingService in fresh child contexts and observe the call flow: a call through the Spring proxy runs the @Audited @Around advice, this.inner() bypasses the proxy and skips the advice, asking an injected ObjectProvider for the self proxy routes the call through the proxy again, and @Transactional(REQUIRES_NEW) on a self-invoked method opens no transaction until the call goes through the proxy.",
+  "prerequisites": [
+    "Spring Core basics: the ApplicationContext creates beans and injects their dependencies",
+    "Thread Timeline & Race Condition Lab: reading an observed trace note and checking facts in the Calculations tab"
+  ],
+  "learningObjectives": [
+    "Explain how Spring AOP wraps a bean in a proxy and runs @Around advice only when a call enters through that proxy.",
+    "Explain why this.inner() from another method of the same bean skips the proxy, so both the advice and @Transactional never run.",
+    "Use an injected ObjectProvider to obtain the bean's own proxy and route an internal call back through the proxy.",
+    "Read the recorded call timeline and explain why @Transactional(REQUIRES_NEW) on a self-invoked method leaves no active transaction."
+  ],
+  "theoryContent": [
+    {
+      "title": "Spring AOP wraps the bean in a proxy",
+      "body": "When @EnableAspectJAutoProxy is active, Spring does not hand out the raw bean instance. After the target bean is created, an auto-proxy creator wraps it in a CGLIB subclass proxy. A caller that asks the context for the bean receives the proxy, so every method call first enters the proxy. The proxy checks its advisors: a pointcut such as @annotation(Audited) matches inner(), the @Around advice runs around the call, increments a counter and then calls proceed() to reach the real inner() method on the target object. AopUtils.isAopProxy(bean) and AopUtils.isCglibProxy(bean) report this wrapper, and the lab checks both from the bean it actually got from the child context."
+    },
+    {
+      "title": "Self-invocation skips the proxy",
+      "body": "Inside the target object there is no reference to the proxy unless the bean asks the container for one. When outer() calls this.inner(), the JVM executes a normal method call on the same target instance. No proxy, no advisor chain and no advice are involved, even though inner() is annotated with @Audited. The method body still runs: inner() executes and increments its own execution counter, but the advice count stays 0. This is the self-invocation trap. The same rule applies to @Transactional, @Async, @Cacheable and every other annotation that Spring implements by wrapping the bean in a proxy rather than by changing the bytecode of the method itself."
+    },
+    {
+      "title": "Self-injection and @Transactional",
+      "body": "@Transactional(propagation = REQUIRES_NEW) is implemented by a transaction advisor on the same proxy. The advisor asks the PlatformTransactionManager to begin a transaction before calling the target method and commits it afterwards, and Spring sets TransactionSynchronizationManager.isActualTransactionActive() while the transaction is bound. Calling this.innerTx() directly never reaches that advisor, so doBegin is never called and isActualTransactionActive() is false. Self-injection breaks the trap: the bean receives an ObjectProvider of its own type, and provider.getObject() returns the Spring proxy rather than the raw target. Calling inner() or innerTx() on that returned object goes through the proxy, so the @Audited advice runs and the transaction interceptor opens exactly one REQUIRES_NEW transaction. Injecting the bean into itself directly or through the provider only works because the lookup happens lazily at call time instead of during construction."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "external-call",
+      "title": "A call through the proxy runs the advice",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "In a fresh child context with @EnableAspectJAutoProxy, take the GreetingService bean and call inner() from the caller. Observe that the bean is a CGLIB AOP proxy, the recorded call steps pass caller to proxy to advice to target.inner and back, and the Calculations tab reports the proxy facts and an advice count of 1.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call inner() on the Spring proxy bean of a fresh child context",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/aop/external-call",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The bean returned by the child context was a CGLIB AOP proxy. Calling inner() on it entered the proxy, matched the @Audited pointcut, ran the @Around advice once and only then executed the real inner() method.",
+        "why": "Spring AOP is proxy-based. The context hands out the proxy instead of the raw target, so a call from outside enters the interceptor chain before reaching the bean method. That is why the advice can count the call and surround it with extra work.",
+        "underTheHood": "The service opens a new AnnotationConfigApplicationContext inside try-with-resources, registers a plain config class with @EnableAspectJAutoProxy(proxyTargetClass = true) and @EnableTransactionManagement, and refreshes it. The aspect registered in that child context has an @Around advice bound to @annotation(com.javadeeplab.springcore.aop.Audited) and writes a CallStep into the per-run Recorder before incrementing the counter and after proceed() returns. The service checks AopUtils.isAopProxy and AopUtils.isCglibProxy on the bean it received, invokes inner() and reads the advice count from the same Recorder.",
+        "alternative": "Spring Boot auto-configures AOP when an aspect library is present, but the lab enables it explicitly in a tiny child context so the lesson runs in isolation from the application's own beans. AspectJ weaving (compile-time or load-time) changes the bytecode directly and would not need a proxy, which is why this trap is specific to Spring's proxy-based AOP.",
+        "productionRisk": "Proxy-based AOP works only at the bean boundary. Methods that are final, private or static cannot be advised by a CGLIB proxy, and internal calls bypass the chain entirely. Reviewing the recorded call order makes the real interception point visible before a missing audit log or transaction hits production.",
+        "interviewAngle": "What object does Spring return to a caller when a bean has @Transactional or a matching @Aspect advisor, and how does a method call travel through it?"
+      }
+    },
+    {
+      "id": "self-invocation",
+      "title": "this.inner() skips the advice",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Call outer() on the same proxy bean. outer() is not annotated, so the proxy invokes it on the target, and inside outer() the call this.inner() runs directly on that target. Observe that the advice count is 0 while inner() still executed, and that no call step mentions the proxy or the advice after outer() starts.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outer() which calls this.inner() on the same bean",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/aop/self-invocation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "outer() ran on the target object and called this.inner() directly. inner() executed and incremented its execution count, but the @Around advice never ran: the advice count stayed 0 and the call timeline shows target.outer jumping straight to target.inner without proxy or advice.",
+        "why": "this refers to the raw target instance, not to the proxy that wraps it. A call on this is an ordinary virtual method call inside the JVM and never leaves the object, so the proxy's interceptor chain has no chance to intercept it even though inner() declares @Audited.",
+        "underTheHood": "outer() writes two CallSteps into the Recorder: proxy to target.outer when the target method starts after proxy dispatch, and target.outer to target.inner before calling this.inner(). inner() only increments the Recorder's inner execution counter. After inner() returns, outer() records target.inner to target.outer and target.outer to caller, so the timeline shows the complete path with no advice step. The child context is closed when the experiment finishes.",
+        "alternative": "Move the annotated method to a separate bean that outer() depends on, or inject the bean's own proxy and call inner() on it. Injecting the proxy through ObjectProvider is shown in self-injection-fix; AopContext.currentProxy() is another option when exposeProxy is enabled, but it couples the code to Spring's AOP infrastructure.",
+        "productionRisk": "This is one of the most common causes of missing transactions, missing cache entries, missing security checks and missing metrics in Spring applications. The code compiles and the unit test calling the method directly passes, yet the call that goes through the bean boundary in production behaves differently. Reviewing call paths inside services is the cheapest defence.",
+        "interviewAngle": "Why does calling an @Transactional method from another method of the same class not open a transaction, and why does moving it to another bean fix the problem?"
+      }
+    },
+    {
+      "id": "self-injection-fix",
+      "title": "Calling yourself through the proxy fixes it",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Call outerViaProxy(), which asks an injected ObjectProvider<GreetingService> for its own bean and calls inner() on the returned proxy. Observe that the call steps pass target.outer to proxy, then through advice to target.inner, and that the advice count is 1 again.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outerViaProxy() which obtains its own proxy through ObjectProvider and calls inner()",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/aop/self-injection-fix",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "outerViaProxy() asked the injected ObjectProvider for GreetingService and received the Spring proxy. Calling inner() on that proxy went through the proxy again, so the @Audited advice ran once and inner() executed once.",
+        "why": "ObjectProvider.getObject() resolves the bean from the container at call time, and the container returns the AOP proxy. The call now enters the proxy boundary instead of staying inside the target object, so the advisor chain sees inner() and runs the advice.",
+        "underTheHood": "GreetingService receives ObjectProvider<GreetingService> in its constructor. Spring injects a provider object without resolving the bean eagerly, so there is no constructor cycle. At call time provider.getObject() returns the greetingService bean, which is the CGLIB proxy. The Recorder captures target.outer to proxy when the provider returns it, then proxy to advice, advice to target.inner, target.inner to advice, and finally advice to target.outer when inner() returns to outerViaProxy().",
+        "alternative": "Extracting inner() into a second bean and injecting that bean is often cleaner than self-injection because it removes the cycle in the design. A scoped proxy on the bean or AopContext.currentProxy() with exposeProxy also route the call through the proxy. All of them have the same effect: the call crosses the proxy boundary.",
+        "productionRisk": "Self-injection adds a reference from a bean to its own proxy, which should not be used in the constructor body because the proxy may not be fully ready yet. Keep self-injection calls in methods invoked after construction, and prefer splitting the class when the internal method is a real public responsibility.",
+        "interviewAngle": "How can a Spring bean call one of its own proxied methods so that @Transactional or a custom aspect applies, and what are the trade-offs of each approach?"
+      }
+    },
+    {
+      "id": "transactional-self-invocation",
+      "title": "@Transactional on a self-invoked method opens no transaction",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare outerTx(), which calls this.innerTx(), with outerTxViaProxy(), which calls innerTx() through the injected self proxy. innerTx() is @Transactional(propagation = REQUIRES_NEW) and reads TransactionSynchronizationManager.isActualTransactionActive(); a counting PlatformTransactionManager records doBegin. Observe 0 transactions and false inside for the self call, and 1 transaction and true through the proxy.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call outerTx() and outerTxViaProxy() and compare the transaction manager count and active flag",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/aop/transactional-self-invocation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "outerTx() called this.innerTx() directly: no transaction was begun and isActualTransactionActive() was false inside innerTx(). outerTxViaProxy() called innerTx() through the injected self proxy: the transaction interceptor began one REQUIRES_NEW transaction, doBegin ran once and isActualTransactionActive() was true inside innerTx() before the transaction was committed.",
+        "why": "@Transactional is an AOP advisor like any custom aspect. A self-invoked method never reaches the proxy, so the transaction interceptor never runs and TransactionSynchronizationManager has no active transaction bound. The provider in the second path returns the proxy, so the interceptor wraps the call, asks the transaction manager to begin and binds the transaction for the duration of the target method.",
+        "underTheHood": "The child context enables @EnableTransactionManagement and registers a CountingTransactionManager extending AbstractPlatformTransactionManager. Its doGetTransaction returns an in-memory transaction object with no database, doBegin increments the counter and records advice-to-txManager and txManager-to-advice steps, and doCommit records the closing steps. outerTxViaProxy() obtains the proxy from ObjectProvider<GreetingService> and calls innerTx() on it; the transaction interceptor calls getTransaction with REQUIRES_NEW, then proceed() enters innerTx() where TransactionSynchronizationManager.isActualTransactionActive() is true, and commit runs when it returns. The service snapshots the counter before and after each call so the reported began counts are observed deltas.",
+        "alternative": "Call the transactional method from another bean, which is the cleanest boundary, or use self-injection through ObjectProvider as shown. TransactionTemplate lets a method run a transaction explicitly without relying on a proxy at all when the transaction boundary must be visible in the code.",
+        "productionRisk": "A hidden self-invocation inside a service can silently drop the transaction boundary, so writes are committed one statement at a time or fail with lazy-loading errors outside a transaction. Annotating a private helper method or calling a sibling method on this is the classic mistake; adding an integration test that verifies the rollback or the active transaction catches it early.",
+        "interviewAngle": "Why does @Transactional(propagation = REQUIRES_NEW) on a method called with this.method() not start a new transaction, and how would you prove in a test that the proxy path does?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment opens a fresh child context inside try-with-resources with @EnableAspectJAutoProxy and @EnableTransactionManagement, registers the demo beans explicitly so none of them enters the main application context, and closes the context before the response returns. The first OBSERVED note carries data.calls with the recorded CallStep maps seq, from, to and note in real order, using the participants caller, proxy, advice, target.outer, target.inner and txManager. The final OBSERVED note carries data.calculations with the checked facts, each exact only when the observed value equals the expected one. external-call reports that the bean is an AOP proxy and a CGLIB proxy and that advice runs on a call through the proxy with count 1. self-invocation reports advice count 0 for this.inner() while inner() still executed. self-injection-fix reports advice count 1 when inner() is called through the ObjectProvider self proxy. transactional-self-invocation reports 0 transactions begun and active false for outerTx(), and 1 transaction begun and active true for outerTxViaProxy().",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.springcore.aop.controller.SelfInvocationController",
+    "com.javadeeplab.springcore.aop.service.impl.SelfInvocationServiceImpl",
+    "com.javadeeplab.springcore.aop.service.impl.SelfInvocationDemoComponents"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Why does @Transactional not open a transaction when a method calls another @Transactional method in the same class with this.method()?",
+      "answer": "Spring implements @Transactional with a proxy around the bean. Calling this.method() runs on the target object directly and never enters the proxy, so the transaction interceptor never runs. The outer void call itself is not annotated, so no transaction is active before or during the inner call.",
+      "followUps": [
+        "What happens to the advice count of a custom @Audited aspect in the same situation?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How can you make a self-invoked method go through Spring's proxy, and which option do you prefer?",
+      "answer": "Inject an ObjectProvider of the bean's own type and call the method on provider.getObject(), which returns the proxy; or extract the method into a separate bean and inject that bean. Moving the method to its own bean is usually cleaner because it removes the self-reference and makes the boundary explicit. AopContext.currentProxy() is another option but needs exposeProxy and couples the code to Spring AOP.",
+      "followUps": [
+        "Why does injecting the bean into itself directly in the constructor fail or create a cycle, while ObjectProvider does not?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "In a self-invocation experiment, what exactly does TransactionSynchronizationManager.isActualTransactionActive() observe, and why is it false on the self call but true through the proxy?",
+      "answer": "It reads the thread-bound transaction state that AbstractPlatformTransactionManager sets when it begins a transaction and clears when the transaction completes. On the self call the transaction interceptor never runs, so doBegin is never called and no transaction is bound, leaving the flag false. Through the proxy the interceptor calls getTransaction for REQUIRES_NEW, doBegin opens a transaction and Spring binds it for the current thread before proceed(), so the flag is true inside innerTx() and false again after commit.",
+      "followUps": [
+        "What would happen if the transaction manager were called without a real datasource and why is an in-memory AbstractPlatformTransactionManager enough for this lesson?",
+        "Why can a CGLIB proxy not advise a private method or a final method?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the advice count",
+      "description": "In external-call, self-invocation and self-injection-fix the same @Audited inner() method is executed. Predict the advice count of each experiment and name the participant that the call goes through or skips.",
+      "hint": "Ask whether the call at the moment inner() starts is made on the proxy object or on the target object.",
+      "solution": "external-call returns 1 because the caller calls inner() on the proxy. self-invocation returns 0 because outer() calls this.inner() on the target, skipping the proxy and the advice, even though inner() executes. self-injection-fix returns 1 because provider.getObject() returns the proxy and calling inner() on it crosses the proxy boundary again."
+    },
+    {
+      "title": "Make the transaction start",
+      "description": "outerTx() calls this.innerTx() and no transaction is begun. Name two ways to make innerTx() run inside a REQUIRES_NEW transaction without changing the @Transactional annotation itself.",
+      "hint": "One solution changes how the call is routed inside the bean; the other changes which bean makes the call.",
+      "solution": "Inject an ObjectProvider<GreetingService>, obtain the self proxy with provider.getObject() and call innerTx() on it, which is outerTxViaProxy(). Alternatively move innerTx() to a separate bean that outerTx() depends on and calls, so the call arrives through that bean's proxy. Both make the call cross a proxy where the transaction interceptor can run."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Describe how a Spring AOP proxy wraps a bean and why a call from outside runs the @Around advice.",
+    "Explain why this.inner() executes the target method without running the advice or the transaction interceptor.",
+    "Use self-injection through ObjectProvider and explain why @Transactional(REQUIRES_NEW) begins one transaction only on the proxied call."
+  ],
+  "resettable": false
+}

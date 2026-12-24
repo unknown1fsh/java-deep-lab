@@ -14,7 +14,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Security (JWT login, RBAC, 401/403 — CRUD lab içinde) | 1 / 5 | 🟡 |
 | Swagger | 1 | 🟡 (yapılandırma hazır, ayrı lab ekranı yok) |
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
-| Spring Core (Bean Dependency Graph Lab) | 3 | 🟡 |
+| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab) | 3 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
 | JPA & Hibernate, Specifications, Transactions, Locking, SQL | 4 | ⬜ |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
@@ -304,3 +304,15 @@ SC-01 çalışan gerçek uygulama bağlamını bir bean bağımlılık grafiği 
 | `circular-dependency` | BREAK | kurucu döngüsü `BeanCurrentlyInCreationException` fırlatır; tek tarafta `@Lazy` bağlamı A'dan B'ye ve B'den A'ya kenarlarla başlatır |
 
 Tanım: [bean-graph.json](../backend/src/main/resources/laboratories/labs/bean-graph.json), Türkçe katman: [bean-graph.tr.json](../backend/src/main/resources/laboratories/labs/i18n/bean-graph.tr.json).
+## Kendini Çağırma Tuzağı Lab'ı (Spring Core)
+
+AOP-01 her istekte yeni bir alt bağlamda proxy'lenmiş bir `GreetingService` çalıştırır; düz bir yapılandırma sınıfı `@EnableAspectJAutoProxy` ve `@EnableTransactionManagement` seçeneklerini etkinleştirir, sayan bellek içi bir `AbstractPlatformTransactionManager` kullanılır ve her bağlam sonrasında kapatılır. `external-call` bean üzerinde `inner()` çağırır: bean bir CGLIB AOP proxy'sidir, çağrı `caller`'dan `proxy`'ye, `advice`'e, `target.inner`'a ve geriye doğru ilerler ve `@Around @Audited` advice'i bir kez çalışır. `self-invocation` `this.inner()` çağıran `outer()` metodunu çalıştırır: `inner()` yine yürütülür ama çağrı hedeften hiç ayrılmadığı için advice sayısı 0 kalır. `self-injection-fix` enjekte edilmiş bir `ObjectProvider<GreetingService>` üzerinden kendi proxy'sini alıp `inner()` çağıran `outerViaProxy()` metodunu çalıştırır; advice yeniden bir kez çalışır. `transactional-self-invocation` `this.innerTx()` çağıran `outerTx()` ile proxy üzerinden `innerTx()` çağıran `outerTxViaProxy()` metodunu karşılaştırır: `@Transactional(REQUIRES_NEW)` kendi kendine çağrıda 0 transaction başlatır ve `isActualTransactionActive()` false döner, proxy üzerinden çağrıda ise 1 transaction başlar ve aktif değer true olur. Her deney iki `GÖZLEMLENEN` not izler: `data.calls` içindeki çağrı adımları ve Hesap sekmesindeki kontrol edilen olgular.
+
+| Senaryo id | Tür | Alt bağlamın gözlemlediği |
+| --- | --- | --- |
+| `external-call` | HAPPY | bean bir CGLIB AOP proxy'sidir; proxy üzerinden çağrı `@Audited` advice'ini bir kez çalıştırır |
+| `self-invocation` | BREAK | `this.inner()` proxy'yi ve advice'i atlar (sayı 0) ama `inner()` yine yürütülür |
+| `self-injection-fix` | FIX | `ObjectProvider.getObject()` kendi proxy'sini döndürür, böylece `inner()` yeniden advice üzerinden çalışır (sayı 1) |
+| `transactional-self-invocation` | COMPARE | `outerTx()` 0 transaction başlatır ve aktif değer false olur; `outerTxViaProxy()` 1 başlatır ve aktif değer true olur |
+
+Tanım: [self-invocation.json](../backend/src/main/resources/laboratories/labs/self-invocation.json), Türkçe katman: [self-invocation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/self-invocation.tr.json).
