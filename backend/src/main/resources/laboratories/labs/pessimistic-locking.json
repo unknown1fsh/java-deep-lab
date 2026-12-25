@@ -1,0 +1,284 @@
+{
+  "id": "pessimistic-locking",
+  "title": "Pessimistic Locking Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run five pessimistic locking experiments against PostgreSQL with a raw JDBC lock holder A and a JPA contender B on one thread. Every experiment seeds five lab_lk_job rows (job-1 to job-5) under a fresh UUID run id. A opens a connection from the application DataSource with autoCommit false and locks rows with plain SELECT ... FOR UPDATE or FOR SHARE while B calls EntityManager.find or a JPQL query with LockModeType.PESSIMISTIC_WRITE or PESSIMISTIC_READ inside a TransactionTemplate on the application JPA transaction manager, passing the jakarta.persistence.lock.timeout hint (0 for NOWAIT, -2 for SKIP LOCKED). Hibernate 7.4 PostgreSQL dialect renders PESSIMISTIC_WRITE as FOR NO KEY UPDATE OF <alias>, an exclusive row lock that still conflicts with A's FOR UPDATE and FOR SHARE, and PESSIMISTIC_READ as FOR SHARE OF <alias>, then appends nowait or skip locked for the hint. In lock-timeout A holds job-1 FOR UPDATE and B waits until SET LOCAL lock_timeout = '200ms' fails the lock with SQLSTATE 55P03 after at least 150 ms. In nowait Hibernate appends nowait and B fails immediately with 55P03. In skip-locked A locks job-1 and job-2 and B's SKIP LOCKED query with limit 3 gets job-3, job-4 and job-5. In shared-read A holds FOR SHARE, B's PESSIMISTIC_READ NOWAIT (FOR SHARE NOWAIT) succeeds and its separate PESSIMISTIC_WRITE NOWAIT (FOR NO KEY UPDATE NOWAIT) transaction fails with 55P03. In after-commit A commits and releases the lock so B's PESSIMISTIC_WRITE NOWAIT (FOR NO KEY UPDATE NOWAIT) succeeds. The SQL Hibernate generated for B is captured from the trace SQL events, every step records an OBSERVED note, and a finally block rolls back and closes A and deletes the run id rows.",
+  "prerequisites": [
+    "Transactions: commit, rollback and how a row lock belongs to a transaction until it ends",
+    "SQL row locks: SELECT ... FOR UPDATE takes an exclusive lock and SELECT ... FOR SHARE takes a shared lock on PostgreSQL",
+    "JPA lock modes: Hibernate renders LockModeType.PESSIMISTIC_WRITE as FOR NO KEY UPDATE and LockModeType.PESSIMISTIC_READ as FOR SHARE on PostgreSQL",
+    "Reading a trace: the SQL console shows the statements datasource-proxy recorded and the Calculations tab lists the checked facts"
+  ],
+  "learningObjectives": [
+    "Explain how a raw JDBC connection keeps a row locked with SELECT ... FOR UPDATE or FOR SHARE until it commits or rolls back, and how B's JPA transaction contends with it.",
+    "Read Hibernate's generated SQL to recognise the nowait and skip locked clauses produced by the jakarta.persistence.lock.timeout hint values 0 and -2.",
+    "Describe why a plain FOR UPDATE waits until PostgreSQL's lock_timeout fails it with SQLSTATE 55P03 and why NOWAIT returns that error immediately.",
+    "Use SKIP LOCKED to take the next unlocked rows, and explain why two FOR SHARE locks coexist while FOR SHARE blocks an exclusive writer lock (FOR UPDATE or Hibernate's FOR NO KEY UPDATE)."
+  ],
+  "theoryContent": [
+    {
+      "title": "Pessimistic row locks in PostgreSQL",
+      "body": "A pessimistic lock reserves a row before the transaction changes it, so a conflicting transaction waits or fails instead of reading stale data and overwriting another change. PostgreSQL implements it with row-level lock clauses on SELECT: FOR UPDATE takes an exclusive lock that conflicts with every other row lock, FOR NO KEY UPDATE is a slightly weaker exclusive lock that still conflicts with FOR UPDATE, FOR NO KEY UPDATE and FOR SHARE, and FOR SHARE takes a shared lock that conflicts with an update and with an exclusive lock but is compatible with another FOR SHARE lock. The lock belongs to the transaction, not to the statement: it is held until the transaction commits or rolls back. In this lab A is a raw JDBC connection from the application DataSource with autoCommit false, so a SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE keeps job-1 locked while the same thread lets B try. B locks the same row through JPA: EntityManager.find with PESSIMISTIC_WRITE makes Hibernate 7.4 generate SELECT ... FOR NO KEY UPDATE OF <alias>, and PESSIMISTIC_READ generates SELECT ... FOR SHARE OF <alias>, so the database, not a Java thread, is what enforces the contention."
+    },
+    {
+      "title": "Waiting, lock_timeout and NOWAIT",
+      "body": "When B asks for a lock that A already holds exclusively, PostgreSQL normally blocks B's statement until A commits or rolls back. A blocked statement can hold a pooled connection and a request thread for an unbounded time, so PostgreSQL offers two bounds. The first is lock_timeout, a session or transaction setting: the lock-timeout experiment runs SET LOCAL lock_timeout = '200ms' on B's transaction connection before EntityManager.find(PESSIMISTIC_WRITE), so PostgreSQL waits about 200 ms for A's FOR UPDATE lock and then aborts the statement with SQLSTATE 55P03 (lock_not_available). The second is the NOWAIT clause: Hibernate 7.4 reads the hint jakarta.persistence.lock.timeout = 0 through LockOptionsHelper into a LockOptions timeout, and the PostgreSQL dialect appends nowait to the FOR NO KEY UPDATE OF <alias> or FOR SHARE OF <alias> clause it generated. PostgreSQL tries the lock once, sees the conflict with A and fails immediately with the same SQLSTATE 55P03. In both cases Hibernate's JDBC failure is converted to jakarta.persistence.PessimisticLockException because PostgreSQLDialect.causesRollback reports that a JDBC error rolls back the transaction, and B's TransactionTemplate rolls the transaction back."
+    },
+    {
+      "title": "SKIP LOCKED for queues",
+      "body": "A worker that claims jobs from a queue does not want to wait for a row another worker already locked, and it does not want the same job twice. PostgreSQL's SKIP LOCKED lock clause makes a locking SELECT skip rows that another transaction has locked and return only the rows that can be locked right now. Hibernate maps the hint jakarta.persistence.lock.timeout = -2 to the SKIP LOCKED timeout and appends skip locked to the FOR NO KEY UPDATE OF <alias> clause it generates for PESSIMISTIC_WRITE. In the skip-locked experiment A locks job-1 and job-2 FOR UPDATE and keeps its transaction open. B runs a JPQL query for this run id's jobs ordered by id with PESSIMISTIC_WRITE, lock.timeout = -2 and setMaxResults(3). PostgreSQL scans in id order, skips the two locked rows job-1 and job-2 without waiting and returns the next three unlocked rows job-3, job-4 and job-5. SKIP LOCKED is a deliberate trade-off: the skipped rows are not seen by this query at all, which is exactly right for dispatching independent jobs and wrong when a report must see every row."
+    },
+    {
+      "title": "Shared locks and the end of a transaction",
+      "body": "FOR SHARE is useful when several readers must keep a row from being updated while they finish a consistent decision: readers do not block each other, but an exclusive row lock such as FOR UPDATE or Hibernate's FOR NO KEY UPDATE must wait for, or fail against, every shared lock. The shared-read experiment shows both sides. A holds job-1 FOR SHARE. B's first transaction calls find with PESSIMISTIC_READ and lock.timeout = 0, so Hibernate generates FOR SHARE OF <alias> NOWAIT and PostgreSQL grants it immediately because two share locks are compatible; B reads job-1 and commits. B's second, separate transaction calls find with PESSIMISTIC_WRITE and lock.timeout = 0, so Hibernate generates FOR NO KEY UPDATE OF <alias> NOWAIT and PostgreSQL fails it with SQLSTATE 55P03 because A's share lock conflicts with the exclusive lock. Finally, after-commit shows that locks are released by the end of the transaction, not by a statement: A locks job-1 FOR UPDATE and commits, and B's PESSIMISTIC_WRITE NOWAIT lock then succeeds immediately. The SQL of B contains nowait before and after the commit; what changed is that A's lock no longer exists."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "lock-timeout",
+      "title": "A waiting FOR UPDATE fails with SQLSTATE 55P03 after the 200 ms lock timeout",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service seeds five lab_lk_job rows (job-1 to job-5) under a fresh UUID run id. A opens a raw JDBC connection from the DataSource with autoCommit false and runs SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE on job-1 without committing. B runs inside a TransactionTemplate on the application JPA transaction manager, executes SET LOCAL lock_timeout = '200ms' on the transaction connection and calls EntityManager.find(LabLockJob.class, job-1, PESSIMISTIC_WRITE), so Hibernate generates SELECT ... FROM lab_lk_job ... FOR NO KEY UPDATE OF <alias> with no nowait or skip locked clause. PostgreSQL waits for A's lock until the 200 ms timeout fires and fails the statement with SQLSTATE 55P03; Hibernate wraps the failure as jakarta.persistence.PessimisticLockException and B's transaction rolls back. The service records the exception simple class name, SQLSTATE, that the wait lasted at least 150 ms (not an exact millisecond value) and the SQL captured from the trace SQL events. The Calculations tab checks B lock mode PESSIMISTIC_WRITE, B SQL contains nowait false, B SQL contains skip locked false, B exception PessimisticLockException, SQLSTATE 55P03, B waited >= 150 ms true, jobs B got none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks job-1 FOR UPDATE and B tries PESSIMISTIC_WRITE with a 200 ms lock_timeout and fails with SQLSTATE 55P03",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/pessimistic-locking/lock-timeout",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A held job-1 FOR UPDATE on a raw JDBC connection with autoCommit false. B's PESSIMISTIC_WRITE with SET LOCAL lock_timeout = '200ms' waited about 200 ms and failed with PessimisticLockException and SQLSTATE 55P03, so B got no job.",
+        "why": "PostgreSQL blocks a conflicting row lock request until the holder ends its transaction. lock_timeout bounds that wait: after 200 ms the statement aborts with 55P03, the transaction is rolled back and the caller gets a lock failure instead of a request stuck behind A.",
+        "underTheHood": "B's TransactionTemplate opens a JPA transaction on the application transaction manager and binds a connection with autoCommit false. On that connection session.doReturningWork checks autoCommit and executes SET LOCAL lock_timeout = '200ms', then EntityManager.find with PESSIMISTIC_WRITE sends SELECT ... FOR NO KEY UPDATE OF <alias> without a timeout clause. datasource-proxy records the SET LOCAL and the SELECT as SQL events; the pessimisticLockingSqlCapture meter reads the SQL after that baseline and the service keeps the statements that mention lab_lk_job. PostgreSQL waits for A's tuple lock and raises 55P03 when the timeout expires; Hibernate's PostgreSQLDialect maps 55P03 to LockTimeoutException, which causesRollback marks as a rollback and the exception converter wraps as jakarta.persistence.PessimisticLockException. The lab times the call, records whether it took at least 150 ms, extracts 55P03 from the cause chain and finally rolls back and closes A, restores autoCommit, deletes the five rows and counts 0 left.",
+        "alternative": "NOWAIT avoids the wait entirely by failing at once with 55P03, and SKIP LOCKED lets a queue worker ignore the busy row and lock other rows. If waiting is acceptable, keep lock_timeout short and retry later or surface a retryable conflict to the caller.",
+        "productionRisk": "Without a lock timeout a request that waits for a FOR UPDATE lock can hold a pooled connection and a worker thread indefinitely, and a burst of such requests can exhaust the pool. Set lock_timeout or use NOWAIT, keep lock-holding transactions short and treat 55P03 as a retryable conflict.",
+        "interviewAngle": "What happens when a SELECT FOR UPDATE waits longer than lock_timeout, and which SQLSTATE does PostgreSQL return?"
+      }
+    },
+    {
+      "id": "nowait",
+      "title": "NOWAIT makes B fail immediately with SQLSTATE 55P03 instead of waiting",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "A keeps job-1 locked FOR UPDATE on its raw JDBC connection. B calls EntityManager.find with LockModeType.PESSIMISTIC_WRITE and the hint jakarta.persistence.lock.timeout = 0 inside a TransactionTemplate. Hibernate 7.4 reads the hint into LockOptions and the PostgreSQL dialect appends nowait to the FOR NO KEY UPDATE OF <alias> clause it generated, so the SELECT ends with FOR NO KEY UPDATE OF <alias> NOWAIT. PostgreSQL sees A's conflicting lock and fails immediately with SQLSTATE 55P03 instead of waiting; Hibernate wraps the failure as jakarta.persistence.PessimisticLockException and B's transaction rolls back. The SQL captured from the trace SQL events contains nowait, B got no job and no wait happened. The Calculations tab checks B lock mode PESSIMISTIC_WRITE, B SQL contains nowait true, B SQL contains skip locked false, B exception PessimisticLockException, SQLSTATE 55P03, jobs B got none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks job-1 FOR UPDATE and B tries PESSIMISTIC_WRITE with lock.timeout = 0 (NOWAIT) and fails immediately",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/pessimistic-locking/nowait",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A held job-1 FOR UPDATE. B's PESSIMISTIC_WRITE generated FOR NO KEY UPDATE NOWAIT and PostgreSQL failed it at once with SQLSTATE 55P03, wrapped as PessimisticLockException, so B got no job and never waited.",
+        "why": "NOWAIT tells PostgreSQL to try the row lock once and report a lock_not_available error if another transaction already holds a conflicting lock. The hint value 0 is the JPA/Hibernate spelling of NOWAIT, so the database does not queue B behind A.",
+        "underTheHood": "A's raw JDBC connection has autoCommit false and ran SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE on job-1. B's TransactionTemplate calls EntityManager.find(LabLockJob.class, job-1, PESSIMISTIC_WRITE, Map.of(\"jakarta.persistence.lock.timeout\", 0)). Hibernate's LockOptionsHelper applies the Number hint with LockOptions.setTimeOut(0), LockOptions.getTimeout() exposes Timeout.milliseconds(0), and PostgreSQLDialect.withTimeout appends nowait to the FOR NO KEY UPDATE OF <alias> clause generated for PESSIMISTIC_WRITE. The generated SELECT ... FROM lab_lk_job ... FOR NO KEY UPDATE OF <alias> NOWAIT is recorded by datasource-proxy and captured by the pessimisticLockingSqlCapture meter. PostgreSQL raises 55P03, PostgreSQLDialect wraps it as Hibernate LockTimeoutException, causesRollback is true on PostgreSQL and the exception converter turns it into jakarta.persistence.PessimisticLockException; the lab extracts 55P03 from the cause chain and finally closes A and deletes the rows.",
+        "alternative": "If the caller can be deferred, catch the conflict and retry later, or use SKIP LOCKED when it just needs some other free row. NOWAIT turns contention into a fast, explicit failure instead of hidden latency.",
+        "productionRisk": "Code that treats a PessimisticLockException as a bug can surface 500 errors under normal contention. Catch 55P03 from NOWAIT and decide explicitly between a retry, a 409 conflict or skipping the row; never loop tightly on NOWAIT.",
+        "interviewAngle": "How do you make a JPA pessimistic lock fail fast instead of blocking the request thread?"
+      }
+    },
+    {
+      "id": "skip-locked",
+      "title": "SKIP LOCKED lets B take job-3, job-4 and job-5 while A holds job-1 and job-2",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "A locks job-1 and job-2 FOR UPDATE on its raw JDBC connection and keeps the transaction open. B runs a JPQL query for this run id's jobs ordered by id inside a TransactionTemplate with LockModeType.PESSIMISTIC_WRITE, the hint jakarta.persistence.lock.timeout = -2 and setMaxResults(3). Hibernate maps -2 to SKIP LOCKED and generates a SELECT with FOR NO KEY UPDATE SKIP LOCKED and a limit of 3. PostgreSQL walks the rows in id order, skips the locked job-1 and job-2 without waiting and returns the next three unlocked rows job-3, job-4 and job-5; B commits with no exception. The captured SQL contains skip locked and not nowait. The Calculations tab checks B lock mode PESSIMISTIC_WRITE, B SQL contains nowait false, B SQL contains skip locked true, B exception none, SQLSTATE none, jobs B got job-3,job-4,job-5 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks job-1 and job-2 FOR UPDATE and B queries 3 jobs with PESSIMISTIC_WRITE, lock.timeout = -2 (SKIP LOCKED)",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/pessimistic-locking/skip-locked",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A held job-1 and job-2 FOR UPDATE. B's PESSIMISTIC_WRITE query with lock.timeout = -2 generated FOR NO KEY UPDATE SKIP LOCKED with limit 3, skipped the two locked rows and returned job-3, job-4 and job-5 without waiting.",
+        "why": "SKIP LOCKED makes PostgreSQL ignore rows that another transaction already locked instead of blocking on them, so a worker query with a small limit claims only rows that are free right now. That is how competing queue consumers split work without waiting for one another.",
+        "underTheHood": "A's raw JDBC connection with autoCommit false runs two parameterized SELECT ... FOR UPDATE statements, one for job-1 and one for job-2, and does not commit. B's TransactionTemplate runs the JPQL query select j from LabLockJob j where j.runId = :runId order by j.id with setLockMode(PESSIMISTIC_WRITE), setHint(\"jakarta.persistence.lock.timeout\", -2) and setMaxResults(3). AbstractCommonQueryContract.applyHint reads the Number -2 into LockOptions.setTimeOut(-2), Timeouts maps it to SKIP_LOCKED and PostgreSQLDialect.withTimeout appends skip locked to the FOR NO KEY UPDATE OF <alias> clause generated for PESSIMISTIC_WRITE. datasource-proxy records the generated SELECT with FOR NO KEY UPDATE ... SKIP LOCKED and the limit parameter; the meter filters the lab_lk_job statement. B reads the three entities, maps their names to job-3, job-4, job-5 and commits, releasing its locks; the finally block rolls back A and deletes all five rows.",
+        "alternative": "A plain FOR UPDATE would wait on job-1 until A ends, and NOWAIT would fail because the first scanned rows are locked. Filtering by status and using SKIP LOCKED keeps workers productive under contention; when every row must be processed, wait or retry instead of skipping.",
+        "productionRisk": "SKIP LOCKED silently omits locked rows, so it must not be used for reporting or reconciliation that needs the full result set. Long transactions that hold locks starve other workers and can leave rows unprocessed until commit; keep claiming transactions short and order by id for predictability.",
+        "interviewAngle": "How does SKIP LOCKED help competing queue workers, and when would using it be a bug?"
+      }
+    },
+    {
+      "id": "shared-read",
+      "title": "FOR SHARE is compatible with FOR SHARE but blocks a PESSIMISTIC_WRITE writer",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "A locks job-1 FOR SHARE on its raw JDBC connection. In B's first separate TransactionTemplate, EntityManager.find with LockModeType.PESSIMISTIC_READ and lock.timeout = 0 generates FOR SHARE OF <alias> NOWAIT, which succeeds because two shared locks are compatible; B reads job-1 and commits. In B's second separate transaction, EntityManager.find with PESSIMISTIC_WRITE and lock.timeout = 0 generates FOR NO KEY UPDATE OF <alias> NOWAIT, which fails immediately with SQLSTATE 55P03 because A's share lock conflicts with the exclusive writer lock; Hibernate wraps it as jakarta.persistence.PessimisticLockException. The captured SQL contains nowait, B got job-1 from the shared read, and the writer got nothing. The Calculations tab checks B lock mode PESSIMISTIC_READ,PESSIMISTIC_WRITE, B SQL contains nowait true, B SQL contains skip locked false, B exception PessimisticLockException, SQLSTATE 55P03, jobs B got job-1 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks job-1 FOR SHARE, B reads it with PESSIMISTIC_READ NOWAIT, then B's PESSIMISTIC_WRITE NOWAIT fails with SQLSTATE 55P03",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/pessimistic-locking/shared-read",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A held job-1 FOR SHARE. B's PESSIMISTIC_READ NOWAIT transaction generated FOR SHARE OF <alias> NOWAIT and read job-1, while B's separate PESSIMISTIC_WRITE NOWAIT transaction generated FOR NO KEY UPDATE OF <alias> NOWAIT and failed with PessimisticLockException and SQLSTATE 55P03.",
+        "why": "PostgreSQL row locks form a compatibility table: two FOR SHARE locks do not conflict, but FOR SHARE conflicts with the exclusive FOR UPDATE and FOR NO KEY UPDATE locks. PESSIMISTIC_READ maps to FOR SHARE and PESSIMISTIC_WRITE maps to FOR NO KEY UPDATE in Hibernate's PostgreSQL dialect, so the same holder A lets the reader through and rejects the writer at once because of NOWAIT.",
+        "underTheHood": "A's raw JDBC connection with autoCommit false runs SELECT id FROM lab_lk_job WHERE id = ? FOR SHARE on job-1 and stays open. B transaction one calls find with PESSIMISTIC_READ and hint lock.timeout 0; PostgreSQLDialect.getReadLockString builds the FOR SHARE OF <alias> clause and withTimeout appends nowait, so Hibernate executes SELECT ... FOR SHARE OF <alias> NOWAIT and succeeds. B transaction two is a fresh TransactionTemplate, so it has a new persistence context and runs SELECT ... FOR NO KEY UPDATE OF <alias> NOWAIT; PostgreSQL sees A's share lock and raises 55P03, which Hibernate converts to jakarta.persistence.PessimisticLockException. The pessimisticLockingSqlCapture meter captures both SELECT texts, the lab checks nowait across B's SQL, records job-1 from the successful read and finally rolls back A in its finally block before deleting the rows.",
+        "alternative": "If B only needs to read consistently, FOR SHARE is enough while other readers proceed; if B needs to update the row it needs FOR UPDATE and must handle the conflict with a wait, a timeout or a retry. Keeping shared-lock transactions short avoids blocking writers for long.",
+        "productionRisk": "A long FOR SHARE transaction silently blocks every FOR UPDATE on that row, and under PostgreSQL REPEATABLE READ or SERIALIZABLE it can also cause serialization failures for writers. Take shared locks only for the short window where consistency matters and make writers expect conflicts.",
+        "interviewAngle": "Why can two transactions hold FOR SHARE on the same row, and what happens when a third asks for FOR UPDATE NOWAIT?"
+      }
+    },
+    {
+      "id": "after-commit",
+      "title": "A commit releases the lock so B's PESSIMISTIC_WRITE NOWAIT succeeds",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "A locks job-1 FOR UPDATE on its raw JDBC connection with autoCommit false and then commits, which ends A's transaction and releases the row lock. B then runs EntityManager.find with LockModeType.PESSIMISTIC_WRITE and hint jakarta.persistence.lock.timeout = 0 inside its own TransactionTemplate. Hibernate still generates FOR NO KEY UPDATE OF <alias> NOWAIT, but no transaction holds a conflicting lock anymore, so PostgreSQL grants it immediately and B reads job-1 and commits with no exception. The captured SQL contains nowait, B got job-1 and SQLSTATE is none. The Calculations tab checks B lock mode PESSIMISTIC_WRITE, B SQL contains nowait true, B SQL contains skip locked false, B exception none, SQLSTATE none, jobs B got job-1 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks job-1 FOR UPDATE and commits, then B's PESSIMISTIC_WRITE NOWAIT succeeds and gets job-1",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/pessimistic-locking/after-commit",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A locked job-1 FOR UPDATE and committed, releasing the row lock. B's PESSIMISTIC_WRITE NOWAIT then generated FOR NO KEY UPDATE NOWAIT, acquired the lock immediately, read job-1 and committed with no exception and no SQLSTATE.",
+        "why": "Row locks belong to the transaction and end when it commits or rolls back. After A's commit there is no conflicting lock left, so PostgreSQL grants B's PESSIMISTIC_WRITE NOWAIT lock (FOR NO KEY UPDATE NOWAIT) at once. The generated SQL is identical to the nowait experiment; only the lock holder's transaction state changed.",
+        "underTheHood": "A's raw JDBC connection with autoCommit false runs SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE on job-1 and then calls connection.commit(), after which the finally block still rolls back harmlessly and restores autoCommit and closes the connection. B's TransactionTemplate calls EntityManager.find(LabLockJob.class, job-1, PESSIMISTIC_WRITE, Map.of(\"jakarta.persistence.lock.timeout\", 0)). Hibernate builds SELECT ... FROM lab_lk_job ... FOR NO KEY UPDATE OF <alias> NOWAIT, datasource-proxy records it, PostgreSQL finds no conflicting lock and returns the row, and B maps its name to job-1 and commits. The meter captures the SQL containing nowait, the lab records no exception and no SQLSTATE, and the finally block deletes all five rows and reports 0 left.",
+        "alternative": "If A needs to hold the lock while it changes the row, B should wait, use a timeout or handle 55P03 as a retryable conflict. Releasing the lock by committing as early as possible shortens the window in which others fail or block.",
+        "productionRisk": "Holding a FOR UPDATE lock across remote calls or user think time keeps every other writer blocked or failing. Do the minimal database work inside the locking transaction, commit promptly and design callers to retry after a lock conflict.",
+        "interviewAngle": "When is a pessimistic row lock in PostgreSQL released, and why did B's identical NOWAIT SQL succeed after A committed?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every experiment gets a fresh UUID run id and seeds five lab_lk_job rows (job-1 to job-5, status NEW) with separate auto-commit INSERT ... RETURNING id statements. A is a raw JDBC connection from the application DataSource with autoCommit false that locks rows with plain parameterized SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE or FOR SHARE and keeps the transaction open while B tries; a finally block rolls back, restores auto-commit and closes it (try-with-resources). B uses JPA inside TransactionTemplate instances on the application JPA transaction manager: EntityManager.find with LockModeType.PESSIMISTIC_WRITE or PESSIMISTIC_READ, or a JPQL query for this run id ordered by id with PESSIMISTIC_WRITE and setMaxResults(3), passing the hint jakarta.persistence.lock.timeout with value 0 (NOWAIT) or -2 (SKIP LOCKED). Hibernate 7.4 reads the hint through LockOptionsHelper into LockOptions.setTimeOut and PostgreSQLDialect renders 0 as nowait and -2 as skip locked. For PESSIMISTIC_WRITE Hibernate 7.4 generates FOR NO KEY UPDATE OF <alias> (an exclusive row lock that conflicts with A's FOR UPDATE and FOR SHARE) and for PESSIMISTIC_READ FOR SHARE OF <alias>, then appends the timeout clause. lock-timeout runs SET LOCAL lock_timeout = '200ms' on B's transaction connection and a plain PESSIMISTIC_WRITE on job-1 held FOR UPDATE by A, so B waits at least 150 ms and fails with SQLSTATE 55P03; nowait uses PESSIMISTIC_WRITE with lock.timeout 0 on job-1 held FOR UPDATE and fails immediately with 55P03 and SQL containing nowait; skip-locked holds job-1 and job-2 FOR UPDATE and B's PESSIMISTIC_WRITE query with lock.timeout -2 and limit 3 returns job-3, job-4 and job-5 with SQL containing skip locked; shared-read holds job-1 FOR SHARE, B's PESSIMISTIC_READ with lock.timeout 0 succeeds and gets job-1 while a second separate B transaction with PESSIMISTIC_WRITE and lock.timeout 0 fails with 55P03; after-commit commits A's FOR UPDATE lock and then B's PESSIMISTIC_WRITE with lock.timeout 0 succeeds and gets job-1 with no exception. PostgreSQLDialect.causesRollback makes Hibernate wrap the 55P03 failure as jakarta.persistence.PessimisticLockException (simple class name recorded as B exception). The SQL Hibernate generated for B is sampled from the trace SQL events through the pessimisticLockingSqlCapture bean and the lab_lk_job statements are reported in the B step data. Every experiment records one OBSERVED NOTE per step with data.pessimisticStep (the B steps also carry the captured data.sql and the exception, SQLSTATE, jobs or waited flag when present), a cleanup OBSERVED NOTE with data.pessimisticStep cleanup and data.rowsLeftAfterCleanup, and a final OBSERVED NOTE whose data.calculations rows are {expression, type, value, expected, exact}: B lock mode, B SQL contains nowait, B SQL contains skip locked, B exception, SQLSTATE, B waited >= 150 ms only for lock-timeout, jobs B got and rows left after cleanup. jobs B got is a comma list or none; every row has exact true only when value equals expected; the checked note status is SUCCESS when all rows are exact and INFO otherwise; className is com.javadeeplab.database.pessimistic.service.impl.PessimisticLockingLabServiceImpl and methodName is lockTimeout, nowait, skipLocked, sharedRead or afterCommit. A finally block always deletes the run id rows and reports rows left after cleanup 0; no lab_lk_job row is left behind and at most two pool connections are held at once.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.pessimistic.model.PessimisticLockingExperiment",
+    "com.javadeeplab.database.pessimistic.dto.PessimisticLockingLabResult",
+    "com.javadeeplab.database.pessimistic.controller.PessimisticLockingLabController",
+    "com.javadeeplab.database.pessimistic.service.PessimisticLockingLabService",
+    "com.javadeeplab.database.pessimistic.service.impl.PessimisticLockingLabServiceImpl",
+    "com.javadeeplab.database.pessimistic.service.impl.TracePessimisticSqlCapture",
+    "com.javadeeplab.database.pessimistic.entity.LabLockJob"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the difference between SELECT ... FOR UPDATE and SELECT ... FOR SHARE?",
+      "answer": "FOR UPDATE takes an exclusive row lock, so another transaction asking for FOR UPDATE or FOR SHARE on that row waits or fails. FOR SHARE takes a shared lock, so several readers can hold FOR SHARE on the same row at once, but a writer asking for FOR UPDATE conflicts with every share lock. Both locks are held until the transaction commits or rolls back.",
+      "followUps": [
+        "Why did B's PESSIMISTIC_READ succeed while A held job-1 FOR SHARE?",
+        "Why did B's PESSIMISTIC_WRITE fail on the same row?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How do you make JPA pessimistic locking fail fast, and what SQL does Hibernate generate?",
+      "answer": "Pass the hint jakarta.persistence.lock.timeout with value 0 together with LockModeType.PESSIMISTIC_WRITE or PESSIMISTIC_READ. Hibernate 7.4 reads the hint into LockOptions.setTimeOut(0), and the PostgreSQL dialect appends nowait to the lock clause it generates: FOR NO KEY UPDATE OF <alias> for PESSIMISTIC_WRITE or FOR SHARE OF <alias> for PESSIMISTIC_READ. PostgreSQL then fails the statement immediately with SQLSTATE 55P03 instead of waiting. With value -2 it appends skip locked to that lock clause and the query skips locked rows. A plain lock without a hint waits, bounded only by lock_timeout or forever.",
+      "followUps": [
+        "What exception does Hibernate throw for SQLSTATE 55P03 on PostgreSQL?",
+        "How would you bound the wait instead of failing at once?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "When would you choose SKIP LOCKED, and what are its risks in a production queue?",
+      "answer": "SKIP LOCKED fits independent work items such as outbox or job queues: several workers run the same query with a small limit and each claims rows that are not locked right now, so no worker waits for another and no row is handed out twice while the lock is held. The risk is that skipped rows are invisible to that query, so it is wrong for reports or reconciliation that need every row, and long transactions can starve workers or leave rows stuck. Keep claiming transactions short, commit before doing slow work, and pair it with a retry or recovery path for abandoned work.",
+      "followUps": [
+        "Why did B get job-3, job-4 and job-5 after skipping job-1 and job-2?",
+        "When would NOWAIT or a lock timeout be a better choice than SKIP LOCKED?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict B's SQL and outcome",
+      "description": "A holds job-1 FOR UPDATE. For each of lock-timeout, nowait and after-commit, what SQL clause does Hibernate add to B's SELECT, does B fail or succeed, and which SQLSTATE is recorded?",
+      "hint": "The hint jakarta.persistence.lock.timeout 0 adds nowait and -2 adds skip locked. A plain FOR UPDATE uses lock_timeout from the transaction, and locks end when the holder commits.",
+      "solution": "lock-timeout: plain FOR NO KEY UPDATE with no nowait or skip locked, B fails after about 200 ms with SQLSTATE 55P03 (waited >= 150 ms true). nowait: FOR NO KEY UPDATE NOWAIT, B fails immediately with SQLSTATE 55P03. after-commit: A commits before B runs, so B's FOR NO KEY UPDATE NOWAIT still contains nowait but succeeds with no exception and no SQLSTATE."
+    },
+    {
+      "title": "Claim the next free jobs",
+      "description": "Two workers run the same query to claim up to 3 NEW jobs ordered by id while another transaction holds FOR UPDATE on job-1 and job-2. Which lock clause and hint value make the query return job-3, job-4 and job-5 immediately?",
+      "hint": "The hint value is Hibernate's spelling of skip locked, and the dialect appends the clause after the FOR NO KEY UPDATE lock clause.",
+      "solution": "Use LockModeType.PESSIMISTIC_WRITE with the hint jakarta.persistence.lock.timeout = -2 and setMaxResults(3). Hibernate maps -2 to SKIP LOCKED and generates FOR NO KEY UPDATE SKIP LOCKED with limit 3; PostgreSQL skips the two locked rows without waiting and returns job-3, job-4 and job-5. Commit quickly so the claimed locks are released."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Explain how A holds a row lock on a raw JDBC connection until commit or rollback and how B's JPA transaction contends with it.",
+    "Recognise FOR NO KEY UPDATE NOWAIT and FOR NO KEY UPDATE SKIP LOCKED in Hibernate's generated SQL (and FOR SHARE NOWAIT for PESSIMISTIC_READ) and connect them to the lock.timeout hint values 0 and -2.",
+    "Describe why lock-timeout and NOWAIT both fail with SQLSTATE 55P03 and why only the former waits.",
+    "Explain why FOR SHARE is compatible with FOR SHARE but blocks an exclusive writer lock (FOR UPDATE or FOR NO KEY UPDATE), and why a commit lets B's NOWAIT lock succeed."
+  ],
+  "resettable": false
+}

@@ -482,6 +482,17 @@
           "laboratoryIds": [
             "optimistic-locking"
           ]
+        },
+        {
+          "id": "lk-pessimistic",
+          "title": "Pessimistic Locking",
+          "icon": "lock",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Pessimistic locking: SELECT ... FOR UPDATE and FOR SHARE row locks, lock_timeout with SQLSTATE 55P03, NOWAIT, SKIP LOCKED and lock release after commit on PostgreSQL",
+          "laboratoryIds": [
+            "pessimistic-locking"
+          ]
         }
       ]
     }
