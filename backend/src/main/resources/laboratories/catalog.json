@@ -449,6 +449,17 @@
           "laboratoryIds": [
             "transaction-propagation"
           ]
+        },
+        {
+          "id": "tx-isolation",
+          "title": "Transaction Isolation",
+          "icon": "lock",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Transaction isolation: dirty read, non-repeatable read, phantom read, lost update and write skew on PostgreSQL MVCC with READ COMMITTED, REPEATABLE READ and SERIALIZABLE checked facts",
+          "laboratoryIds": [
+            "transaction-isolation"
+          ]
         }
       ]
     }

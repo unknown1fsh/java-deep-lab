@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı), Locking, SQL | 4 | 🟡 |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı), Locking, SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -66,9 +66,9 @@ expected (HTTP status, events that must appear), explanation`.
 | 29 | REQUIRES_NEW propagation | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
 | 30 | NESTED transaction | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
 | 31 | Transaction self-invocation | Transactions/AOP | 4 | ⬜ |
-| 32 | Non-repeatable read | Transactions | 4 | ⬜ |
-| 33 | Lost update | Locking | 4 | ⬜ |
-| 34 | Write skew | Transactions | 4 | ⬜ |
+| 32 | Non-repeatable read | Transactions | 4 | ✅ (`transaction-isolation` lab'ı) |
+| 33 | Lost update | Locking | 4 | ✅ (`transaction-isolation` lab'ı) |
+| 34 | Write skew | Transactions | 4 | ✅ (`transaction-isolation` lab'ı) |
 | 35 | Serializable transaction retry | Transactions | 4 | ⬜ |
 | 36 | Optimistic locking | Locking | 4 | 🟡 (`@Version` + stale version 409 senaryosu) |
 | 37 | Pessimistic locking | Locking | 4 | ⬜ |
@@ -400,3 +400,21 @@ TX-01, Spring'in yedi `@Transactional` yayılım türünü PostgreSQL üzerinde 
 | `nested` | FIX | `NESTED` bir JDBC savepoint üzerinde çalışır; iç istisna yalnızca iç satırı geri alır ve outer commit eder: 1 satır (`outer`) |
 
 Tanım: [transaction-propagation.json](../backend/src/main/resources/laboratories/labs/transaction-propagation.json), Türkçe katman: [transaction-propagation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/transaction-propagation.tr.json).
+
+## Transaction İzolasyonu Lab'ı (Database)
+
+TX-02, PostgreSQL 18 MVCC üzerinde uygulama `DataSource` değerinden alınan iki JDBC bağlantısı `A` ve `B` ile dokuz izolasyon deneyi çalıştırır; bağlantılar tek bir thread üzerinde sabit bir sırayla iç içe geçirilir (thread ve latch yoktur): iki bağlantı da `autoCommit(false)` ve deneyin izolasyon seviyesini kullanır, `A` değiştirdiği bir satıra `B` dokunmadan önce commit eder ya da geri alır, böylece `B` hiçbir zaman satır kilidini beklemez ve bir `finally` bloğunda iki bağlantı da geri alınır, özgün izolasyon seviyesi ve auto-commit moduna geri getirilir ve kapatılır (try-with-resources), run id satırları da silinir. Satırlar yeni ve yalnızca lab için olan `lab_iso_account` tablosunda tutulur (Flyway `V9`, `run_id` üzerinde indeks, kolonlar `id`, `run_id`, `owner`, `balance`, `on_call`) ve yeni bir UUID run id altında ayrı otomatik commit ifadeleriyle yüklenir. Her deney adım başına `data.isolationStep` taşıyan bir `GÖZLEMLENEN` not (`A reads 100`, `B commits`, ...) ve PostgreSQL'in belgelenmiş izolasyon semantiğine karşı kontrol edilen `data.calculations` taşıyan son bir `GÖZLEMLENEN` not kaydeder; SQLSTATE, neden zinciri yürünerek `SQLException.getSQLState()` değerinden okunur ve hiçbir şey başarısız olmadıysa `none` olarak raporlanır.
+
+| Senaryo id | Tür | PostgreSQL MVCC değerinin gözlemlediği |
+| --- | --- | --- |
+| `dirty-read` | COMPARE | READ UNCOMMITTED seviyesindeki `A`, `B` 100 değerini commit etmeden 500 değerine günceller: `A` yine 100 okur, kirli okuma yok, `SQLSTATE none` |
+| `non-repeatable-read-committed` | BREAK | READ COMMITTED: `A` 100 okur, `B` 200 değerini commit eder, ikinci okuma 200: anomali gözlendi |
+| `non-repeatable-read-repeatable` | FIX | REPEATABLE READ: `A` iki kez 100 okur: anomali önlendi |
+| `phantom-read-committed` | BREAK | READ COMMITTED: `A` 50 değerinden büyük 2 satır sayar, `B` üçüncü satırı ekleyip commit eder, ikinci sayım 3: hayalet |
+| `phantom-read-repeatable` | FIX | REPEATABLE READ: ikinci sayım 2 olarak kalır: hayalet önlendi |
+| `lost-update-committed` | BREAK | READ COMMITTED: ikisi de 100 okur, `A` 110 değerini commit eder, `B` 120 yazar: son 120, `A` işleminin +10 değeri kaybolur |
+| `lost-update-repeatable` | FIX | REPEATABLE READ: `B` bağlantısının UPDATE ifadesi SQLSTATE 40001 ile başarısız olur ve geri alınır: son 110 |
+| `write-skew-repeatable` | BREAK | REPEATABLE READ: iki doktor da 2 sayar, her biri kendini nöbetten çıkarır, iki commit de başarılı olur: son nöbetçi sayısı 0 |
+| `write-skew-serializable` | FIX | SERIALIZABLE: `B` UPDATE ya da COMMIT sırasında SQLSTATE 40001 ile başarısız olur: son nöbetçi sayısı 1 |
+
+Tanım: [transaction-isolation.json](../backend/src/main/resources/laboratories/labs/transaction-isolation.json), Türkçe katman: [transaction-isolation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/transaction-isolation.tr.json).
