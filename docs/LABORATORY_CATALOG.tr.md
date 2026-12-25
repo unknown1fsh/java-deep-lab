@@ -14,7 +14,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Security (JWT login, RBAC, 401/403 — CRUD lab içinde) | 1 / 5 | 🟡 |
 | Swagger | 1 | 🟡 (yapılandırma hazır, ayrı lab ekranı yok) |
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
-| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
+| Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab, Jackson 3 Defaults Lab) | 5 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
 | JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking (Optimistic Locking Lab'ı, Pessimistic Locking Labı, Locking Strategies Labı), SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
@@ -340,6 +340,21 @@ VAL-01 demo istek record'larını uygulamanın gerçek `jakarta.validation.Valid
 | `cross-field-dates` | FIX | sınıf düzeyindeki `@ValidDateRange` `checkOut` üzerinde `ValidDateRange` ile 1 ihlal raporlar; geçerli aralık 0 ihlal verir |
 
 Tanım: [custom-validation.json](../backend/src/main/resources/laboratories/labs/custom-validation.json), Türkçe katman: [custom-validation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/custom-validation.tr.json).
+
+## Jackson 3 Varsayılanları Lab'ı (Spring Core)
+
+JKS-01, sınıf yolundaki gerçek sürümde ölçülen Jackson 3 varsayılanlarını Jackson 2 ile karşılaştırır ve hiçbir repository ya da veritabanına dokunmaz. Her deney düz bir `JsonMapper.builder().build()`, Spring Boot'un otomatik yapılandırdığı `JsonMapper` beani ve yalnızca o tek özelliği Jackson 2 varsayılanına ayarlanmış düz bir builder üzerinde yan yana çalışır; özellik durumları `isEnabled(...)` ile okunur ve davranış küçük sabit bir DTO'nun gerçekten serileştirilmesi ya da deserileştirilmesiyle gösterilir. `dates`, `DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS` özelliğinin düz ve Boot için false (ISO-8601 metinleri `{"date":"2026-03-15","instant":"2026-03-15T10:30:00Z"}`) ve Jackson 2 için true (`{"date":[2026,3,15],"instant":1773570600.000000000}`) olduğunu gösterir. `property-order`, `SORT_PROPERTIES_ALPHABETICALLY` özelliğinin düz ve Boot için true (`apple,mango,zebra`) ve Jackson 2 için false (`zebra,apple,mango`) olduğunu gösterir. `null-primitive`, `FAIL_ON_NULL_FOR_PRIMITIVES` özelliğinin düz ve Boot için true (`{"count":null}` `MismatchedInputException` fırlatır) ve Jackson 2 için false (`CountHolder[count=0]`) olduğunu gösterir. `trailing-tokens`, `FAIL_ON_TRAILING_TOKENS` özelliğinin düz ve Boot için true (`{"a":1} {"a":2}` `MismatchedInputException`, `{"a":1}x` `StreamReadException` fırlatır) ve Jackson 2 için false (yalnızca `SingleValue[a=1]` okunur) olduğunu gösterir. `unknown-properties`, `FAIL_ON_UNKNOWN_PROPERTIES` özelliğinin düz ve Boot için false (`{"a":1,"extra":2}` `SingleValue[a=1]` verir) ve Jackson 2 için true (`UnrecognizedPropertyException` fırlatır) olduğunu gösterir. `exceptions`, `JacksonException` sınıfının `RuntimeException` sınıfını genişlettiğini ve `IOException` sınıfını genişletmediğini, bozuk JSON'un `tools.jackson.core.exc.UnexpectedEndOfInputException` fırlattığını gösterir. Her deney, çalışan mapper üzerinde üç sonucu `data.results` içinde taşıyan bir `GÖZLEMLENEN` not ve Hesap sekmesindeki kontrol edilen olgularla son bir `GÖZLEMLENEN` not izler.
+
+| Senaryo id | Tür | Gerçek mapperların gözlemlediği |
+| --- | --- | --- |
+| `dates` | COMPARE | düz ve Boot ISO-8601 metni yazar; Jackson 2 sayısal timestamp yazar |
+| `property-order` | COMPARE | düz ve Boot anahtarları alfabetik sıralar (`apple,mango,zebra`); Jackson 2 bildirim sırasını korur (`zebra,apple,mango`) |
+| `null-primitive` | COMPARE | düz ve Boot `MismatchedInputException` fırlatır; Jackson 2 `CountHolder[count=0]` üretir |
+| `trailing-tokens` | COMPARE | düz ve Boot `{"a":1} {"a":2}` ve `{"a":1}x` için fırlatır; Jackson 2 `SingleValue[a=1]` okur |
+| `unknown-properties` | COMPARE | düz ve Boot `extra` alanını yok sayar; Jackson 2 `UnrecognizedPropertyException` fırlatır |
+| `exceptions` | COMPARE | `JacksonException` `RuntimeException` sınıfını genişletir; bozuk JSON `UnexpectedEndOfInputException` fırlatır |
+
+Tanım: [jackson3.json](../backend/src/main/resources/laboratories/labs/jackson3.json), Türkçe katman: [jackson3.tr.json](../backend/src/main/resources/laboratories/labs/i18n/jackson3.tr.json).
 
 ## Entity Yaşam Döngüsü Lab'ı (Database)
 
