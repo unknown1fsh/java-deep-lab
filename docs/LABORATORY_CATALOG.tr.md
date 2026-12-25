@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking (Optimistic Locking Lab'ı), SQL | 4 | 🟡 |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking (Optimistic Locking Lab'ı, Pessimistic Locking Labı), SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -448,3 +448,17 @@ LK-01, PostgreSQL üzerinde iki kullanıcı `A` ve `B` ile dört optimistic lock
 | `version-sql` | COMPARE | B başarısız UPDATE ifadesi boşluk ve büyük küçük harf normalleştirmesinden sonra `version=?` içerir, 0 satırı etkiler: son stock 7, version 1 |
 
 Tanım: [optimistic-locking.json](../backend/src/main/resources/laboratories/labs/optimistic-locking.json), Türkçe katman: [optimistic-locking.tr.json](../backend/src/main/resources/laboratories/labs/i18n/optimistic-locking.tr.json).
+
+## Pessimistic Locking Labı (Database)
+
+LK-02, PostgreSQL üzerinde tek bir thread üzerinde ham JDBC kilit sahibi `A` ve JPA yarışmacısı `B` ile beş pessimistic locking deneyi çalıştırır. Satırlar, yeni ve yalnızca lab için olan `lab_lk_job` tablosunda tutulur (Flyway `V11`, `run_id` üzerinde indeks, sütunlar `id`, `run_id`, `name`, `status`) ve her deney taze bir UUID run id ile beş satır (`job-1` - `job-5`, durum `NEW`) yükler. `A`, uygulamanın `DataSource` değerinden `autoCommit(false)` olan bir bağlantı açar ve düz parametreli `SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE` ya da `FOR SHARE` ile satırları kilitler, `B` denerken transaction değerini açık tutar; bir `finally` bloğu bağlantıyı geri alır, auto-commit değerini geri yükler ve kapatır. `B`, uygulamanın JPA `TransactionManager` değeri üzerinde `TransactionTemplate` örnekleri içinde `EntityManager.find` çağrısını `LockModeType.PESSIMISTIC_WRITE` ya da `PESSIMISTIC_READ` ile veya bir JPQL sorgusunu `PESSIMISTIC_WRITE` ile ve `jakarta.persistence.lock.timeout` ipucuyla kullanır (Hibernate 7.4 bunu `LockOptions` içine okur; PostgreSQL dialect `PESSIMISTIC_WRITE` için `FOR NO KEY UPDATE OF <alias>` (A değerinin `FOR UPDATE` ve `FOR SHARE` kilidiyle çakışan özel satır kilidi), `PESSIMISTIC_READ` için `FOR SHARE OF <alias>` üretir ve ardından `0` için `nowait`, `-2` için `skip locked` ekler). `lock-timeout`, `B` transaction bağlantısında `SET LOCAL lock_timeout = '200ms'` ve `job-1` üzerinde düz `FOR UPDATE` çalıştırır, bu yüzden `B` en az 150 ms bekler ve SQLSTATE `55P03` ile başarısız olur; `nowait` B değerinin `FOR NO KEY UPDATE` yan tümcesine `nowait` ekler ve hemen `55P03` ile başarısız olur; `skip-locked` `job-1` ve `job-2` satırlarını tutar ve `B` sorgusu limit 3 ile `job-3`, `job-4` ve `job-5` döndürür; `shared-read` `FOR SHARE` tutar, böylece `B` `FOR SHARE OF <alias> NOWAIT` ile başarılı olur ve ayrı `FOR NO KEY UPDATE OF <alias> NOWAIT` transaction değeri `55P03` alır; `after-commit` `A` transaction değerini commit eder ve `B` `FOR NO KEY UPDATE OF <alias> NOWAIT` ile başarılı olur. Hibernate `55P03` hatası `PostgreSQLDialect.causesRollback` rollback olarak işaretlediği için `jakarta.persistence.PessimisticLockException` olarak döner. Hibernate `B` için ürettiği SQL `pessimisticLockingSqlCapture` üzerinden iz SQL olaylarından örneklenir ve her deney adım başına `data.pessimisticStep` taşıyan bir `GÖZLEMLENEN` not, bir temizlik notu ve `data.calculations` taşıyan son bir kontrol notu kaydeder.
+
+| Senaryo id | Tür | PostgreSQL ne gözlemledi |
+| --- | --- | --- |
+| `lock-timeout` | COMPARE | `A`, `job-1` satırını `FOR UPDATE` tutar; `B`, `SET LOCAL lock_timeout = '200ms'` ile bekler ve `PessimisticLockException`, SQLSTATE `55P03`, waited >= 150 ms true ile başarısız olur, B tarafından alınan işler none |
+| `nowait` | FIX | `B`, `FOR NO KEY UPDATE ... NOWAIT` üretir ve hemen `55P03` ve `PessimisticLockException` ile başarısız olur; B tarafından alınan işler none |
+| `skip-locked` | FIX | `A`, `job-1` ve `job-2` satırlarını kilitler; `B`, limit 3 ile `FOR NO KEY UPDATE ... SKIP LOCKED` üretir ve istisna olmadan `job-3`, `job-4` ve `job-5` alır |
+| `shared-read` | COMPARE | `A`, `job-1` satırını `FOR SHARE` tutar; `B` `FOR SHARE ... NOWAIT` ile `job-1` alır, ayrı `FOR NO KEY UPDATE ... NOWAIT` transaction değeri `55P03` alır |
+| `after-commit` | HAPPY | `A` commit eder ve kilidi bırakır; `B` `FOR NO KEY UPDATE ... NOWAIT` ile başarılı olur ve SQLSTATE none ile `job-1` alır |
+
+Tanım: [pessimistic-locking.json](../backend/src/main/resources/laboratories/labs/pessimistic-locking.json), Türkçe katman: [pessimistic-locking.tr.json](../backend/src/main/resources/laboratories/labs/i18n/pessimistic-locking.tr.json).

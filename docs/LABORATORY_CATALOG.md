@@ -321,6 +321,20 @@ LK-01 runs four optimistic locking experiments on PostgreSQL with two users, `A`
 
 See the [definition](../backend/src/main/resources/laboratories/labs/optimistic-locking.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/optimistic-locking.tr.json).
 
+## Pessimistic Locking Lab (Database)
+
+LK-02 runs five pessimistic locking experiments on PostgreSQL with a raw JDBC lock holder `A` and a JPA contender `B` on one thread. Rows live in the new lab-only `lab_lk_job` table (Flyway `V11`, indexed on `run_id`, columns `id`, `run_id`, `name`, `status`), and every experiment seeds five rows (`job-1` to `job-5`, status `NEW`) under a fresh UUID run id. `A` opens a connection from the application `DataSource` with `autoCommit(false)` and locks rows with plain parameterized `SELECT id FROM lab_lk_job WHERE id = ? FOR UPDATE` or `FOR SHARE`, keeping the transaction open while `B` tries; a `finally` block rolls back, restores auto-commit and closes it. `B` uses the application JPA `TransactionManager` inside `TransactionTemplate`s: `EntityManager.find` with `LockModeType.PESSIMISTIC_WRITE` or `PESSIMISTIC_READ`, or a JPQL query with `PESSIMISTIC_WRITE`, plus the hint `jakarta.persistence.lock.timeout` (Hibernate 7.4 reads it into `LockOptions`; its PostgreSQL dialect renders `PESSIMISTIC_WRITE` as `FOR NO KEY UPDATE OF <alias>`, an exclusive row lock that conflicts with A's `FOR UPDATE` and `FOR SHARE`, and `PESSIMISTIC_READ` as `FOR SHARE OF <alias>`, then appends `nowait` for `0` and `skip locked` for `-2`). `lock-timeout` runs `SET LOCAL lock_timeout = '200ms'` on `B`'s transaction connection and a plain `FOR UPDATE` on `job-1`, so `B` waits at least 150 ms and fails with SQLSTATE `55P03`; `nowait` adds `nowait` to B's `FOR NO KEY UPDATE` and fails immediately with `55P03`; `skip-locked` holds `job-1` and `job-2` and `B`'s query with limit 3 returns `job-3`, `job-4` and `job-5`; `shared-read` holds `FOR SHARE` so `B`'s `FOR SHARE OF <alias> NOWAIT` succeeds while its separate `FOR NO KEY UPDATE OF <alias> NOWAIT` fails with `55P03`; `after-commit` commits `A` so `B`'s `FOR NO KEY UPDATE OF <alias> NOWAIT` succeeds. Hibernate's `55P03` failure surfaces as `jakarta.persistence.PessimisticLockException` because `PostgreSQLDialect.causesRollback` marks it for rollback. The SQL Hibernate generated for `B` is sampled from the trace SQL events through `pessimisticLockingSqlCapture`, and every experiment records an `OBSERVED` note per step with `data.pessimisticStep`, a cleanup note and a final checked note with `data.calculations`.
+
+| Scenario | Kind | What PostgreSQL observed |
+| --- | --- | --- |
+| `lock-timeout` | COMPARE | `A` holds `job-1 FOR UPDATE`; `B` waits with `SET LOCAL lock_timeout = '200ms'` and fails with `PessimisticLockException`, SQLSTATE `55P03`, waited >= 150 ms true, jobs B got none |
+| `nowait` | FIX | `B` generates `FOR NO KEY UPDATE ... NOWAIT` and fails immediately with `55P03` and `PessimisticLockException`; jobs B got none |
+| `skip-locked` | FIX | `A` locks `job-1` and `job-2`; `B` generates `FOR NO KEY UPDATE ... SKIP LOCKED` with limit 3 and gets `job-3`, `job-4` and `job-5` with no exception |
+| `shared-read` | COMPARE | `A` holds `job-1 FOR SHARE`; `B`'s `FOR SHARE ... NOWAIT` gets `job-1`, its separate `FOR NO KEY UPDATE ... NOWAIT` fails with `55P03` |
+| `after-commit` | HAPPY | `A` commits and releases the lock; `B`'s `FOR NO KEY UPDATE ... NOWAIT` succeeds and gets `job-1` with SQLSTATE none |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/pessimistic-locking.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/pessimistic-locking.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
