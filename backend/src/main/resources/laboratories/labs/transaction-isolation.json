@@ -4,7 +4,7 @@
   "category": "Database",
   "difficulty": "Intermediate",
   "status": "AVAILABLE",
-  "description": "Run nine experiments with two JDBC connections A and B on PostgreSQL MVCC and see each classic anomaly next to the isolation level that prevents it: dirty read, non-repeatable read, phantom read, lost update and write skew. Each experiment seeds rows in lab_iso_account under its own UUID run id, sets autoCommit false and an isolation level on both connections and interleaves their steps in a fixed order on one thread, so there are no threads and no latches. PostgreSQL treats READ UNCOMMITTED as READ COMMITTED, so dirty-read still reads 100; READ COMMITTED lets the second read change (100 to 200), lets a committed INSERT become a phantom (2 to 3) and loses an update (120); REPEATABLE READ keeps both reads (100), blocks the phantom (2), aborts a stale UPDATE with SQLSTATE 40001 (110) but still allows write skew (0 doctors on call); and SERIALIZABLE aborts write skew with SQLSTATE 40001 so one doctor stays on call. Every run deletes its rows again and checks the observed values against PostgreSQL's documented semantics.",
+  "description": "See dirty reads, non-repeatable reads, phantoms, lost updates and write skew on PostgreSQL, each next to the isolation level that prevents it. Two JDBC connections run their steps in a fixed order on one thread, so every run gives the same answer, including SQLSTATE 40001 where PostgreSQL aborts a transaction.",
   "prerequisites": [
     "Transactions: commit, rollback and what isolation means for concurrent readers and writers",
     "PostgreSQL MVCC: each transaction reads a snapshot of the rows committed before that snapshot was taken",

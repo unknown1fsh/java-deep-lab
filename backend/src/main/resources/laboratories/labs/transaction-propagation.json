@@ -4,7 +4,7 @@
   "category": "Database",
   "difficulty": "Intermediate",
   "status": "AVAILABLE",
-  "description": "Run Spring's seven @Transactional propagation types through real proxies against PostgreSQL and see what each one does. An outer REQUIRED method and an inner bean with one method per propagation type share a JDBC DataSourceTransactionManager on the lab_tx_event table; each experiment writes rows under its own run id, counts which rows survived the rollback outcome, deletes them again and checks the observed transaction state: REQUIRED rolls back with the outer transaction (0 rows), SUPPORTS runs without a transaction and auto-commits (1 row), MANDATORY throws IllegalTransactionStateException without an outer transaction (0 rows), REQUIRES_NEW commits its own row while the outer rolls back (1 row), NOT_SUPPORTED suspends the outer transaction and keeps its row (1 row), NEVER throws inside a transaction and rolls the outer back (0 rows), and NESTED rolls back only its savepoint so the outer row survives (1 row).",
+  "description": "Run Spring's seven propagation types through real @Transactional proxies: REQUIRED, SUPPORTS, MANDATORY, REQUIRES_NEW, NOT_SUPPORTED, NEVER and NESTED. Each experiment shows whether the inner method had a transaction, whether it joined the outer one, which exception it threw and which rows survived the outer rollback.",
   "prerequisites": [
     "Transactions: commit, rollback, isolation and what makes a group of statements atomic",
     "Spring @Transactional: a proxy intercepts the call and asks a PlatformTransactionManager to begin, commit or roll back",
