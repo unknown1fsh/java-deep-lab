@@ -365,6 +365,20 @@ DB-01 produces a real PostgreSQL deadlock and inspects lock waits with `pg_locks
 
 See the [definition](../backend/src/main/resources/laboratories/labs/deadlock.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/deadlock.tr.json).
 
+## Execution Plan Lab (Database)
+
+SQL-01 shows PostgreSQL's real execution plan of the same query on the seeded `lab_plan_order` table (Flyway `V13`, 20 000 deterministic rows, columns `id`, `order_no`, `customer_id`, `status`, `email`, `amount`, no index besides the primary key and no unique constraint) before and after an index, with `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` and bound parameters. Every experiment gets a fresh UUID request id and a unique index name `lab_plan_idx_<8 hex chars>` and runs on one connection from the application `DataSource` with `autoCommit(false)` and `SET LOCAL statement_timeout = '5s'`; the `finally` block always rolls the transaction back, so no index survives, and the service then counts the `lab_plan_idx_%` indexes in `pg_indexes` on `lab_plan_order` (0). `no-index`: `order_no = ?` with `ORD-012345` is a `Seq Scan` returning 1 row. `with-index`: the same query before and after `CREATE INDEX ... ON lab_plan_order (order_no)` is a `Seq Scan` then an `Index Scan` using the created index, 1 row, lower root `Total Cost` (cost before and after reported informationally). `low-selectivity`: an index on `status` is created where `status = 'NEW'` matches 19 000 of the 20 000 rows (about 95 percent, since the seed leaves 1 000 `PAID` rows on every 20th id); the planner ignores the created index and keeps the `Seq Scan` returning 19 000 rows, while `SET LOCAL enable_seqscan = off` inside the same rolled-back transaction shows a forced index plan with a higher total cost (`index plan would cost more` true, both costs informational). `function-on-column`: an index on `email` is not used by `lower(email) = ?` with `user12345@example.test` (`Seq Scan`, 1 row). `expression-index`: an index on `lower(email)` is used by the same query (any node names the created index, so `index used` is exact while the `Index Scan` or `Bitmap Heap Scan` node type is informational), 1 row, lower root `Total Cost`. The SQL each step ran is captured from the trace SQL events through `planSqlCapture`; each step is an `OBSERVED` note whose data holds the plan as indented readable text lines and the execution time in ms only in data, followed by a rollback note and a final checked note with `data.calculations`.
+
+| Scenario | Kind | What PostgreSQL observed |
+| --- | --- | --- |
+| `no-index` | BREAK | no index besides the primary key: `Seq Scan`, 1 row, index used false |
+| `with-index` | FIX | `CREATE INDEX ... (order_no)`: `Index Scan` using the created index, 1 row, lower total cost |
+| `low-selectivity` | COMPARE | index on `status` is ignored for `status = 'NEW'` (19 000 of 20 000 rows match): `Seq Scan`, 19 000 rows, index used false; the forced index plan costs more |
+| `function-on-column` | COMPARE | index on `email` is not used by `lower(email) = ?`: `Seq Scan`, 1 row, index used false |
+| `expression-index` | FIX | `CREATE INDEX ... (lower(email))`: created index used, 1 row, lower total cost |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/execution-plan.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/execution-plan.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

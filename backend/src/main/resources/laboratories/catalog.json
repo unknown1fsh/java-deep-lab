@@ -515,6 +515,17 @@
           "laboratoryIds": [
             "deadlock"
           ]
+        },
+        {
+          "id": "db-execution-plan",
+          "title": "Execution Plan",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Execution plans: Seq Scan versus Index Scan with EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON), low selectivity, functions on indexed columns and expression indexes on PostgreSQL",
+          "laboratoryIds": [
+            "execution-plan"
+          ]
         }
       ]
     }
