@@ -1,0 +1,251 @@
+{
+  "id": "optimistic-locking",
+  "title": "Optimistic Locking Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run four optimistic locking experiments against PostgreSQL with two users, A and B, who both read stock 10 version 0 before either writes. Each user reads in their own short read-only TransactionTemplate transaction and keeps a detached entity copy; A then takes 3 and commits in its own transaction, and B takes 4 from its stale copy in its own transaction. Without @Version the unversioned entity maps the version column read-only, so B's UPDATE matches only the id, overwrites A and leaves stock 6: a lost update. With @Version Hibernate adds version=? to the WHERE clause, B's UPDATE matches 0 rows, raises an optimistic lock exception and leaves stock 7 version 1. The retry experiment then re-reads stock 7 version 1, applies 7 - 4 = 3 in a new transaction and ends at stock 3 version 2 in two attempts. The version-sql experiment captures the SQL text of B's failed UPDATE from the trace SQL events, shows the version predicate after normalizing whitespace and case, reports 0 affected rows and checks stock 7 version 1. Every experiment reads the final row with a fresh query, deletes its run id rows in a finally block and checks the observed facts against the hard-coded expected values.",
+  "prerequisites": [
+    "Transactions: commit, rollback, atomicity and what a transaction boundary is",
+    "JPA entities and detached instances: an entity loaded in one EntityManager is detached after its transaction ends",
+    "Optimistic locking: a version column lets an UPDATE check that the row is still the version the writer read",
+    "Reading a trace: the Calculations tab lists the checked facts and the timeline lists the SQL the datasource proxy recorded"
+  ],
+  "learningObjectives": [
+    "Explain how two read-modify-write transactions lose an update when the entity has no @Version column.",
+    "Describe the UPDATE ... WHERE id = ? AND version = ? statement Hibernate generates for a @Version entity and why 0 affected rows raises an optimistic lock exception.",
+    "Retry a failed optimistic write by re-reading the current stock and version in a fresh transaction and applying the change again.",
+    "Read the generated SQL and affected row count of a failed UPDATE from the trace and verify the version predicate."
+  ],
+  "theoryContent": [
+    {
+      "title": "The lost update",
+      "body": "A lost update happens when two users read the same row, compute a new value from what they read and both write it back. Here stock starts at 10 and version at 0. User A reads stock 10 version 0 in a short read-only transaction and keeps the detached entity, and user B does the same in another read-only transaction. A subtracts 3, writes its detached copy in a write transaction through a Hibernate stateless session on the transaction's connection, and commits stock 10 - 3 = 7. B then subtracts 4 from its stale copy and writes it the same way in its own write transaction, writing stock 10 - 4 = 6. Without a version check, the database only matches the row by id, so B's UPDATE overwrites the committed 7 and A's change disappears. The final stock is 6 and no exception tells either user that an update was lost. The lab runs every step on one thread in a fixed order with separate TransactionTemplate transactions, so there are no threads, no latches and no waiting for row locks: the interleaving is deterministic."
+    },
+    {
+      "title": "How @Version protects the row",
+      "body": "An entity with a @Version property tells Hibernate that every UPDATE must check the version it read. When A writes its detached copy, Hibernate runs an UPDATE like SET product = ?, run_id = ?, stock = ?, version = ? WHERE id = ? AND version = ? with the stale version 0 in the WHERE clause and the incremented version 1 in the SET clause, matches 1 row and commits stock 7 version 1. When B writes its stale copy with version 0, Hibernate runs the same UPDATE with WHERE id = ? AND version = 0, but the row is now version 1, so the UPDATE matches 0 rows. Hibernate detects the 0 affected rows and raises a stale-state failure (org.hibernate.StaleObjectStateException), the lab wraps it as jakarta.persistence.OptimisticLockException, the transaction rolls back and the database keeps stock 7 version 1. No row lock is held while the user thinks, so 0 rows matched is the signal that someone else changed the row after the read. The write Template calls Hibernate StatelessSession.update on the transaction's JDBC connection because EntityManager.merge in Hibernate 7 compares the detached version with the loaded row and fails before issuing any UPDATE; the stateless update sends the versioned SQL so the 0 affected rows are observed in the database."
+    },
+    {
+      "title": "Retrying after a fresh read",
+      "body": "An optimistic lock exception means the write lost a race, not that the business operation is impossible. The safe response is to abandon the stale copy, read the row again in a new transaction to get the current stock and version, apply the change to that fresh copy and try the write again. In the retry experiment B's first attempt with version 0 fails with the optimistic lock exception. B then reads stock 7 version 1 in a new read-only transaction, keeps that fresh detached copy, subtracts 4 to get 7 - 4 = 3 and writes it with version 1 in a new write transaction. The UPDATE uses WHERE id = ? AND version = 1, matches 1 row and commits stock 3 version 2. Both users' changes are now in the row, the final version is 2 (one increment per successful update) and B made two attempts. Blindly retrying with the stale object would fail again; only a fresh read can succeed."
+    },
+    {
+      "title": "Reading the SQL and affected rows",
+      "body": "The version-sql experiment runs the with-version steps and samples the SQL events the Learning Trace Engine recorded while B's write transaction was failing. The write Template calls StatelessSession.update on B's stale copy, so Hibernate sends UPDATE lab_lk_stock SET product=?, run_id=?, stock=?, version=? WHERE id=? AND version=? directly. datasource-proxy records the SQL before Hibernate inspects the result, so the trace contains the full UPDATE text and datasource-proxy's affectedRows value of 0. The lab normalizes whitespace and case and checks that the SQL contains a version = ? predicate in the WHERE clause (the lab accepts version=? or version = ?). It reports rows updated by B = 0 from that affectedRows field, falling back to 0 when the optimistic lock exception is the signal, and it checks the final row read with a fresh query after all transactions: stock 7 version 1. Reading the generated SQL is the quickest way to confirm that an entity really carries @Version and that Hibernate is checking the version, not just incrementing a column."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "without-version",
+      "title": "Without @Version B overwrites A and the update is lost",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The service seeds one lab_lk_stock row with stock 10 and version 0, then reads it through LabUnversionedStock, which maps version read-only and has no @Version. A reads stock 10 version 0 in a read-only TransactionTemplate transaction and keeps the detached entity; B reads the same row in its own read-only transaction and keeps a stale detached copy. A subtracts 3 and writes its copy in a write transaction through StatelessSession.update; Hibernate executes UPDATE lab_lk_stock SET product=?, run_id=?, stock=? WHERE id=? and commits stock 7. B then writes its stale copy with stock 10 - 4 = 6 in its own write transaction; the UPDATE has no version predicate, matches the row and commits stock 6 with no exception. The fresh query reads stock 6 version 0, so A's -3 is lost. The trace records one OBSERVED note per step with data.lockingStep plus a final checked note whose Calculations tab checks A read stock 10, A read version 0, B read stock 10, B read version 0, A written stock 7, A written version 0, B exception none, B attempts 1, final stock 6, final version 0, lost update true and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read stock 10 version 0 as A and B without @Version, A commits 7, B commits its stale 6",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/optimistic-locking/without-version",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A and B both read stock 10 version 0 and kept detached copies; A committed stock 7 and B committed its stale 6 without an exception, so the fresh query read stock 6 version 0 and A's update was lost.",
+        "why": "LabUnversionedStock has no @Version property; its version column is insertable=false and updatable=false, so Hibernate neither writes it nor adds it to an UPDATE WHERE clause. B's UPDATE matches the row by id only and overwrites the value A committed, which is the classic lost update.",
+        "underTheHood": "The service seeds stock 10 version 0 with one JDBC INSERT ... RETURNING id. A's read and B's read each run in their own read-only TransactionTemplate on the application JpaTransactionManager, so each returns an entity that is detached when the transaction ends. A's write Template sets stock 7 on its detached copy and calls StatelessSession.update on the transaction's JDBC connection; Hibernate executes UPDATE lab_lk_stock SET product=?, run_id=?, stock=? WHERE id=?, updates 1 row and commits. B's write Template sets stock 6 on its stale copy and calls StatelessSession.update the same way; Hibernate executes the same UPDATE without a version predicate, matches the row and commits. After all writes the service runs a fresh SELECT stock, version for the row, deletes the run id row in a finally block and counts 0 rows left.",
+        "alternative": "Adding a @Version column and mapping it as LabVersionedStock does puts version=? into the WHERE clause so B's stale UPDATE matches 0 rows and fails instead of overwriting A.",
+        "productionRisk": "Read-modify-write code with no version check loses concurrent updates silently: the caller sees a successful save while another user's change is gone. Add a @Version column, an atomic SQL expression or an explicit lock, and treat the version as part of the API contract.",
+        "interviewAngle": "What is a lost update, and why does writing a detached entity overwrite a concurrent change?"
+      }
+    },
+    {
+      "id": "with-version",
+      "title": "@Version rejects B's stale update and keeps A's stock 7",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "The same two reads and writes run through LabVersionedStock, which maps the version column with @Version. A reads stock 10 version 0 and B reads stock 10 version 0 in separate read-only transactions. A subtracts 3 and writes its copy in a write transaction through StatelessSession.update; Hibernate executes UPDATE lab_lk_stock SET product=?, run_id=?, stock=?, version=? WHERE id=? AND version=?, updates 1 row and commits stock 7 version 1. B then writes its stale copy stock 10 - 4 = 6 with version 0; Hibernate executes the same UPDATE with WHERE id=? AND version=?, the WHERE clause with version 0 matches 0 rows because the row is now version 1, so Hibernate raises a stale-state failure that the lab wraps as OptimisticLockException and B's transaction rolls back. The fresh query reads stock 7 version 1: A's update survives and no update is lost. The trace records one OBSERVED note per step with data.lockingStep plus a final checked note whose Calculations tab checks A read stock 10, A read version 0, B read stock 10, B read version 0, A written stock 7, A written version 1, B exception OptimisticLockException, B attempts 1, final stock 7, final version 1, lost update false and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read stock 10 version 0 as A and B with @Version, A commits 7 version 1, B's stale write fails",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/optimistic-locking/with-version",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A committed stock 7 version 1; B wrote its stale copy with version 0, the UPDATE matched 0 rows, Hibernate raised OptimisticLockException and B's transaction rolled back, so the fresh query kept stock 7 version 1.",
+        "why": "@Version makes Hibernate include the version read by the writer in the UPDATE WHERE clause and increment it in the SET clause. B's stale version 0 no longer matches the committed version 1, so the UPDATE updates 0 rows and Hibernate treats that as an optimistic locking failure rather than overwriting A's row.",
+        "underTheHood": "A and B each load LabVersionedStock in their own read-only TransactionTemplate, so both detached copies hold stock 10 version 0. A's write Template sets stock 7 on its copy and calls StatelessSession.update on the transaction's JDBC connection; Hibernate executes UPDATE lab_lk_stock SET product=?, run_id=?, stock=?, version=? WHERE id=? AND version=? with version 0, updates 1 row to version 1 and commits. B's write Template sets stock 6 on its stale copy and calls StatelessSession.update the same way; Hibernate executes the same UPDATE with version 0 in the WHERE clause, PostgreSQL reports 0 affected rows, Hibernate raises StaleObjectStateException which the lab wraps as OptimisticLockException, TransactionTemplate rolls B's transaction back and the exception's simple class name is recorded. The write path uses StatelessSession.update because EntityManager.merge in Hibernate 7 compares the detached version with the loaded row and fails before any UPDATE is sent. The service then runs the fresh SELECT stock, version: 7 and 1. It deletes the run id row in finally and reports 0 rows left.",
+        "alternative": "The caller can catch the optimistic lock exception and retry after a fresh read, which is the retry experiment, or use a pessimistic SELECT ... FOR UPDATE when waiting is acceptable. With @Version the row is never overwritten silently.",
+        "productionRisk": "An optimistic lock exception must reach the caller as a conflict (for example HTTP 409) instead of being swallowed or retried with the same stale object. Design the API so the client can refresh the data and retry the user action.",
+        "interviewAngle": "How does Hibernate use the @Version column in an UPDATE, and what happens when the UPDATE affects 0 rows?"
+      }
+    },
+    {
+      "id": "retry",
+      "title": "B re-reads after the conflict and applies both changes",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "The retry experiment runs the with-version steps and then recovers. A commits stock 7 version 1; B's first attempt with its stale copy stock 10 - 4 = 6 and version 0 executes the versioned UPDATE, affects 0 rows, fails with OptimisticLockException and rolls back. B then reads the row again in a new read-only transaction and gets stock 7 version 1, applies 7 - 4 = 3 to that fresh detached copy and writes it in a new write transaction. The UPDATE uses WHERE id=? AND version=1, matches 1 row and commits stock 3 version 2. B made two attempts (one failed and one successful) and both users' deltas are applied. The fresh query reads stock 3 version 2. The trace records one OBSERVED note per step with data.lockingStep plus a final checked note whose Calculations tab checks A read stock 10, A read version 0, B read stock 10, B read version 0, A written stock 7, A written version 1, B exception OptimisticLockException, B attempts 2, B re-read stock 7, B re-read version 1, final stock 3, final version 2, lost update false and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A commits 7 version 1, B's stale write fails, B re-reads stock 7 version 1 and commits stock 3 version 2",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/optimistic-locking/retry",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A committed stock 7 version 1, B's stale write with version 0 failed with OptimisticLockException, B re-read stock 7 version 1 and committed stock 3 version 2 on its second attempt, so both -3 and -4 were applied.",
+        "why": "An optimistic lock exception means the row changed after the stale read. Re-reading in a new transaction gives B the current version 1, so the retry UPDATE with WHERE id=? AND version=1 matches the row and commits version 2. Applying -4 to the fresh stock 7 yields 3, which accounts for both users.",
+        "underTheHood": "The first four steps are identical to with-version: A's write commits stock 7 version 1 and B's stale write with version 0 executes the versioned UPDATE, affects 0 rows, raises OptimisticLockException and rolls back. The runner catches the exception, records its simple class name and opens another read-only TransactionTemplate for B, which returns a new detached LabVersionedStock with stock 7 version 1. B's second write Template sets stock 7 - 4 = 3 on that fresh copy and calls StatelessSession.update on the transaction's connection; Hibernate executes UPDATE lab_lk_stock SET product=?, run_id=?, stock=?, version=? WHERE id=? AND version=? with version 1, updates 1 row to version 2 and commits. The service then runs the fresh SELECT stock, version: 3 and 2, deletes the run id row in finally and reports 0 rows left.",
+        "alternative": "A production retry needs a bounded number of attempts and a decision for permanent conflicts, and the whole read-modify-write cycle must run again on each attempt; retrying with the same stale entity or retrying forever is not safe under high contention.",
+        "productionRisk": "Retrying an optimistic write without re-reading the row loops on the same stale version, and unbounded retries can amplify load during a spike. Re-read inside the retry, cap attempts with backoff and surface a conflict when the cap is reached.",
+        "interviewAngle": "How do you implement a safe retry when a @Version update throws an optimistic lock exception?"
+      }
+    },
+    {
+      "id": "version-sql",
+      "title": "The failed UPDATE contains version=? and affects 0 rows",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The version-sql experiment runs the with-version steps and samples the SQL events the Learning Trace Engine recorded during B's write attempt through the datasource proxy. The captured UPDATE of lab_lk_stock contains the version predicate in its WHERE clause; after normalizing whitespace and case the lab checks that it contains version=? or version = ?, and datasource-proxy reports affectedRows = 0 for that UPDATE. B's transaction rolls back, the fresh query reads stock 7 version 1 and no update is lost. The failed step's trace note carries data.sql, data.versionPredicate and data.rowsUpdated. The final checked note's Calculations tab checks A read stock 10, A read version 0, B read stock 10, B read version 0, A written stock 7, A written version 1, B exception OptimisticLockException, B attempts 1, rows updated by B 0, B update uses version predicate true, final stock 7, final version 1, lost update false and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "run with-version and capture the SQL of B's failed UPDATE, the version predicate and 0 affected rows",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/optimistic-locking/version-sql",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "B's stale UPDATE contained the version predicate, affected 0 rows and raised OptimisticLockException; the fresh query kept stock 7 version 1 and rows updated by B was reported as 0.",
+        "why": "@Version adds version=? to the WHERE clause of the UPDATE. B's stale version 0 does not match the committed version 1, so PostgreSQL updates 0 rows; Hibernate sees the 0 and translates it into an optimistic lock exception. Inspecting the SQL and affectedRows proves the version check happened in the database.",
+        "underTheHood": "Before B's write Template starts, the runner starts a meter on the optimisticLockingSqlCapture bean, which reads SQL events from the TraceStore recorded after the baseline. B's write Template sets stock 6 on its stale copy and calls StatelessSession.update on the transaction's JDBC connection, so Hibernate sends UPDATE lab_lk_stock SET product=?, run_id=?, stock=?, version=? WHERE id=? AND version=? directly; datasource-proxy records that statement with affectedRows 0 before Hibernate checks the count and raises its stale-state failure, which the lab wraps as OptimisticLockException. The runner catches the exception, filters the sampled statements for the UPDATE of lab_lk_stock, normalizes whitespace and case to test the version predicate, derives rows updated by B from affectedRows (or from the optimistic lock exception) and adds sql, versionPredicate and rowsUpdated to the failed step's note data. The service then reads the fresh final row, cleans up and checks all facts.",
+        "alternative": "Reading the SQL is also how you detect a missing @Version in code review or a test: an UPDATE of a supposedly versioned entity that has no version=? in the WHERE clause means the version field is not mapped as @Version.",
+        "productionRisk": "If an entity is refactored and loses @Version, or the column is mapped read-only like LabUnversionedStock, the generated UPDATE silently drops the version predicate and optimistic locking stops working without any compile error. Assert the generated SQL or write a concurrent integration test.",
+        "interviewAngle": "How would you verify in a test that Hibernate really uses optimistic locking for an entity?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every experiment gets a fresh UUID run id, seeds one lab_lk_stock row (product widget, stock 10, version 0) with INSERT ... RETURNING id, runs through the application JpaTransactionManager inside TransactionTemplate instances and reads the final row with a fresh SELECT stock, version after all writes. A and B each read in their own short read-only transaction and keep a detached entity copy; A writes stock - 3 in its own write transaction through Hibernate StatelessSession.update on the transaction's JDBC connection and commits; B writes its stale copy stock - 4 the same way. StatelessSession.update is used because EntityManager.merge in Hibernate 7 compares a changed detached version with the loaded row and fails before any SQL, while the stateless update issues the real versioned UPDATE so its affected row count is observed. without-version uses LabUnversionedStock (no @Version; version mapped read-only), B's UPDATE matches only the id, commits stock 6 version 0 and throws no exception; with-version uses LabVersionedStock (@Version), A commits stock 7 version 1, B's UPDATE ... WHERE id=? AND version=? affects 0 rows and Hibernate's stale-state failure is wrapped as OptimisticLockException (simple class name recorded as B exception), final stock 7 version 1; retry runs with-version, then B re-reads stock 7 version 1 in a new read-only transaction, applies 7 - 4 = 3 in a new write transaction, commits stock 3 version 2 in 2 attempts; version-sql runs with-version, captures the SQL text of B's failed UPDATE from the trace SQL events and its affectedRows, checks after normalizing whitespace and case that it contains version=? or version = ? (B update uses version predicate true), reports rows updated by B 0 (from affectedRows or the optimistic lock exception), final stock 7 version 1. The service records one OBSERVED NOTE per step with data.lockingStep (the failed version-sql step also carries data.sql, data.versionPredicate and data.rowsUpdated) and a final fresh-query step, plus a final OBSERVED NOTE whose data.calculations rows are {expression, type, value, expected, exact}: A read stock, A read version, B read stock, B read version, A written stock, A written version, B exception, B attempts, then B re-read stock and B re-read version for retry or rows updated by B and B update uses version predicate for version-sql, final stock, final version, lost update and rows left after cleanup. Every row has exact true only when value equals expected; the checked note status is SUCCESS when all rows are exact and INFO otherwise; the note className is com.javadeeplab.database.optimistic.service.impl.OptimisticLockingLabServiceImpl and methodName is withoutVersion, withVersion, retry or versionSql. A finally block always deletes the run id rows and reports rows left after cleanup 0; no lab_lk_stock row is left behind.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.optimistic.model.OptimisticLockingExperiment",
+    "com.javadeeplab.database.optimistic.dto.OptimisticLockingLabResult",
+    "com.javadeeplab.database.optimistic.controller.OptimisticLockingLabController",
+    "com.javadeeplab.database.optimistic.service.OptimisticLockingLabService",
+    "com.javadeeplab.database.optimistic.service.impl.OptimisticLockingLabServiceImpl",
+    "com.javadeeplab.database.optimistic.service.impl.TraceOptimisticSqlCapture",
+    "com.javadeeplab.database.optimistic.entity.LabVersionedStock",
+    "com.javadeeplab.database.optimistic.entity.LabUnversionedStock"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is a lost update and how does a version column prevent it?",
+      "answer": "A lost update is when two users read the same value, each computes a new value and both write it, so the second write overwrites the first. A version column records which version of the row a user read; the UPDATE checks WHERE id = ? AND version = ? and increments the version. If another user already committed a newer version, the WHERE clause matches 0 rows and the stale write fails with an optimistic lock exception instead of overwriting the change.",
+      "followUps": [
+        "Why does B's stale UPDATE match 0 rows after A commits version 1?",
+        "What happens to B's transaction when the optimistic lock exception is thrown?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why must a retry after ObjectOptimisticLockingFailureException re-read the row instead of retrying the same entity?",
+      "answer": "The detached entity still carries the stale version that just failed, so writing it again would produce the same WHERE version = old_version clause and affect 0 rows again. A retry has to start a new transaction, load the current stock and version, apply the business change to that fresh copy and write it. The retry experiment does exactly this: B re-reads stock 7 version 1, subtracts 4 and commits stock 3 version 2.",
+      "followUps": [
+        "How many times should a production retry loop try?",
+        "Why is the final version 2 after two successful updates?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How would you verify in an automated test that Hibernate is really using optimistic locking on an entity?",
+      "answer": "Run two transactions in a fixed order on one thread: both read the row, the first commits an update, then the second writes its stale copy and asserts an optimistic lock exception plus 0 affected rows and the first writer's value in the final fresh query. Note that Hibernate 7's EntityManager.merge fails a changed detached version before issuing SQL, so asserting 0 affected rows in the database needs a path that sends the versioned UPDATE, such as StatelessSession.update as this lab uses. Also sample the generated SQL, for example from the datasource-proxy trace, and assert that the UPDATE of the table contains a version = ? predicate in the WHERE clause. A reflection check for @Version is weaker because a read-only or missing mapping can still drop the predicate at runtime.",
+      "followUps": [
+        "How do you surface an optimistic lock failure over HTTP?",
+        "When would you choose pessimistic locking instead of optimistic locking?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the final stock and version",
+      "description": "Stock starts at 10 version 0 and A takes 3 while B takes 4, both reading before either writes. What are the final stock, final version and B's exception in each of the four experiments?",
+      "hint": "Without @Version B's UPDATE has no version predicate and overwrites A. With @Version B's stale WHERE version = 0 matches 0 rows. In retry, B re-reads before its second attempt.",
+      "solution": "without-version: no exception, final stock 6 version 0 (lost update true). with-version: OptimisticLockException, final stock 7 version 1. retry: OptimisticLockException on the first attempt, B re-reads stock 7 version 1, final stock 3 version 2, B attempts 2. version-sql: OptimisticLockException, B's UPDATE contains version=? and affects 0 rows, final stock 7 version 1."
+    },
+    {
+      "title": "Find the missing version predicate",
+      "description": "Someone maps the version column with @Column(insertable = false, updatable = false) but forgets @Version. What SQL does Hibernate generate when a detached entity is written and what happens when two users write?",
+      "hint": "Hibernate only treats a field as a lock version when it is annotated @Version and never writes read-only columns.",
+      "solution": "The UPDATE has no version column in SET and no version predicate in WHERE: UPDATE lab_lk_stock SET product=?, run_id=?, stock=? WHERE id=?. Both writers match the row by id and the second commit overwrites the first, producing a lost update exactly like the without-version experiment. The version column stays at 0."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Explain how the without-version experiment loses A's update and ends at stock 6.",
+    "Describe the UPDATE with WHERE id = ? AND version = ? that @Version generates and why B fails with 0 rows affected.",
+    "Implement a retry that re-reads the current stock and version and applies B's -4 to get stock 3 version 2.",
+    "Read the captured SQL and affected rows of a failed UPDATE and confirm the version predicate."
+  ],
+  "resettable": false
+}

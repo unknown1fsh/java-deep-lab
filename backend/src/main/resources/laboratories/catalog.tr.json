@@ -90,5 +90,7 @@
   "/groups/9/modules/4/title": "Transaction İzolasyonu",
   "/groups/9/modules/4/description": "Transaction izolasyonu: PostgreSQL MVCC üzerinde kirli okuma, tekrarlanamayan okuma, hayalet okuma, kaybolan güncelleme ve yazma sapması; READ COMMITTED, REPEATABLE READ ve SERIALIZABLE ile kontrol edilen olgular",
   "/groups/9/modules/5/title": "Transaction Rollback",
-  "/groups/9/modules/5/description": "Transaction rollback kuralları: checked exception'lar, rollbackFor ve noRollbackFor, yakalanan exception'lar, rollback-only ve UnexpectedRollbackException; gerçek Spring proxy'leri üzerinden PostgreSQL üzerinde"
+  "/groups/9/modules/5/description": "Transaction rollback kuralları: checked exception'lar, rollbackFor ve noRollbackFor, yakalanan exception'lar, rollback-only ve UnexpectedRollbackException; gerçek Spring proxy'leri üzerinden PostgreSQL üzerinde",
+  "/groups/9/modules/6/title": "Optimistic Locking",
+  "/groups/9/modules/6/description": "Optimistic locking: @Version olmadan kaybolan güncellemeler, bayat yazmaların optimistic lock istisnasıyla reddedilmesi, taze okumadan sonra yeniden deneme ve PostgreSQL üzerinde üretilen UPDATE içindeki version yüklemi"
 }

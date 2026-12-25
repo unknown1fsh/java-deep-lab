@@ -308,6 +308,19 @@ TX-03 runs eight rollback-rule experiments through real Spring `@Transactional` 
 
 See the [definition](../backend/src/main/resources/laboratories/labs/transaction-rollback.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/transaction-rollback.tr.json).
 
+## Optimistic Locking Lab (Database)
+
+LK-01 runs four optimistic locking experiments on PostgreSQL with two users, `A` and `B`, who both read `stock` 10 and `version` 0 before either writes. Rows live in the new lab-only `lab_lk_stock` table (Flyway `V10`, indexed on `run_id`, columns `id`, `run_id`, `product`, `stock`, `version`), seeded once per run with a fresh UUID run id. Each user reads in its own short read-only `TransactionTemplate` on the application's JPA `TransactionManager` and keeps the detached entity; `A` then writes `stock - 3` in its own transaction and commits, and `B` writes its stale copy `stock - 4` in its own transaction. Each write transaction calls Hibernate `StatelessSession.update` on the transaction's JDBC connection, so Hibernate directly issues the versioned `UPDATE ... WHERE id = ? AND version = ?` and its 0 affected rows raise the stale-state failure (Hibernate 7's `EntityManager.merge` would compare a changed detached version with the loaded row and fail before any SQL). Two entities share the table: `LabUnversionedStock` maps `version` read-only with no `@Version`, while `LabVersionedStock` maps it with `@Version`. After all writes the service reads the final row with a fresh query, always deletes the run id rows in a `finally` block and checks the observed facts against the hard-coded expected values. Each step records an `OBSERVED` note on `OptimisticLockingLabServiceImpl` with `data.lockingStep` (the failed `version-sql` step also carries `data.sql`, `data.versionPredicate` and `data.rowsUpdated`) plus a final checked note with `data.calculations`.
+
+| Scenario | Kind | What PostgreSQL observed |
+| --- | --- | --- |
+| `without-version` | BREAK | no `@Version`: B's UPDATE matches by id and overwrites A: final stock 6, version 0, no exception, lost update true |
+| `with-version` | FIX | `@Version`: A commits stock 7 version 1; B's stale `WHERE id = ? AND version = ?` affects 0 rows and fails with `OptimisticLockException`: final stock 7, version 1 |
+| `retry` | FIX | after the failure B re-reads stock 7 version 1, applies `7 - 4 = 3` and commits: final stock 3, version 2, B attempts 2 |
+| `version-sql` | COMPARE | B's failed UPDATE contains `version=?` after normalizing whitespace and case, affects 0 rows: final stock 7, version 1 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/optimistic-locking.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/optimistic-locking.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

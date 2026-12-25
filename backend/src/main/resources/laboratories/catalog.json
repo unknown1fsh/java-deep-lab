@@ -471,6 +471,17 @@
           "laboratoryIds": [
             "transaction-rollback"
           ]
+        },
+        {
+          "id": "lk-optimistic",
+          "title": "Optimistic Locking",
+          "icon": "lock",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Optimistic locking: lost updates without @Version, stale writes rejected with an optimistic lock exception, retry after a fresh read and the version predicate in the generated UPDATE on PostgreSQL",
+          "laboratoryIds": [
+            "optimistic-locking"
+          ]
         }
       ]
     }
