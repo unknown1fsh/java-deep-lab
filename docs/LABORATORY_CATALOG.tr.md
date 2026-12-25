@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking, SQL | 4 | 🟡 |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking (Optimistic Locking Lab'ı), SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -70,7 +70,7 @@ expected (HTTP status, events that must appear), explanation`.
 | 33 | Lost update | Locking | 4 | ✅ (`transaction-isolation` lab'ı) |
 | 34 | Write skew | Transactions | 4 | ✅ (`transaction-isolation` lab'ı) |
 | 35 | Serializable transaction retry | Transactions | 4 | ⬜ |
-| 36 | Optimistic locking | Locking | 4 | 🟡 (`@Version` + stale version 409 senaryosu) |
+| 36 | Optimistic locking | Locking | 4 | ✅ (`optimistic-locking` lab'ı) |
 | 37 | Pessimistic locking | Locking | 4 | ⬜ |
 | 38 | Lock timeout | Locking | 4 | ⬜ |
 | 39 | Database deadlock | SQL/Locking | 4 | ⬜ |
@@ -435,3 +435,16 @@ TX-03, PostgreSQL üzerinde gerçek Spring `@Transactional` proxy'leri aracılı
 | `set-rollback-only` | FIX | mevcut durumda `setRollbackOnly()` commit anında exception olmadan geri alır: 0 satır |
 
 Tanım: [transaction-rollback.json](../backend/src/main/resources/laboratories/labs/transaction-rollback.json), Türkçe katman: [transaction-rollback.tr.json](../backend/src/main/resources/laboratories/labs/i18n/transaction-rollback.tr.json).
+
+## Optimistic Locking Lab'ı (Database)
+
+LK-01, PostgreSQL üzerinde iki kullanıcı `A` ve `B` ile dört optimistic locking deneyi çalıştırır; ikisi de diğeri yazmadan önce `stock` 10 ve `version` 0 değerlerini okur. Satırlar, yeni ve yalnızca lab için olan `lab_lk_stock` tablosunda tutulur (Flyway `V10`, `run_id` üzerinde indeks, sütunlar `id`, `run_id`, `product`, `stock`, `version`) ve her run için taze bir UUID run id ile bir kez yüklenir. Her kullanıcı, uygulamanın JPA `TransactionManager` değeri üzerinde kendi kısa salt okunur `TransactionTemplate` transaction değerinde okur ve detached entity değerini tutar; ardından `A` kendi transaction değerinde `stock - 3` yazar ve commit eder, `B` ise bayat kopyası `stock - 4` değerini kendi transaction değerinde yazar. Her yazma transaction değeri transaction JDBC bağlantısı üzerinde Hibernate `StatelessSession.update` çağırır, böylece Hibernate version içeren `UPDATE ... WHERE id = ? AND version = ?` ifadesini doğrudan gönderir ve 0 etkilenen satır stale-state hatasını fırlatır (Hibernate 7 içinde `EntityManager.merge` değişen detached version değerini yüklenen satırla karşılaştırır ve herhangi bir SQL göndermeden başarısız olur). Aynı tabloyu iki entity paylaşır: `LabUnversionedStock` `version` sütununu `@Version` olmadan salt okunur eşler, `LabVersionedStock` ise onu `@Version` ile eşler. Tüm yazmalardan sonra service son satırı taze bir sorguyla okur, run id satırlarını her zaman bir `finally` bloğunda siler ve gözlenen olguları sabit kodlanmış beklenen değerlerle karşılaştırır. Her adım `OptimisticLockingLabServiceImpl` üzerinde `data.lockingStep` taşıyan bir `GÖZLEMLENEN` not (başarısız `version-sql` adımı ayrıca `data.sql`, `data.versionPredicate` ve `data.rowsUpdated` taşır) ve son bir kontrol notu `data.calculations` kaydeder.
+
+| Senaryo id | Tür | PostgreSQL ne gözlemledi |
+| --- | --- | --- |
+| `without-version` | BREAK | `@Version` yok: B UPDATE ifadesi id ile eşleşir ve A değerinin üzerine yazar: son stock 6, version 0, istisna yok, lost update true |
+| `with-version` | FIX | `@Version`: A stock 7 version 1 commit eder; B bayat `WHERE id = ? AND version = ?` 0 satırı etkiler ve `OptimisticLockException` ile başarısız olur: son stock 7, version 1 |
+| `retry` | FIX | hata sonrası B stock 7 version 1 yeniden okur, `7 - 4 = 3` uygular ve commit eder: son stock 3, version 2, B attempts 2 |
+| `version-sql` | COMPARE | B başarısız UPDATE ifadesi boşluk ve büyük küçük harf normalleştirmesinden sonra `version=?` içerir, 0 satırı etkiler: son stock 7, version 1 |
+
+Tanım: [optimistic-locking.json](../backend/src/main/resources/laboratories/labs/optimistic-locking.json), Türkçe katman: [optimistic-locking.tr.json](../backend/src/main/resources/laboratories/labs/i18n/optimistic-locking.tr.json).
