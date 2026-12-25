@@ -1,0 +1,255 @@
+{
+  "id": "ddl-auto",
+  "title": "ddl-auto Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Hibernate ddl-auto=update and Flyway both manage one schema on PostgreSQL. The application keeps ddl-auto validate, so the lab loads plain POJOs from separate orm.xml files in its own Hibernate registry: update emits a script only, a later Flyway ALTER hits SQLSTATE 42701 in a rolled-back transaction, and validate catches a missing column but not a length change.",
+  "prerequisites": [
+    "Hibernate schema generation modes: none, validate, update, create and create-drop",
+    "Flyway versioned migrations and the flyway_schema_history table",
+    "JPA XML mappings (orm.xml) and how a persistence unit discovers entity mappings",
+    "PostgreSQL transactional DDL and SQLSTATE error codes"
+  ],
+  "learningObjectives": [
+    "Show that Hibernate 7.4 generates update DDL as a script target for a mapping that adds nickname without executing any statement on the database.",
+    "Explain why ddl-auto=update adds a renamed NOT NULL column but never drops or renames the old column, and why adding NOT NULL to a table with rows would fail on PostgreSQL.",
+    "Show that an update-managed schema and a later Flyway migration collide with SQLSTATE 42701 duplicate_column, and keep the experiment safe by applying the DDL on one connection inside a transaction that always rolls back.",
+    "Show that Hibernate validate catches a missing column with SchemaManagementException but does not compare column lengths, while update does emit an ALTER for the length change."
+  ],
+  "theoryContent": [
+    {
+      "title": "What ddl-auto=update really does",
+      "body": "With spring.jpa.hibernate.ddl-auto set to update, Hibernate reads the JDBC metadata of the existing database and compares it with its own mapping metadata. It can add tables, columns and indexes that are missing, but it never drops tables or columns and never renames a column: a renamed attribute looks like a new column plus an orphaned old one. This behaviour is convenient in development and dangerous in production, where two tools that both believe they own the schema drift apart. The application in this lab keeps ddl-auto: validate and lets Flyway own every schema change, so the lab never changes that property. To generate update DDL safely, the lab builds a separate Hibernate StandardServiceRegistry on the application DataSource with the PostgreSQL dialect and hibernate.hbm2ddl.auto set to none, loads one lab-only orm.xml resource into a MetadataSources, and calls SchemaManagementTool with a SchemaMigrator whose target descriptor contains only TargetType.SCRIPT. The statements go to an in-memory ScriptTargetOutput, so Hibernate reads metadata but executes no DDL, and the registry is destroyed in a finally block."
+    },
+    {
+      "title": "Why the lab mappings cannot be @Entity classes",
+      "body": "Spring Boot scans the application package for @Entity classes and Hibernate loads META-INF/orm.xml for its main persistence unit. If the lab entity with a nickname attribute were part of that persistence unit, the startup validate would fail immediately because lab_ddl_customer has no nickname column. The lab therefore maps plain POJOs with no JPA annotations using XML resources placed under labs-ddl/ instead of META-INF, one class per mapping shape so every field is explicitly listed: LabDdlCustomer (id, name) for customer-v1 (the exact V14 table) and customer-v4-longer (name length 100), LabDdlCustomerWithNickname (id, name, nickname) for customer-v2-nickname (adds nickname VARCHAR(60)), and LabDdlCustomerRenamed (id, fullName) for customer-v3-renamed (name renamed to full_name NOT NULL). Keeping one class per shape matters: an XML mapping that is not metadata-complete still treats every unlisted persistent field as a default column, which would add stray columns to the generated script. Each file is loaded explicitly by addResource on its own MetadataSources and never by the main EntityManagerFactory, whose metamodel contains none of these mappings."
+    },
+    {
+      "title": "Why update and Flyway collide",
+      "body": "A common production mistake is to leave ddl-auto=update on while Flyway also manages the schema. Suppose a developer adds a nickname column to the entity, and Hibernate update adds it at startup. Later a Flyway migration adds the same column. Flyway runs its migration inside a transaction and PostgreSQL rejects the duplicate ADD COLUMN with SQLSTATE 42701 duplicate_column, so the deployment fails and flyway_schema_history records no successful script for that migration. Worse, if the column was added by Hibernate without a migration, the database schema is no longer reproducible from the migrations alone. The flyway-conflict experiment reproduces exactly this sequence inside one connection with autoCommit false, SET LOCAL statement_timeout = 5s and SET LOCAL lock_timeout = 2s: it applies the v2 update script, runs the Flyway-style ALTER, catches 42701 after a SAVEPOINT, counts flyway_schema_history rows mentioning nickname, and rolls the whole transaction back in a finally block. PostgreSQL DDL is transactional, so the table is unchanged afterwards."
+    },
+    {
+      "title": "What validate catches and what it misses",
+      "body": "ddl-auto=validate checks that every table and column in the mapping exists in the database and that the SQL type code matches; it does not create or alter anything. With the v2 mapping the validator loads the real metadata of lab_ddl_customer, looks for nickname, does not find it, and throws SchemaManagementException with a message naming the missing column. With the v4 mapping the column is still called name and is still a character varying type, only its length differs (100 in the mapping, 40 in the table). Validate compares the SQL type code and ignores the length, so it passes without an exception. Hibernate 7.4 update, however, compares string lengths in its table migrator and emits an ALTER TABLE ... ALTER COLUMN name SET DATA TYPE varchar(100) statement for the same mapping. The lab only generates that script as text and never executes it, so the lesson is precise: validate guards missing columns, not length drift, and update can produce destructive-looking ALTER statements that must be reviewed like any other migration."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "update-script",
+      "title": "update-script: Hibernate generates one ADD COLUMN nickname statement as a script and executes nothing",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The lab loads labs-ddl/customer-v2-nickname.orm.xml into a separate Hibernate 7.4 registry built on the application DataSource with the PostgreSQL dialect and hibernate.hbm2ddl.auto=none. The mapping keeps id and name VARCHAR(40) and adds nickname VARCHAR(60). SchemaManagementTool and SchemaMigrator are called with a target descriptor whose only target is TargetType.SCRIPT writing into an in-memory buffer, so the script text is returned and no DDL reaches the database. The Calculations tab checks update statements 1, statement adds column nickname true, statement drops or alters anything false and schema unchanged after request true, with the columns re-read from information_schema.columns. The script text is shown in the step note.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET update-script: generate the Hibernate update script for the v2 nickname mapping without executing it",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/ddl-auto/update-script",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Hibernate 7.4 compared the v2 mapping with the real lab_ddl_customer table and generated one ALTER TABLE statement that adds column nickname to the script buffer. No DDL was executed and the table still has exactly id and name.",
+        "why": "The script target is an in-memory ScriptTargetOutput instead of the database, so the migrator only reads JDBC metadata to decide what is missing and then writes SQL text. The mapping matches id and name (including the 40 character length), so the only difference is the new nickname column.",
+        "underTheHood": "A StandardServiceRegistry is built with hibernate.connection.datasource pointing at the application DataSource, the PostgreSQL dialect and hibernate.hbm2ddl.auto=none. MetadataSources loads labs-ddl/customer-v2-nickname.orm.xml, which maps a plain POJO by reflection, not an @Entity. SchemaManagementTool returns a SchemaMigrator; doMigration receives a TargetDescriptor with EnumSet.of(TargetType.SCRIPT) and a ScriptTargetOutput that appends each command to a StringBuilder. The registry is destroyed in a finally block, then the service re-reads information_schema.columns for lab_ddl_customer.",
+        "alternative": "Keep ddl-auto at validate or none and write the column change as a Flyway migration (V15) that is reviewed, versioned and recorded in flyway_schema_history. Generate the script with Hibernate only as a reference when you want to see what update would do.",
+        "productionRisk": "ddl-auto=update has no review, no rollback plan and no history table. A mapping change applied at startup can add or alter columns concurrently on every instance, lock the table and leave environments with different schemas depending on deployment order.",
+        "interviewAngle": "Why does Hibernate update emit only an ADD COLUMN statement for this mapping, and how can you see that SQL without letting Hibernate execute it?"
+      }
+    },
+    {
+      "id": "rename-trap",
+      "title": "rename-trap: update adds full_name NOT NULL and never drops the old name column",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The lab loads labs-ddl/customer-v3-renamed.orm.xml, which maps the attribute fullName to column full_name VARCHAR(40) NOT NULL and no longer maps name. Hibernate 7.4 generates a script with one ALTER TABLE statement that adds full_name NOT NULL and no statement that drops, renames or alters name. The script is never executed. Because full_name is NOT NULL and lab_ddl_customer already has rows, running that ADD COLUMN would fail on PostgreSQL with SQLSTATE 23502, but the lab only inspects the generated text, so the schema stays unchanged. The Calculations tab checks adds column full_name true, drops column name false, statement adds NOT NULL full_name true and schema unchanged after request true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET rename-trap: generate the update script for the renamed full_name NOT NULL mapping and inspect it without executing it",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/ddl-auto/rename-trap",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Hibernate 7.4 generated one ALTER TABLE statement that adds column full_name with a NOT NULL constraint and emitted nothing about the existing name column. Nothing was executed, so the table still has id and name.",
+        "why": "Update only knows how to add missing tables, columns and indexes. It has no notion of a rename: an attribute whose column name changed is simply a column that does not exist yet, and the old column that is no longer in the mapping is left alone. The mapping marks full_name as NOT NULL, so the generated ADD COLUMN carries not null.",
+        "underTheHood": "The same SchemaMigrator script-target path is used with labs-ddl/customer-v3-renamed.orm.xml. StandardTableMigrator compares each mapped column with the JDBC metadata; full_name is absent so it builds the add column statement from the column declaration, which includes not null because nullable is false in the XML. The name column is not in the mapping, so the migrator never visits it. On PostgreSQL ALTER TABLE ADD COLUMN NOT NULL on a table that already contains rows fails with SQLSTATE 23502 not_null_violation because existing rows would have no value for the new column; the lab explains this without running the statement so only flyway-conflict applies DDL, and even that rolls back.",
+        "alternative": "Write an explicit Flyway migration that renames the column (ALTER TABLE ... RENAME COLUMN name TO full_name) or adds the new column, backfills it, adds the constraint and drops the old column in controlled steps. Never rely on ddl-auto=update to express a rename.",
+        "productionRisk": "An accidental rename compiles and starts against a fresh development database built from the entities, while a production database managed by Flyway or by update keeps both the old and the new column. Queries then write nulls or fail on NOT NULL constraints, and cleaning up later requires a real migration that drops the orphan column.",
+        "interviewAngle": "What SQL does ddl-auto=update generate when you rename an attribute's column, and why would that SQL fail on a populated table?"
+      }
+    },
+    {
+      "id": "flyway-conflict",
+      "title": "flyway-conflict: update adds nickname, then a Flyway migration adding the same column fails with SQLSTATE 42701",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The v2 update script is generated as text first. It is then the only DDL the lab applies: on one JDBC connection from the application DataSource with autoCommit false, SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s', the lab executes the update statements, creating column nickname inside the transaction. It then runs the SQL a later Flyway migration would contain, ALTER TABLE lab_ddl_customer ADD COLUMN nickname VARCHAR(60), which PostgreSQL rejects with SQLSTATE 42701 duplicate_column; a SAVEPOINT recovers the transaction. Before the rollback it queries SELECT count(*) FROM flyway_schema_history WHERE script ILIKE '%nickname%' on the same default schema and gets 0. The finally block always rolls the transaction back, so information_schema.columns again shows exactly id and name. The Calculations tab checks update DDL applied in tx true, flyway ALTER SQLSTATE 42701, history rows mentioning nickname 0 and schema unchanged after request true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET flyway-conflict: apply the update DDL and a duplicate Flyway ALTER in one transaction, capture SQLSTATE 42701 and roll back",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/ddl-auto/flyway-conflict",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Inside one transaction the update DDL added nickname, the duplicate Flyway-style ALTER failed with SQLSTATE 42701 and flyway_schema_history had no row mentioning nickname. The transaction was rolled back and the table returned to id and name.",
+        "why": "Both tools tried to own the same schema change. Hibernate update added the column first, so when the migration ran the column already existed and PostgreSQL rejected the duplicate ADD COLUMN with duplicate_column. Because the migration script never succeeded, Flyway would not record it in flyway_schema_history either.",
+        "underTheHood": "The runner generates the v2 update script with the Hibernate registry, then opens one connection with autoCommit false and sets SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s'. It executes the generated update statements, creates SAVEPOINT lab_flyway_conflict, executes ALTER TABLE lab_ddl_customer ADD COLUMN nickname VARCHAR(60), catches SQLException and reads SQLSTATE 42701, then runs ROLLBACK TO SAVEPOINT so the transaction is usable again. It counts flyway_schema_history rows whose script matches nickname using the unqualified table name in the connection's default schema, and the finally block calls rollback, restores autoCommit and closes the connection.",
+        "alternative": "Let Flyway be the single owner of the schema: set spring.jpa.hibernate.ddl-auto to validate (as this application does) or none, and put every column change in a numbered migration. If you inherit a database where update already created columns, baseline or write a migration that checks for existence before altering.",
+        "productionRisk": "A startup that mixes ddl-auto=update with Flyway can fail a deployment in a way that depends on which instance started first, leave flyway_schema_history inconsistent with the real schema, and make a restored backup impossible to migrate predictably. The safe default is validate plus Flyway, never update.",
+        "interviewAngle": "Why does Flyway fail with SQLSTATE 42701 after ddl-auto=update added the column, and why is the transaction rolled back in this lab?"
+      }
+    },
+    {
+      "id": "validate",
+      "title": "validate: SchemaManagementException catches the missing nickname but not the length change from 40 to 100",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Hibernate's SchemaValidator runs against the real lab_ddl_customer table for mapping v2 (adds nickname) and mapping v4 (name VARCHAR(100) instead of VARCHAR(40)). For v2 it reads JDBC metadata, finds no nickname column and throws SchemaManagementException whose message names the missing column. For v4 validate compares only the SQL type code, ignores the length and passes with no exception. The v4 update script is still generated as text only: Hibernate 7.4's table migrator compares string lengths and emits an ALTER TABLE ... ALTER COLUMN name SET DATA TYPE varchar(100) statement, which is never executed. The Calculations tab checks validate exception SchemaManagementException, message mentions nickname true, validate catches length change false, update emits statement for length change true and schema unchanged after request true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET validate: run Hibernate validate for the nickname and longer-name mappings and generate the v4 update script without executing it",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/ddl-auto/validate",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "SchemaValidator threw SchemaManagementException for the v2 mapping because lab_ddl_customer has no nickname column, and validation of the v4 mapping succeeded even though the name column is VARCHAR(40) while the mapping says 100. The v4 update script contained one ALTER COLUMN statement, generated but not executed.",
+        "why": "Validate checks that mapped tables and columns exist and that their SQL type codes match; the message for a missing column names it. Column length is not part of that comparison. Update uses a different code path (TableMigrator) that also compares string lengths in Hibernate 7.4, so it notices the difference and proposes an ALTER.",
+        "underTheHood": "For each mapping a separate StandardServiceRegistry is created on the application DataSource with hibernate.hbm2ddl.auto=none and destroyed in a finally block. SchemaValidator.doValidation reads database metadata through JdbcMetadataAccessStrategy, walks every mapped column and throws SchemaManagementException with the missing column name for nickname. For v4 the missing check passes because name exists and is a character type, and the length check never runs. Then SchemaMigrator runs with the SCRIPT target for v4; StandardTableMigrator compares hasMatchingLength of 100 against the JDBC column size 40 and appends alter column name set data type varchar(100) to the script buffer only.",
+        "alternative": "Keep ddl-auto at validate in production so missing columns fail fast at startup, and cover type and length drift with explicit Flyway migrations and a schema diff step in CI. Do not rely on validate to catch every schema difference, and never rely on update to apply production changes.",
+        "productionRisk": "Teams often assume validate proves the schema matches the entities. It does not catch length, precision, nullability or default drift, so a wider mapping can run against a shorter column until a value is truncated or rejected at runtime. Reviewing Flyway migrations and comparing generated update scripts in CI closes that gap without giving Hibernate write access to the schema.",
+        "interviewAngle": "What does Hibernate validate actually compare, and how does Hibernate 7.4 update differ for a column length change?"
+      }
+    }
+  ],
+  "expectedBehavior": "The application keeps spring.jpa.hibernate.ddl-auto: validate and Flyway enabled; neither is changed. Flyway V14 adds the lab-only table lab_ddl_customer (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL) seeded with rows (1, Ada) and (2, Linus), and no experiment ever persists a change to it. The lab mappings are plain POJOs with no @Entity and no JPA annotations (LabDdlCustomer with id and name for v1 and v4, LabDdlCustomerWithNickname with id, name and nickname for v2, LabDdlCustomerRenamed with id and fullName for v3), mapped only by XML resources under labs-ddl/ (customer-v1.orm.xml, customer-v2-nickname.orm.xml, customer-v3-renamed.orm.xml, customer-v4-longer.orm.xml) that are never named META-INF/orm.xml, so the main EntityManagerFactory metamodel contains none of them. Each experiment builds its own Hibernate 7.4 StandardServiceRegistry on the application DataSource (hibernate.connection.datasource) with the PostgreSQL dialect and hibernate.hbm2ddl.auto=none, loads one mapping resource with MetadataSources.addResource, and destroys the registry in a finally block. update-script loads mapping v2 and runs SchemaManagementTool's SchemaMigrator with a TargetDescriptor whose only target is TargetType.SCRIPT writing into memory, so Hibernate never executes DDL: one ALTER TABLE statement adds nickname varchar(60), nothing is dropped or altered, and the script text is recorded in the step note. rename-trap loads mapping v3 and generates one statement that adds full_name varchar(40) not null (update drops or renames nothing), again as a script only. flyway-conflict is the only experiment that applies DDL: on one JDBC connection with autoCommit false, SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s', it executes the v2 update statements, creates a SAVEPOINT, runs ALTER TABLE lab_ddl_customer ADD COLUMN nickname VARCHAR(60), catches SQLSTATE 42701, rolls back to the savepoint, counts SELECT count(*) FROM flyway_schema_history WHERE script ILIKE '%nickname%' (0) on the default schema, and always rolls the transaction back in a finally block. validate runs SchemaValidator for mapping v2 and mapping v4 and generates the v4 update script as a script only: v2 throws SchemaManagementException mentioning nickname, v4 validation passes (validate catches length change false) while the v4 update script emits an ALTER COLUMN statement. After every request the service reads information_schema.columns for lab_ddl_customer in current_schema() and checks that the columns are exactly id and name. Every experiment records OBSERVED notes for the script, conflict or validate step and a final checked note of className com.javadeeplab.database.ddl.service.impl.DdlAutoLabServiceImpl with methodName updateScript, renameTrap, flywayConflict or validate: the checked note carries data.calculations rows {expression, type, value, expected, exact}, has status SUCCESS when all rows are exact and INFO otherwise, and every experiment ends with the row schema unchanged after request true.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.ddl.model.DdlAutoExperiment",
+    "com.javadeeplab.database.ddl.dto.DdlAutoLabResult",
+    "com.javadeeplab.database.ddl.controller.DdlAutoLabController",
+    "com.javadeeplab.database.ddl.service.DdlAutoLabService",
+    "com.javadeeplab.database.ddl.service.impl.DdlAutoLabServiceImpl",
+    "com.javadeeplab.database.ddl.service.impl.SchemaToolRunner",
+    "com.javadeeplab.database.ddl.service.impl.HibernateSchemaToolRunner",
+    "com.javadeeplab.database.ddl.service.impl.SchemaColumnsReader",
+    "com.javadeeplab.database.ddl.service.impl.JdbcSchemaColumnsReader",
+    "com.javadeeplab.database.ddl.model.mapping.LabDdlCustomer",
+    "com.javadeeplab.database.ddl.model.mapping.LabDdlCustomerRenamed",
+    "com.javadeeplab.database.ddl.model.mapping.LabDdlCustomerWithNickname"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What does spring.jpa.hibernate.ddl-auto=update do, and what does it never do?",
+      "answer": "At startup Hibernate compares its mapping metadata with the JDBC metadata of the existing database and generates DDL for what is missing: tables, columns, indexes and sequences. It never drops tables or columns and never renames a column, so a renamed attribute becomes a new column while the old column stays behind. Because it runs on every startup without review or history it is a development tool, and production applications normally use validate or none with Flyway.",
+      "followUps": [
+        "What does ddl-auto=validate check instead?",
+        "Why is a rename especially dangerous under update?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How can you produce Hibernate's update DDL for a mapping without letting it execute on the database, and why do the lab mappings have to stay outside the main persistence unit?",
+      "answer": "Build a separate StandardServiceRegistry with the application DataSource, the PostgreSQL dialect and hibernate.hbm2ddl.auto=none, load the mapping with MetadataSources.addResource, and call SchemaManagementTool's SchemaMigrator with a TargetDescriptor whose only target is TargetType.SCRIPT backed by an in-memory ScriptTargetOutput; destroy the registry in a finally block. The mapping must stay outside the main persistence unit because the application starts with ddl-auto=validate and the main metamodel would fail on the lab-only columns; the lab uses a plain POJO mapped by XML files under labs-ddl/ and never names a file META-INF/orm.xml or adds @Entity.",
+      "followUps": [
+        "Which Hibernate class generates the update statements in 7.4, and which one compares column lengths?",
+        "How does the lab prove the main EntityManagerFactory metamodel does not contain the POJO?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "A service starts with ddl-auto=update while Flyway also owns the schema. What goes wrong, and how would you fix and verify it?",
+      "answer": "Hibernate can add or alter columns at startup without a migration, so the real schema stops matching flyway_schema_history. When a later migration adds a column Hibernate already created, PostgreSQL rejects the duplicate ADD COLUMN with SQLSTATE 42701 duplicate_column and the deployment fails; differences also depend on which instance started first. Fix it by making Flyway the only writer: set ddl-auto to validate or none, put every change in a reviewed migration, baseline databases that update already changed, and verify with tests that assert the application property is still validate, that migrations run cleanly against a fresh database and that generated update scripts produce no unexpected ALTER statements. Keep validate in place to fail fast on missing columns, remembering that it does not check column lengths.",
+      "followUps": [
+        "How does SQLSTATE 42701 appear in a Spring Boot startup failure?",
+        "What schema differences does validate miss that a migration review or schema diff should cover?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the SQL for the nickname, rename and length mappings",
+      "description": "For mapping v2 (adds nickname VARCHAR(60)), mapping v3 (name renamed to full_name NOT NULL) and mapping v4 (name length 100 instead of 40): how many statements does Hibernate 7.4 generate for update, which columns does it add or alter, and does it drop the old name column? Which of those statements does validate reject?",
+      "hint": "Update only adds missing tables, columns and indexes, but compares string lengths for existing columns. Validate compares types, not lengths.",
+      "solution": "v2: one ALTER TABLE ... ADD COLUMN nickname varchar(60), nothing dropped or altered. v3: one ALTER TABLE ... ADD COLUMN full_name varchar(40) not null, nothing dropped or renamed, so name stays; executing it on the seeded rows would fail with SQLSTATE 23502. v4: update emits one ALTER TABLE ... ALTER COLUMN name SET DATA TYPE varchar(100) because string lengths differ, while validate for v4 passes because the SQL type code still matches. Validate fails only for v2 with SchemaManagementException about the missing nickname column."
+    },
+    {
+      "title": "Explain the 42701 conflict and the rollback safety",
+      "description": "In flyway-conflict the v2 update script and a Flyway-style ALTER both run in one transaction. Explain the SQLSTATE PostgreSQL returns, what flyway_schema_history contains for that script, and why lab_ddl_customer still has only id and name after the request.",
+      "hint": "PostgreSQL DDL is transactional, and the duplicate column already exists inside the transaction when the migration statement runs.",
+      "solution": "The update DDL adds nickname inside the transaction, so the later ALTER TABLE lab_ddl_customer ADD COLUMN nickname VARCHAR(60) fails with SQLSTATE 42701 duplicate_column. A SAVEPOINT created before the statement recovers the transaction, and the query SELECT count(*) FROM flyway_schema_history WHERE script ILIKE '%nickname%' returns 0 because no migration ever succeeded. The finally block rolls the transaction back; because PostgreSQL DDL is transactional, including ALTER TABLE, the added column disappears and information_schema.columns shows exactly id and name."
+    }
+  ],
+  "estimatedDuration": "20 min",
+  "completionCriteria": [
+    "Explain how Hibernate 7.4 generates update DDL to a script target without executing it, and name the one statement v2 produces for nickname.",
+    "Explain why update adds full_name NOT NULL without dropping name, and why that ADD COLUMN would fail with SQLSTATE 23502 on a table with rows.",
+    "Show that applying update DDL and then a Flyway-style duplicate ALTER fails with SQLSTATE 42701, leaves 0 history rows mentioning nickname, and rolls back so lab_ddl_customer keeps only id and name.",
+    "Show that validate throws SchemaManagementException for the missing nickname but passes the v4 length change from 40 to 100, while update does emit an ALTER COLUMN statement for it."
+  ],
+  "resettable": false
+}

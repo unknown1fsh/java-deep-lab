@@ -519,3 +519,15 @@ NEW-02, servis transactionı bittikten sonra görünümde bir lazy ilişkiye dok
 | `fetch-join` | FIX | OSIV kapalı, `LEFT JOIN FETCH` + `DISTINCT`: 1 service SQL ile 10 sipariş ve 20 satır, view SQL 0 |
 
 Tanım: [open-in-view.json](../backend/src/main/resources/laboratories/labs/open-in-view.json), Türkçe katman: [open-in-view.tr.json](../backend/src/main/resources/laboratories/labs/i18n/open-in-view.tr.json).
+## ddl-auto Labı (Database)
+
+NEW-03, Hibernate `spring.jpa.hibernate.ddl-auto=update` ile Flyway aynı şemayı PostgreSQL üzerinde yönetirken ne olduğunu gösterir. Uygulama Flyway etkinken `spring.jpa.hibernate.ddl-auto: validate` ayarını korur ve Flyway V14 yalnızca laba özel salt okunur `lab_ddl_customer` tablosunu (`id BIGINT PRIMARY KEY`, `name VARCHAR(40) NOT NULL`, Ada ve Linus satırlarıyla) ekler. Lab eşlemeleri `@Entity` taşımayan düz POJO sınıfları olup (her eşleme biçimi için bir sınıf) yalnızca `labs-ddl/*.orm.xml` kaynaklarıyla eşlenir (asla `META-INF/orm.xml` değil) ve uygulama `DataSource` değeri, PostgreSQL dialecti ve `hibernate.hbm2ddl.auto=none` ayarlı ayrı bir Hibernate 7.4 `StandardServiceRegistry` içine yüklenir, `finally` bloğunda yok edilir; ana persistence unit metamodeli POJO sınıfını asla içermez. Update DDL ifadeleri bellekte yazan yalnızca `SCRIPT` hedefli bir `TargetDescriptor` ile `SchemaManagementTool` ve `SchemaMigrator` üzerinden üretilir, böylece Hibernate hiçbir DDL çalıştırmaz; DDL uygulayan tek deney `flyway-conflict`, tek JDBC bağlantısında `autoCommit(false)`, `SET LOCAL statement_timeout = '5s'` ve `SET LOCAL lock_timeout = '2s'` ile çalışır ve `finally` bloğunda her zaman geri alınır. Her istek `information_schema.columns` tablosunu yeniden okur ve `lab_ddl_customer` tablosunun tam olarak `id` ve `name` sütunlarına sahip olduğunu kontrol eder.
+
+| Senaryo id | Tür | PostgreSQL ne gözlemledi |
+| --- | --- | --- |
+| `update-script` | COMPARE | v2 eşlemesi `nickname varchar(60)` ekler: 1 üretilen ifade, hiçbir şey düşürülmez ya da değiştirilmez, şema değişmez |
+| `rename-trap` | BREAK | v3 eşlemesi `full_name ... not null` ekler ve `name` sütununu asla düşürmez; şema değişmez |
+| `flyway-conflict` | BREAK | Geri alınan transaction içinde update DDL uygulanır, yinelenen Flyway ALTER SQLSTATE `42701` ile başarısız olur, nickname kelimesinden söz eden geçmiş satırı 0 |
+| `validate` | FIX | `SchemaManagementException` nickname sütunundan söz eder; validate 40 değerinden 100 değerine uzunluk değişimini yok sayar, update ise bir ALTER üretir |
+
+Tanım: [ddl-auto.json](../backend/src/main/resources/laboratories/labs/ddl-auto.json), Türkçe katman: [ddl-auto.tr.json](../backend/src/main/resources/laboratories/labs/i18n/ddl-auto.tr.json).

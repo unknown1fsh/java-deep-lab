@@ -537,6 +537,17 @@
           "laboratoryIds": [
             "open-in-view"
           ]
+        },
+        {
+          "id": "jpa-ddl-auto",
+          "title": "Hibernate ddl-auto",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Hibernate ddl-auto=update versus Flyway: update scripts that add or alter columns, the duplicate column conflict 42701 in a rolled-back transaction and what validate really catches on PostgreSQL",
+          "laboratoryIds": [
+            "ddl-auto"
+          ]
         }
       ]
     }

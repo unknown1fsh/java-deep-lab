@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NEW-03 ddl-auto lab mapping v2: adds nickname VARCHAR(60) that the V14 table does not have. -->
+<entity-mappings xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm_3_1.xsd"
+                 version="3.1">
+    <package>com.javadeeplab.database.ddl.model.mapping</package>
+    <entity name="LabDdlCustomerWithNickname" class="com.javadeeplab.database.ddl.model.mapping.LabDdlCustomerWithNickname" access="FIELD" metadata-complete="true">
+        <table name="lab_ddl_customer"/>
+        <attributes>
+            <id name="id">
+                <column name="id" nullable="false"/>
+            </id>
+            <basic name="name">
+                <column name="name" length="40" nullable="false"/>
+            </basic>
+            <basic name="nickname">
+                <column name="nickname" length="60"/>
+            </basic>
+        </attributes>
+    </entity>
+</entity-mappings>
