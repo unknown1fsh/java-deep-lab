@@ -379,6 +379,19 @@ SQL-01 shows PostgreSQL's real execution plan of the same query on the seeded `l
 
 See the [definition](../backend/src/main/resources/laboratories/labs/execution-plan.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/execution-plan.tr.json).
 
+## Open-in-View Lab (Database)
+
+NEW-02 shows what `spring.jpa.open-in-view` (OSIV) changes when a lazy association is touched in the view after the service transaction has ended. The application keeps `open-in-view: false`, and every experiment reuses the read-only JPA-02 tables `lab_n1_order` (100 orders) and `lab_n1_order_line` (2 lines per order) with no new migration. The service phase is the separate `OpenInViewOrderReader` bean whose `@Transactional(readOnly = true)` methods run through the Spring proxy, so their transaction ends when they return. The "on" cases wrap the experiment in Spring's real `OpenEntityManagerInViewInterceptor` called programmatically: `setEntityManagerFactory`, `preHandle(webRequest)` on a `ServletWebRequest` built from the current request in `RequestContextHolder`, and `afterCompletion(webRequest, null)` in a `finally` block, so no EntityManagerHolder stays bound. The view phase is plain code outside any transaction that records `TransactionSynchronizationManager.isActualTransactionActive()` (always false) and touches `order.getLines().size()` and each line's product. The mapping is a LAZY `@OneToMany` with no `@BatchSize`, no `@Fetch(SUBSELECT)` and no `hibernate.default_batch_fetch_size`, so batch fetching does not apply. SQL is counted separately for the service and view phases from the trace SQL events through `openInViewSqlCounter`. `osiv-off`: the reader loads order 1 (1 SELECT) and the view throws `LazyInitializationException` with 0 view SQL and 0 lines read. `osiv-on`: the interceptor keeps the EntityManager open and the view runs 1 hidden SELECT for 2 lines. `osiv-on-list`: the reader loads orders 1..10 in one query and the view runs 10 hidden SELECTs (one per order) for 20 lines. `fetch-join`: OSIV off, the reader runs `SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines WHERE o.id BETWEEN :from AND :to ORDER BY o.id` (1 SELECT, 10 orders, 20 lines) and the view reads all 20 lines with 0 SQL. Each experiment records OBSERVED notes for the service and view phases and a final checked note with `data.calculations`; "EntityManager left bound" is false everywhere.
+
+| Scenario | Kind | What PostgreSQL observed |
+| --- | --- | --- |
+| `osiv-off` | BREAK | OSIV off: `LazyInitializationException` in the view, service SQL 1, view SQL 0, lines read 0 |
+| `osiv-on` | COMPARE | OSIV on: the view runs 1 hidden SELECT for 2 lines, transaction active in view false |
+| `osiv-on-list` | COMPARE | OSIV on with 10 orders: the view runs 10 hidden SELECTs for 20 lines |
+| `fetch-join` | FIX | OSIV off with `LEFT JOIN FETCH` + `DISTINCT`: 10 orders and 20 lines in 1 service SQL, view SQL 0 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/open-in-view.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/open-in-view.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
