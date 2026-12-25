@@ -67,13 +67,19 @@ flowchart LR
 <!-- section:catalog -->
 ## Laboratuvar kataloğu
 
-| Alan | Durum |
+| Alan | Çalıştırılabilir lab’lar |
 | --- | --- |
-| Product CRUD | 🟢 Canlı. İngilizce ve Türkçe 14 çalıştırılabilir senaryo. |
-| Spring MVC, DTO eşleme, güvenlik ve kilitleme | 🟡 Product CRUD içinde ele alınıyor. |
-| Java, transaction, dağıtık sistemler ve üretim olayları | ⚪ Planlanıyor. |
+| Spring MVC ve CRUD | 🟢 Product CRUD (DTO eşleme, güvenlik ve sürüm çakışmaları dahil) |
+| Java Core | 🟢 Pass-by-value, String pool ve Integer cache, BigDecimal ile para hesabı, equals ve hashCode |
+| Koleksiyonlar | 🟢 HashMap’in iç yapısı, ArrayList kapasitesi |
+| Modern Java | 🟢 Stream pipeline, Java 21–25 özellikleri |
+| JVM ve eşzamanlılık | 🟢 İzole JVM’de OOM ve GC, race condition zaman çizelgesi, virtual ve platform thread karşılaştırması |
+| Spring Core | 🟢 Bean bağımlılık grafiği, self-invocation tuzağı, MapStruct’ın ürettiği kod, özel doğrulama |
+| JPA ve Hibernate | 🟢 Entity yaşam döngüsü, N+1 sorguları, dinamik sorgu oluşturucu |
+| Transaction ve kilitleme | 🟢 Propagation, isolation, rollback kuralları, optimistic locking |
+| Güvenlik mühendisliği, arka plan işleri, önbellek, dağıtık sistemler ve üretim olayları | ⚪ Planlanıyor |
 
-**İstek yaşam döngüsü müfredatı** · `█░░░░░░░░░░` · Faz 1’de çalıştırılabilir bir lab var. Faz ve issue durumları için [kataloğa](docs/LABORATORY_CATALOG.tr.md) ve [yol haritasına](https://github.com/unknown1fsh/java-deep-lab/issues/32) bak.
+**23 lab ve 116 çalıştırılabilir senaryo**, tamamı İngilizce ve Türkçe. Veritabanı ve Transaction fazı devam ediyor. Tüm senaryolar için [kataloğa](docs/LABORATORY_CATALOG.tr.md), faz ve issue durumları için [yol haritasına](https://github.com/unknown1fsh/java-deep-lab/issues/32) bak.
 
 <!-- section:setup -->
 ## Hızlı başlangıç
@@ -106,7 +112,7 @@ Tarayıcıda [http://127.0.0.1:5173](http://127.0.0.1:5173) adresini aç. Ayrın
 
 **Demo hesapları neler?** Yerel eğitim profili `admin`, `manager`, `customer` ve `auditor` hesaplarını oluşturur. Sentetik parola `DeepLab!2026`.
 
-**Bu profili herkese açık sunucuda çalıştırabilir miyim?** `education` profilini yerel eğitim için kullan. Herkese açık demo [#37](https://github.com/unknown1fsh/java-deep-lab/issues/37) kapsamında takip ediliyor.
+**Bu profili herkese açık sunucuda çalıştırabilir miyim?** `education` profilini yerel eğitim için kullan. [javadeeplab.dev](https://javadeeplab.dev) adresindeki canlı demo, güvenliği sıkılaştırılmış `public-demo` profilini kullanır.
 
 <!-- section:contribute -->
 ## Katkı
