@@ -1,0 +1,418 @@
+{
+  "id": "transaction-isolation",
+  "title": "Transaction Isolation Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run nine experiments with two JDBC connections A and B on PostgreSQL MVCC and see each classic anomaly next to the isolation level that prevents it: dirty read, non-repeatable read, phantom read, lost update and write skew. Each experiment seeds rows in lab_iso_account under its own UUID run id, sets autoCommit false and an isolation level on both connections and interleaves their steps in a fixed order on one thread, so there are no threads and no latches. PostgreSQL treats READ UNCOMMITTED as READ COMMITTED, so dirty-read still reads 100; READ COMMITTED lets the second read change (100 to 200), lets a committed INSERT become a phantom (2 to 3) and loses an update (120); REPEATABLE READ keeps both reads (100), blocks the phantom (2), aborts a stale UPDATE with SQLSTATE 40001 (110) but still allows write skew (0 doctors on call); and SERIALIZABLE aborts write skew with SQLSTATE 40001 so one doctor stays on call. Every run deletes its rows again and checks the observed values against PostgreSQL's documented semantics.",
+  "prerequisites": [
+    "Transactions: commit, rollback and what isolation means for concurrent readers and writers",
+    "PostgreSQL MVCC: each transaction reads a snapshot of the rows committed before that snapshot was taken",
+    "JDBC basics: connections, autoCommit false, setTransactionIsolation and commit or rollback",
+    "Reading a trace: every step is an OBSERVED note on the timeline and the Calculations tab lists the checked facts"
+  ],
+  "learningObjectives": [
+    "Explain how PostgreSQL MVCC prevents dirty reads even when a connection asks for READ UNCOMMITTED.",
+    "Compare READ COMMITTED, REPEATABLE READ and SERIALIZABLE for non-repeatable reads, phantom reads, lost updates and write skew.",
+    "Read SQLSTATE 40001 and explain why REPEATABLE READ aborts a stale UPDATE while SERIALIZABLE also aborts write skew at commit.",
+    "Describe how two connections interleaved in a fixed order on one thread reproduce an anomaly deterministically without threads or latches."
+  ],
+  "theoryContent": [
+    {
+      "title": "MVCC and the four isolation levels",
+      "body": "PostgreSQL uses multiversion concurrency control (MVCC): an UPDATE writes a new version of the row and an older version stays available to transactions whose snapshot predates the commit, so plain readers never block writers and writers never block readers. A connection asks for one of four JDBC isolation levels, but PostgreSQL maps them to three behaviours. READ UNCOMMITTED is accepted and silently treated as READ COMMITTED, so uncommitted rows are never visible. READ COMMITTED takes a new snapshot for every statement, so each SELECT sees everything committed before that statement started. REPEATABLE READ takes one snapshot at the first statement of the transaction and uses it for the whole transaction; because PostgreSQL implements it as snapshot isolation, it prevents non-repeatable reads and phantom reads, which is stronger than the SQL standard requires. SERIALIZABLE adds serializable snapshot isolation (SSI): it tracks read/write dependencies between concurrent transactions and aborts one with SQLSTATE 40001 when the dependencies form a cycle that has no serial equivalent. A stale UPDATE at REPEATABLE READ also raises 40001 because the row version changed after the snapshot."
+    },
+    {
+      "title": "Dirty reads, non-repeatable reads and phantom reads",
+      "body": "A dirty read is reading a row another transaction wrote but has not committed. PostgreSQL never allows it: MVCC keeps uncommitted versions private and READ UNCOMMITTED behaves like READ COMMITTED, so the dirty-read experiment has B update 100 to 500 without committing and A at READ UNCOMMITTED still reads 100. A non-repeatable read is reading a row twice in one transaction and getting a different committed value the second time: at READ COMMITTED, A reads 100, B updates to 200 and commits, and A's second read sees 200; at REPEATABLE READ, A's second read still sees its snapshot value 100. A phantom read is running the same query twice and getting a new row the second time: at READ COMMITTED, A counts 2 rows with balance above 50, B inserts a third matching row and commits, and A's second count returns 3; at REPEATABLE READ, the second count is still 2. Each experiment runs all A and B steps in a fixed order on one thread and lets A commit before B touches any row A changed, so B never blocks on a row lock and the outcome is deterministic."
+    },
+    {
+      "title": "Lost update",
+      "body": "A lost update happens when two transactions read the same value, compute a new value from it and both write the result, so the second write overwrites the first. In the lab the balance starts at 100, both connections read 100, A writes 100 + 10 = 110 and commits before B writes, and B then writes its stale read 100 + 20 = 120. At READ COMMITTED PostgreSQL locks the current row 110 and lets B overwrite it with 120 without an error, so A's +10 is lost. At REPEATABLE READ the UPDATE of B checks whether the row is still the version from B's snapshot; because A committed 110 after that snapshot, PostgreSQL rejects the statement with SQLSTATE 40001 (could not serialize access due to concurrent update) and B rolls back, leaving the final balance 110. An atomic UPDATE balance = balance + 20 or SELECT FOR UPDATE avoids the lost update at READ COMMITTED, and a retry loop handles 40001 at REPEATABLE READ."
+    },
+    {
+      "title": "Write skew and SERIALIZABLE",
+      "body": "Write skew is an anomaly where two transactions each read a set of rows, make a decision from what they read, and write different rows: neither write conflicts with the other, yet together they break an invariant that spans the rows they read. The lab seeds two doctors, alice and bob, both with on_call true, and the rule is that at least one doctor must stay on call. Both transactions count 2 on-call doctors, A sets alice off call and commits, then B sets bob off call and commits. At REPEATABLE READ snapshot isolation allows both commits because the rows and the writes differ, so the final on-call count is 0. At SERIALIZABLE PostgreSQL tracks the read/write dependencies: A read the on-call rows and wrote alice, B read the on-call rows and wrote bob, forming a cycle. A commits, and PostgreSQL aborts B with SQLSTATE 40001 either on the UPDATE or on the COMMIT, so B rolls back and the final on-call count is 1. Production code must retry transactions aborted with 40001 or serialize the check with explicit row locks."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "dirty-read",
+      "title": "READ UNCOMMITTED still reads 100 because PostgreSQL uses READ COMMITTED",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Connection A starts at READ UNCOMMITTED and connection B updates alice from 100 to 500 without committing. A reads the same row and gets 100 because PostgreSQL treats READ UNCOMMITTED as READ COMMITTED and MVCC hides uncommitted versions. B rolls back and A commits. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level READ UNCOMMITTED, B isolation level READ COMMITTED, A read 100, anomaly observed false, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A at READ UNCOMMITTED and B at READ COMMITTED, B updates the balance without committing and A reads it",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/dirty-read",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "B updated alice from 100 to 500 without committing, yet A at READ UNCOMMITTED still read 100. No dirty read happened.",
+        "why": "PostgreSQL accepts the READ UNCOMMITTED isolation level but runs the transaction at READ COMMITTED, and MVCC never lets a statement see uncommitted rows. A dirty read is impossible on PostgreSQL; a database that really implements READ UNCOMMITTED would return 500.",
+        "underTheHood": "The service seeds alice with balance 100 under a fresh UUID run id, opens A and B from the application DataSource and sets autoCommit false. A is set to READ UNCOMMITTED and B to READ COMMITTED. B runs UPDATE lab_iso_account SET balance = ? WHERE run_id = ? AND owner = ? with 500 inside its open transaction and does not commit. A runs SELECT balance for the same row: MVCC returns the last committed version 100 without waiting for B. B rolls back, A commits, the service restores both connections, closes them and deletes the run rows.",
+        "alternative": "On a database that really implements READ UNCOMMITTED the same order would return 500 and show the dirty read. PostgreSQL does not need a fix because READ COMMITTED already prevents it; the experiment shows why the level name is accepted while its anomaly is not.",
+        "productionRisk": "Code written for a database with real READ UNCOMMITTED and relying on seeing uncommitted rows will behave differently on PostgreSQL. More generally, verify isolation assumptions against the real engine, because databases map the same level name to different behaviour.",
+        "interviewAngle": "Why does PostgreSQL never have dirty reads, even when a connection asks for READ UNCOMMITTED?"
+      }
+    },
+    {
+      "id": "non-repeatable-read-committed",
+      "title": "READ COMMITTED lets the second read change from 100 to 200",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Both connections run at READ COMMITTED. A reads alice 100, B updates the balance to 200 and commits, and A reads the same row again and gets 200. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level READ COMMITTED, B isolation level READ COMMITTED, A first read 100, A second read 200, anomaly observed true, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A and B at READ COMMITTED, A reads 100, B updates to 200 and commits, A reads again",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/non-repeatable-read-committed",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A at READ COMMITTED read 100, B committed 200, and the second read of A returned 200: the same row changed inside one transaction.",
+        "why": "At READ COMMITTED every statement takes a fresh snapshot of committed data. The UPDATE and COMMIT of B make 200 visible immediately, so the next SELECT of A sees the new committed version. This is a non-repeatable read.",
+        "underTheHood": "Both connections run at READ COMMITTED. A reads alice 100. B updates alice to 200 and commits; A holds no lock because a plain SELECT does not block writers in PostgreSQL. A reads again in the same transaction: the second statement takes a new snapshot and returns 200. A commits, both connections are restored and closed, and the run rows are deleted.",
+        "alternative": "Running A at REPEATABLE READ keeps one snapshot for the whole transaction, so the second read stays 100 and the anomaly disappears.",
+        "productionRisk": "A service that reads the same row twice in one READ COMMITTED transaction, for example to compare a balance before and after an update, can see inconsistent values. Use REPEATABLE READ when a transaction needs a stable view, or read once and validate with a conditional UPDATE.",
+        "interviewAngle": "What is a non-repeatable read and which isolation level prevents it?"
+      }
+    },
+    {
+      "id": "non-repeatable-read-repeatable",
+      "title": "REPEATABLE READ keeps the second read at 100",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "A runs at REPEATABLE READ and B at READ COMMITTED, with the same steps as the previous experiment. A reads 100, B updates the balance to 200 and commits, and A's second read still returns 100 from its transaction snapshot. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level REPEATABLE READ, B isolation level READ COMMITTED, A first read 100, A second read 100, anomaly observed false, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A at REPEATABLE READ and B at READ COMMITTED, A reads 100, B updates to 200 and commits, A reads again",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/non-repeatable-read-repeatable",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A at REPEATABLE READ read 100 twice even though B committed 200 between the two reads.",
+        "why": "REPEATABLE READ takes a snapshot at the first statement of the transaction and every statement uses it. The committed UPDATE of B is invisible to the snapshot of A, so the second read still returns 100.",
+        "underTheHood": "A is opened at REPEATABLE READ and its first SELECT establishes the snapshot. B at READ COMMITTED updates alice to 200 and commits without blocking because A only read. The second SELECT of A reads from its own snapshot and returns 100. A commits, connections are restored and closed, and the run rows are deleted.",
+        "alternative": "READ COMMITTED would return 200 on the second read. If the transaction also writes based on what it read, note that the stale write later fails with SQLSTATE 40001 instead of silently losing an update.",
+        "productionRisk": "REPEATABLE READ gives consistent reads, but an UPDATE based on old data can fail with serialization errors, so callers need retry handling. Holding a long snapshot also delays vacuum cleanup of old row versions.",
+        "interviewAngle": "How does PostgreSQL implement REPEATABLE READ, and why does the second read stay 100?"
+      }
+    },
+    {
+      "id": "phantom-read-committed",
+      "title": "READ COMMITTED lets a committed INSERT appear as a phantom row",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Both connections run at READ COMMITTED. The seed gives this run two rows with balance above 50 (alice 100 and bob 80). A counts 2, B inserts carol with balance 60 and commits, and A counts again and gets 3. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level READ COMMITTED, B isolation level READ COMMITTED, A first count 2, A second count 3, anomaly observed true, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A and B at READ COMMITTED, A counts rows with balance above 50, B inserts a matching row and commits, A counts again",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/phantom-read-committed",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A at READ COMMITTED counted 2 rows with balance above 50, B committed a new matching row, and the second count of A returned 3.",
+        "why": "READ COMMITTED takes a new snapshot per statement. The committed INSERT of B becomes visible to the second SELECT of A, so a row that did not exist in the first result set appears: a phantom read.",
+        "underTheHood": "The seed inserts alice 100 and bob 80 for the run id. A counts rows with balance > 50 and gets 2. B inserts carol with balance 60 and commits. A counts again with a fresh snapshot and gets 3. A commits, the connections are restored and closed, and the run rows are deleted.",
+        "alternative": "A at REPEATABLE READ keeps its first snapshot, so both counts return 2; PostgreSQL snapshot isolation prevents phantoms at REPEATABLE READ too.",
+        "productionRisk": "A report that counts rows twice in one READ COMMITTED transaction can get two different totals. Bracket multi-statement reads that must agree in REPEATABLE READ, or combine them into one statement.",
+        "interviewAngle": "What is a phantom read, and does PostgreSQL REPEATABLE READ prevent it?"
+      }
+    },
+    {
+      "id": "phantom-read-repeatable",
+      "title": "REPEATABLE READ prevents the phantom row",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "A runs at REPEATABLE READ and B at READ COMMITTED, with the same steps as the previous experiment. A counts 2 rows with balance above 50, B inserts carol with balance 60 and commits, and A's second count still returns 2 from its transaction snapshot. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level REPEATABLE READ, B isolation level READ COMMITTED, A first count 2, A second count 2, anomaly observed false, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A at REPEATABLE READ and B at READ COMMITTED, A counts matching rows, B inserts one and commits, A counts again",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/phantom-read-repeatable",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both counts of A at REPEATABLE READ returned 2 even though B committed a new row with balance 60 between them.",
+        "why": "PostgreSQL implements REPEATABLE READ as snapshot isolation: every statement in the transaction reads the same snapshot, so the committed INSERT of B is outside it and no phantom appears.",
+        "underTheHood": "A at REPEATABLE READ counts 2 rows above 50 and fixes its snapshot. B at READ COMMITTED inserts carol with balance 60 and commits. The second count of A still sees the 2 rows from its snapshot. A commits, connections are restored and closed, and the run rows are deleted.",
+        "alternative": "READ COMMITTED would count 3 on the second query. At READ COMMITTED a single query with a range predicate returns one consistent result, so combining the two reads into one SELECT also avoids the phantom.",
+        "productionRisk": "Snapshot isolation prevents phantoms in your reads, but two transactions can still break an invariant across different rows (write skew), which needs SERIALIZABLE. Long-running REPEATABLE READ transactions also keep old row versions alive.",
+        "interviewAngle": "Why does PostgreSQL REPEATABLE READ prevent phantom reads when the SQL standard allows them?"
+      }
+    },
+    {
+      "id": "lost-update-committed",
+      "title": "READ COMMITTED loses A's +10 when B writes its stale 100 + 20",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Both connections run at READ COMMITTED and the balance starts at 100. A and B both read 100, A updates the balance to 100 + 10 = 110 and commits, and B then writes its read value + 20 = 120 and commits. The final balance is 120, so A's +10 is lost with no error. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level READ COMMITTED, B isolation level READ COMMITTED, A read 100, B read 100, final balance 120, anomaly observed true, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A and B at READ COMMITTED, both read 100, A writes 110 and commits, B writes 120 and commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/lost-update-committed",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both transactions read 100; A wrote 110 and committed, then B wrote 120 from its stale read and committed, so the final balance is 120 and the +10 of A is lost.",
+        "why": "At READ COMMITTED the UPDATE of B does not compare the value it read earlier. B writes an absolute value computed from the stale 100, overwriting the committed 110, so the last writer wins and the first update is lost.",
+        "underTheHood": "Both connections run at READ COMMITTED. A reads alice 100 and B reads alice 100. A updates alice to 100 + 10 = 110 and commits before B writes, so B never waits for a lock. B updates alice to its stale read 100 + 20 = 120; PostgreSQL locks the current row 110 and sets it to 120, and B commits. The final balance read after both commits is 120. Connections are restored and closed and the run rows are deleted.",
+        "alternative": "REPEATABLE READ makes the stale UPDATE of B fail with SQLSTATE 40001; a conditional UPDATE (SET balance = balance + 20) or SELECT FOR UPDATE also prevents the lost update at READ COMMITTED.",
+        "productionRisk": "Read-modify-write in application code under READ COMMITTED loses concurrent updates without any error. Prefer atomic SQL expressions like balance = balance + ?, pessimistic locking with SELECT FOR UPDATE, or optimistic locking with a version column.",
+        "interviewAngle": "How does a lost update happen at READ COMMITTED, and how would you prevent it?"
+      }
+    },
+    {
+      "id": "lost-update-repeatable",
+      "title": "REPEATABLE READ aborts B with SQLSTATE 40001 and keeps 110",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Both connections run at REPEATABLE READ with the same steps as the previous experiment. A and B both read 100, A writes 110 and commits, and B's UPDATE fails with SQLSTATE 40001 (could not serialize access due to concurrent update) because the row changed after B's snapshot. B rolls back and the final balance is 110. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level REPEATABLE READ, B isolation level REPEATABLE READ, A read 100, B read 100, final balance 110, anomaly observed false, SQLSTATE 40001 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A and B at REPEATABLE READ, both read 100, A writes 110 and commits, B's UPDATE 120 fails with 40001 and rolls back",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/lost-update-repeatable",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The UPDATE of B failed with SQLSTATE 40001 and rolled back, so the final balance stayed 110 and the +10 of A was kept.",
+        "why": "At REPEATABLE READ PostgreSQL checks whether the row B is updating is still the version from the snapshot of B. A committed 110 after that snapshot, so the UPDATE is rejected with could not serialize access due to concurrent update instead of silently overwriting A.",
+        "underTheHood": "Both connections run at REPEATABLE READ. A and B both read 100. A updates alice to 110 and commits. When B runs UPDATE alice SET balance = ? with 120, PostgreSQL sees the row changed since the snapshot of B and raises SQLSTATE 40001 without waiting because A already committed. The service catches the SQLException, reads SQLSTATE 40001, B rolls back, and the final balance read afterwards is 110. Connections are restored and closed and the run rows are deleted.",
+        "alternative": "An atomic UPDATE balance = balance + 20 at READ COMMITTED avoids the error and keeps both updates; a retry loop around the REPEATABLE READ transaction is the standard way to handle 40001 in production.",
+        "productionRisk": "REPEATABLE READ converts silent lost updates into serialization errors, which is safer but shifts work to the application: without retry logic, user requests fail with 40001. Keep transactions short and retry on 40001.",
+        "interviewAngle": "Why does a stale UPDATE fail with 40001 at REPEATABLE READ instead of overwriting the row?"
+      }
+    },
+    {
+      "id": "write-skew-repeatable",
+      "title": "REPEATABLE READ allows both doctors to go off call",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The seed gives this run two doctors, alice and bob, both with on_call true. Both connections run at REPEATABLE READ. Each transaction counts 2 doctors on call, A sets alice off call and commits, then B sets bob off call and commits. Both commits succeed and the final on-call count is 0, so the rule that at least one doctor stays on call is broken by write skew. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level REPEATABLE READ, B isolation level REPEATABLE READ, A on-call count 2, B on-call count 2, final on-call count 0, anomaly observed true, SQLSTATE none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A and B at REPEATABLE READ, both count 2 doctors on call, A sets alice off call and commits, B sets bob off call and commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/write-skew-repeatable",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both doctors were on call; both transactions counted 2, each set its own doctor off call and both commits succeeded, so the final on-call count is 0.",
+        "why": "Each transaction read both rows but wrote a different row. At REPEATABLE READ the two writes do not conflict, so snapshot isolation allows both commits even though together they break the rule that at least one doctor must stay on call. This is write skew.",
+        "underTheHood": "The seed inserts alice and bob with on_call true. Both connections run at REPEATABLE READ. A counts 2 on-call doctors, B counts 2, A updates alice to on_call false and commits before B writes. B updates bob to on_call false and commits; the rows are different and the snapshot of B still shows bob on call, so PostgreSQL accepts both. The final on-call count read after both commits is 0. Connections are restored and closed and the run rows are deleted.",
+        "alternative": "SERIALIZABLE detects the read/write cycle and aborts one transaction with 40001 so one doctor stays on call. SELECT FOR UPDATE on both rows or a materialized constraint row would also serialize the check.",
+        "productionRisk": "Write skew breaks invariants that span rows, such as on-call coverage, double-booking or balance sums, and REPEATABLE READ does not stop it. Use SERIALIZABLE with retries, lock the rows the invariant depends on, or enforce the rule in the schema.",
+        "interviewAngle": "What is write skew and why does REPEATABLE READ allow it?"
+      }
+    },
+    {
+      "id": "write-skew-serializable",
+      "title": "SERIALIZABLE aborts B with SQLSTATE 40001 and keeps one doctor on call",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Both connections run at SERIALIZABLE with the same two-doctor steps as the previous experiment. Each transaction counts 2 doctors on call, A sets alice off call and commits, and B sets bob off call and then commits; B fails with SQLSTATE 40001 either on its UPDATE or on its COMMIT, caught in both places. B rolls back and the final on-call count is 1. The trace records one OBSERVED note per step and a final checked note whose Calculations tab checks A isolation level SERIALIZABLE, B isolation level SERIALIZABLE, A on-call count 2, B on-call count 2, final on-call count 1, anomaly observed false, SQLSTATE 40001 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "open A and B at SERIALIZABLE, both count 2 doctors on call, A sets alice off call and commits, B fails with 40001 on UPDATE or COMMIT and rolls back",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/isolation/write-skew-serializable",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "At SERIALIZABLE A committed and B failed with SQLSTATE 40001 on its UPDATE or COMMIT, so the final on-call count is 1.",
+        "why": "PostgreSQL SERIALIZABLE uses serializable snapshot isolation: it tracks read/write dependencies and aborts a transaction when they form a dangerous cycle. A read the on-call rows and wrote alice, B read them and wrote bob, so one of them must abort to keep an equivalent serial order.",
+        "underTheHood": "Both connections run at SERIALIZABLE. A counts 2, B counts 2, A sets alice off call and commits. B sets bob off call and then tries to commit. PostgreSQL detects the rw-antidependency cycle between A and B and raises SQLSTATE 40001 either on the UPDATE or on the COMMIT. The service catches both places, reads the SQLSTATE from the SQLException, B rolls back, and the final on-call count read afterwards is 1. Connections are restored and closed and the run rows are deleted.",
+        "alternative": "REPEATABLE READ lets both transactions commit and produces write skew (0 on call). SERIALIZABLE gives correctness but applications must retry aborted transactions on 40001; a retried run sees the committed state and fails the on-call check.",
+        "productionRisk": "SERIALIZABLE can abort transactions that did not touch the same rows, especially under high concurrency, so every caller needs bounded retry logic. It is the strongest isolation PostgreSQL offers and the right choice for multi-row invariants.",
+        "interviewAngle": "How does SERIALIZABLE detect write skew, and where can the 40001 error be raised?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every run gets a fresh UUID run id, seeds rows into lab_iso_account with separate auto-commit statements, opens two JDBC connections A and B from the application DataSource, sets autoCommit false and the isolation levels from the experiment table on each and runs their steps in a fixed order on one thread (no threads, no latches), always letting A commit or roll back before B touches a row A changed so B never waits for a row lock. In a finally block both connections are rolled back, restored to their original isolation and autoCommit before being closed (try-with-resources), and the run id rows are deleted. Each experiment records one OBSERVED NOTE per step with data.isolationStep equal to the connection that ran it, whose className is com.javadeeplab.database.isolation.service.impl.TransactionIsolationLabServiceImpl and whose methodName is the experiment method (dirtyRead, nonRepeatableReadCommitted, nonRepeatableReadRepeatable, phantomReadCommitted, phantomReadRepeatable, lostUpdateCommitted, lostUpdateRepeatable, writeSkewRepeatable, writeSkewSerializable), followed by a final OBSERVED NOTE with data.calculations, each row {expression, type, value, expected, exact}, exact only when the observed value equals the expected one, and every experiment ends with rows left after cleanup 0. dirty-read checks A isolation level READ UNCOMMITTED, B isolation level READ COMMITTED, A read 100, anomaly observed false, SQLSTATE none; non-repeatable-read-committed checks A isolation level READ COMMITTED, B isolation level READ COMMITTED, A first read 100, A second read 200, anomaly observed true, SQLSTATE none; non-repeatable-read-repeatable checks A isolation level REPEATABLE READ, B isolation level READ COMMITTED, A first read 100, A second read 100, anomaly observed false, SQLSTATE none; phantom-read-committed checks A isolation level READ COMMITTED, B isolation level READ COMMITTED, A first count 2, A second count 3, anomaly observed true, SQLSTATE none; phantom-read-repeatable checks A isolation level REPEATABLE READ, B isolation level READ COMMITTED, A first count 2, A second count 2, anomaly observed false, SQLSTATE none; lost-update-committed checks A isolation level READ COMMITTED, B isolation level READ COMMITTED, A read 100, B read 100, final balance 120, anomaly observed true, SQLSTATE none; lost-update-repeatable checks A isolation level REPEATABLE READ, B isolation level REPEATABLE READ, A read 100, B read 100, final balance 110, anomaly observed false, SQLSTATE 40001; write-skew-repeatable checks A isolation level REPEATABLE READ, B isolation level REPEATABLE READ, A on-call count 2, B on-call count 2, final on-call count 0, anomaly observed true, SQLSTATE none; write-skew-serializable checks A isolation level SERIALIZABLE, B isolation level SERIALIZABLE, A on-call count 2, B on-call count 2, final on-call count 1, anomaly observed false, SQLSTATE 40001. The checked note status is SUCCESS when all rows are exact and INFO otherwise. No lab_iso_account row is left behind.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.isolation.model.TransactionIsolationExperiment",
+    "com.javadeeplab.database.isolation.dto.TransactionIsolationLabResult",
+    "com.javadeeplab.database.isolation.controller.TransactionIsolationLabController",
+    "com.javadeeplab.database.isolation.service.TransactionIsolationLabService",
+    "com.javadeeplab.database.isolation.service.impl.TransactionIsolationLabServiceImpl"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What are dirty read, non-repeatable read and phantom read?",
+      "answer": "A dirty read reads data another transaction has not committed yet. A non-repeatable read reads the same row twice in one transaction and gets different committed values. A phantom read runs the same query twice and gets a new row the second time. PostgreSQL prevents dirty reads at every level (READ UNCOMMITTED behaves like READ COMMITTED), prevents non-repeatable and phantom reads at REPEATABLE READ, and adds serializable snapshot isolation at SERIALIZABLE.",
+      "followUps": [
+        "Which of these anomalies can happen at READ COMMITTED?",
+        "Why does PostgreSQL READ UNCOMMITTED not allow dirty reads?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How does a lost update happen at READ COMMITTED and how is it prevented at REPEATABLE READ?",
+      "answer": "Both transactions read 100. A writes 110 and commits. B writes its stale 100 + 20 = 120 and commits; at READ COMMITTED PostgreSQL locks the latest row 110 and lets B overwrite it with 120, so A's update is lost with no error. At REPEATABLE READ the UPDATE of B checks the row version against B's snapshot, sees that A committed a newer version, and fails with SQLSTATE 40001 (could not serialize access due to concurrent update), so B rolls back and 110 stays. An atomic UPDATE balance = balance + ? or SELECT FOR UPDATE prevents it at READ COMMITTED, and applications should retry 40001.",
+      "followUps": [
+        "Why does B's UPDATE fail with 40001 instead of waiting at REPEATABLE READ?",
+        "How would optimistic locking with a version column prevent the lost update?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "What is write skew, why does REPEATABLE READ allow it, and how does SERIALIZABLE stop it?",
+      "answer": "Write skew happens when two transactions read overlapping rows, decide differently and write different rows, so neither write conflicts yet together they break an invariant: alice and bob are both on call, both transactions count 2, A sets alice off and B sets bob off, and both commits succeed leaving 0 doctors on call. REPEATABLE READ is snapshot isolation and only checks write-write conflicts on the same row, so it allows both commits. SERIALIZABLE uses serializable snapshot isolation, tracks read/write antidependencies and aborts one transaction with SQLSTATE 40001 on its UPDATE or COMMIT when the dependencies form a cycle, leaving one doctor on call. In production, SERIALIZABLE needs bounded retry logic or explicit row locks on the rows the invariant depends on.",
+      "followUps": [
+        "When can PostgreSQL raise the SERIALIZABLE 40001 error, and how should the application react?",
+        "How would SELECT FOR UPDATE on both rows prevent write skew at REPEATABLE READ?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the anomaly flag",
+      "description": "For each of the nine experiments, does the anomaly happen (anomaly observed true) or not, and what SQLSTATE does B get?",
+      "hint": "PostgreSQL runs READ UNCOMMITTED as READ COMMITTED; REPEATABLE READ is snapshot isolation; SERIALIZABLE adds cycle detection.",
+      "solution": "dirty-read: false, none. non-repeatable-read-committed: true, none. non-repeatable-read-repeatable: false, none. phantom-read-committed: true, none. phantom-read-repeatable: false, none. lost-update-committed: true, none. lost-update-repeatable: false, 40001. write-skew-repeatable: true, none. write-skew-serializable: false, 40001."
+    },
+    {
+      "title": "Compare the two 40001 failures",
+      "description": "Both lost-update-repeatable and write-skew-serializable end with SQLSTATE 40001, but they fail for different reasons. Where is the error raised in each experiment and what conflict does PostgreSQL detect?",
+      "hint": "A stale row version is a write-write conflict checked during UPDATE; write skew is a read/write cycle checked by SSI.",
+      "solution": "In lost-update-repeatable both transactions update the same row alice; B's UPDATE sees the row version changed after B's snapshot and fails immediately with 40001. In write-skew-serializable A and B each write a different row (alice and bob), so no write-write conflict exists; SSI detects the read/write antidependency cycle (both read the on-call rows, each wrote one of them) and raises 40001 on B's UPDATE or on B's COMMIT."
+    }
+  ],
+  "estimatedDuration": "30 min",
+  "completionCriteria": [
+    "Explain why PostgreSQL has no dirty reads even at READ UNCOMMITTED.",
+    "Compare READ COMMITTED and REPEATABLE READ for non-repeatable reads, phantom reads and lost updates.",
+    "Explain why REPEATABLE READ allows write skew and how SERIALIZABLE stops it with SQLSTATE 40001.",
+    "Describe how the lab runs two connections on one thread deterministically without latches and cleans up its rows."
+  ],
+  "resettable": false
+}

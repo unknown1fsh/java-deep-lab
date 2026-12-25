@@ -86,5 +86,7 @@
   "/groups/9/modules/2/title": "Dinamik Specifications",
   "/groups/9/modules/2/description": "Dinamik sorgu oluşturucu: gerçek PostgreSQL üzerinde filtre ağaçları, alan izin listesi, Spring Data JPA Specifications, Page ve Slice sayımları ve EXPLAIN planları",
   "/groups/9/modules/3/title": "Transaction Yayılımı",
-  "/groups/9/modules/3/description": "Transaction yayılımı: gerçek proxy'ler üzerinden Spring @Transactional yayılım türlerinin yedisi, PostgreSQL üzerinde rollback sonuçları, JDBC savepoint'leri ve kontrol edilen olgular"
+  "/groups/9/modules/3/description": "Transaction yayılımı: gerçek proxy'ler üzerinden Spring @Transactional yayılım türlerinin yedisi, PostgreSQL üzerinde rollback sonuçları, JDBC savepoint'leri ve kontrol edilen olgular",
+  "/groups/9/modules/4/title": "Transaction İzolasyonu",
+  "/groups/9/modules/4/description": "Transaction izolasyonu: PostgreSQL MVCC üzerinde kirli okuma, tekrarlanamayan okuma, hayalet okuma, kaybolan güncelleme ve yazma sapması; READ COMMITTED, REPEATABLE READ ve SERIALIZABLE ile kontrol edilen olgular"
 }

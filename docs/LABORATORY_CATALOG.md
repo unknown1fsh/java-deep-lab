@@ -273,6 +273,24 @@ TX-01 runs Spring's seven `@Transactional` propagation types through real Spring
 
 See the [definition](../backend/src/main/resources/laboratories/labs/transaction-propagation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/transaction-propagation.tr.json).
 
+## Transaction Isolation Lab (Database)
+
+TX-02 runs nine isolation experiments on PostgreSQL 18 MVCC with two JDBC connections, `A` and `B`, opened from the application `DataSource` and interleaved in a fixed order on one thread (no threads, no latches): both connections use `autoCommit(false)` and the experiment's isolation level, `A` commits or rolls back before `B` touches any row `A` changed so `B` never waits for a row lock, and in a `finally` block both connections are rolled back, restored to their original isolation level and auto-commit mode and closed (try-with-resources) while the run id rows are deleted. Rows live in the new lab-only `lab_iso_account` table (Flyway `V9`, indexed on `run_id`, columns `id`, `run_id`, `owner`, `balance`, `on_call`), seeded with separate auto-commit statements under a fresh UUID run id. Each experiment records one `OBSERVED` note per step (`A reads 100`, `B commits`, ...) with `data.isolationStep`, plus a final `OBSERVED` note with `data.calculations` checked against PostgreSQL's documented isolation semantics; SQLSTATE is read from `SQLException.getSQLState()` walking the cause chain and reported as `none` when nothing failed.
+
+| Scenario | Kind | What PostgreSQL MVCC observed |
+| --- | --- | --- |
+| `dirty-read` | COMPARE | `A` at READ UNCOMMITTED, `B` updates 100 to 500 without committing: `A` still reads 100, no dirty read, `SQLSTATE none` |
+| `non-repeatable-read-committed` | BREAK | READ COMMITTED: `A` reads 100, `B` commits 200, second read 200: anomaly observed |
+| `non-repeatable-read-repeatable` | FIX | REPEATABLE READ: `A` reads 100 twice: anomaly prevented |
+| `phantom-read-committed` | BREAK | READ COMMITTED: `A` counts 2 rows above 50, `B` inserts and commits a third, second count 3: phantom |
+| `phantom-read-repeatable` | FIX | REPEATABLE READ: second count stays 2: phantom prevented |
+| `lost-update-committed` | BREAK | READ COMMITTED: both read 100, `A` commits 110, `B` writes 120: final 120, `A`'s +10 lost |
+| `lost-update-repeatable` | FIX | REPEATABLE READ: `B`'s UPDATE fails with SQLSTATE 40001, rolls back: final 110 |
+| `write-skew-repeatable` | BREAK | REPEATABLE READ: both doctors count 2, each sets itself off call, both commit: final on-call count 0 |
+| `write-skew-serializable` | FIX | SERIALIZABLE: `B` fails with SQLSTATE 40001 on UPDATE or COMMIT: final on-call count 1 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/transaction-isolation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/transaction-isolation.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
