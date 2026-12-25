@@ -291,6 +291,23 @@ TX-02 runs nine isolation experiments on PostgreSQL 18 MVCC with two JDBC connec
 
 See the [definition](../backend/src/main/resources/laboratories/labs/transaction-isolation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/transaction-isolation.tr.json).
 
+## Transaction Rollback Rules Lab (Database)
+
+TX-03 runs eight rollback-rule experiments through real Spring `@Transactional` proxies on PostgreSQL. Each experiment opens a fresh child context (closed in try-with-resources) with a `DataSourceTransactionManager` on the application `DataSource` and proxied demo beans: `RollbackTxBean` for the single-method experiments and `RollbackOuterBean` plus `RollbackInnerBean` for `unexpected-rollback`, where the inner bean is injected so the call crosses its proxy. Rows go to the existing lab-only `lab_tx_event` table (Flyway `V8`, indexed on `run_id`) under a fresh UUID run id: single-method experiments write one row labeled with the experiment slug, and `unexpected-rollback` writes rows labeled `outer` and `inner`. A `TransactionSynchronization` registered on the active transaction records `afterCompletion(int status)` and reports `transaction rolled back` true only for `STATUS_ROLLED_BACK`. After the proxied calls finish the service reads the surviving labels, always deletes the run id rows in a `finally` block and checks the observed outcome against Spring's documented rollback rules. Every experiment records one `OBSERVED` note on `TransactionRollbackLabServiceImpl` with `data.rollback` plus the checked facts in the Calculations tab.
+
+| Scenario | Kind | What the real transaction observed |
+| --- | --- | --- |
+| `runtime-exception` | HAPPY | `IllegalStateException` leaves the proxy: the default rule rolls back, 0 rows |
+| `checked-exception` | BREAK | checked `LabCheckedException` leaves the proxy: the default rule COMMITS, 1 row (`checked-exception`) |
+| `rollback-for` | FIX | `rollbackFor = LabCheckedException.class` makes the checked exception roll back: 0 rows |
+| `no-rollback-for` | COMPARE | `noRollbackFor = IllegalArgumentException.class` makes the runtime exception commit: 1 row (`no-rollback-for`) |
+| `caught-inside` | BREAK | `IllegalStateException` is caught inside the method and nothing reaches the proxy: commits, 1 row (`caught-inside`) |
+| `unexpected-rollback` | BREAK | inner REQUIRED call marks the shared transaction rollback-only; the catching outer commit throws `UnexpectedRollbackException`: 0 rows |
+| `error` | HAPPY | `AssertionError` leaves the proxy: the default rule includes `Error`, so it rolls back, 0 rows |
+| `set-rollback-only` | FIX | `setRollbackOnly()` on the current status rolls back on commit with no exception: 0 rows |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/transaction-rollback.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/transaction-rollback.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

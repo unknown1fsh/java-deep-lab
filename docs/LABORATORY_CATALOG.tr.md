@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı), Locking, SQL | 4 | 🟡 |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking, SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -61,7 +61,7 @@ expected (HTTP status, events that must appear), explanation`.
 | 24 | DTO projection | JPA | 4 | ⬜ |
 | 25 | Banka transferi commit | Transactions | 4 | ⬜ |
 | 26 | Banka transferi rollback | Transactions | 4 | ⬜ |
-| 27 | Checked exception rollback | Transactions | 4 | ⬜ |
+| 27 | Checked exception rollback | Transactions | 4 | ✅ (`transaction-rollback` lab'ı) |
 | 28 | REQUIRED propagation | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
 | 29 | REQUIRES_NEW propagation | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
 | 30 | NESTED transaction | Transactions | 4 | ✅ (`transaction-propagation` lab'ı) |
@@ -418,3 +418,20 @@ TX-02, PostgreSQL 18 MVCC üzerinde uygulama `DataSource` değerinden alınan ik
 | `write-skew-serializable` | FIX | SERIALIZABLE: `B` UPDATE ya da COMMIT sırasında SQLSTATE 40001 ile başarısız olur: son nöbetçi sayısı 1 |
 
 Tanım: [transaction-isolation.json](../backend/src/main/resources/laboratories/labs/transaction-isolation.json), Türkçe katman: [transaction-isolation.tr.json](../backend/src/main/resources/laboratories/labs/i18n/transaction-isolation.tr.json).
+
+## Transaction Rollback Kuralları Lab'ı (Database)
+
+TX-03, PostgreSQL üzerinde gerçek Spring `@Transactional` proxy'leri aracılığıyla sekiz rollback kuralı deneyi çalıştırır. Her deney, uygulamanın `DataSource` değeri üzerinde bir `DataSourceTransactionManager` ve proxy'li demo bean'ler taşıyan yeni bir alt bağlam açar (try-with-resources ile kapatılır): tek metotlu deneyler için `RollbackTxBean`, `unexpected-rollback` için ise iç bean enjekte edilerek çağrının kendi proxy'sinden geçtiği `RollbackOuterBean` ve `RollbackInnerBean`. Satırlar, yeni bir UUID run id altında mevcut ve yalnızca lab için olan `lab_tx_event` tablosuna yazılır (Flyway `V8`, `run_id` üzerinde indeks): tek metotlu deneyler deney slug'ı etiketli bir satır, `unexpected-rollback` ise `outer` ve `inner` etiketli satırlar yazar. Aktif transaction'a kaydedilen bir `TransactionSynchronization`, `afterCompletion(int status)` değerini kaydeder ve `transaction rolled back` değerini yalnızca `STATUS_ROLLED_BACK` için true olarak bildirir. Proxy'li çağrılar bitince service hayatta kalan etiketleri okur, run id satırlarını her zaman bir `finally` bloğunda siler ve gözlenen sonucu Spring'in belgelenmiş rollback kurallarıyla karşılaştırır. Her deney `TransactionRollbackLabServiceImpl` üzerinde `data.rollback` taşıyan bir `GÖZLEMLENEN` not ve Hesap sekmesindeki kontrol edilen olguları kaydeder.
+
+| Senaryo id | Tür | Gerçek transaction'ın gözlemlediği |
+| --- | --- | --- |
+| `runtime-exception` | HAPPY | `IllegalStateException` proxy'den çıkar: varsayılan kural geri alır, 0 satır |
+| `checked-exception` | BREAK | checked `LabCheckedException` proxy'den çıkar: varsayılan kural COMMIT eder, 1 satır (`checked-exception`) |
+| `rollback-for` | FIX | `rollbackFor = LabCheckedException.class` checked exception'ı geri aldırır: 0 satır |
+| `no-rollback-for` | COMPARE | `noRollbackFor = IllegalArgumentException.class` runtime exception'ı commit eder: 1 satır (`no-rollback-for`) |
+| `caught-inside` | BREAK | `IllegalStateException` metot içinde yakalanır ve proxy'ye hiçbir şey ulaşmaz: commit eder, 1 satır (`caught-inside`) |
+| `unexpected-rollback` | BREAK | iç REQUIRED çağrı paylaşılan transaction'ı rollback-only işaretler; yakalayan outer commit `UnexpectedRollbackException` fırlatır: 0 satır |
+| `error` | HAPPY | `AssertionError` proxy'den çıkar: varsayılan kural `Error` türünü içerir, bu yüzden geri alır, 0 satır |
+| `set-rollback-only` | FIX | mevcut durumda `setRollbackOnly()` commit anında exception olmadan geri alır: 0 satır |
+
+Tanım: [transaction-rollback.json](../backend/src/main/resources/laboratories/labs/transaction-rollback.json), Türkçe katman: [transaction-rollback.tr.json](../backend/src/main/resources/laboratories/labs/i18n/transaction-rollback.tr.json).
