@@ -526,6 +526,17 @@
           "laboratoryIds": [
             "execution-plan"
           ]
+        },
+        {
+          "id": "jpa-open-in-view",
+          "title": "Open Session in View",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Open Session in View (spring.jpa.open-in-view): lazy loading after the transaction ends with OSIV off versus on, hidden N+1 queries in the view and JOIN FETCH as the fix, counted on real PostgreSQL",
+          "laboratoryIds": [
+            "open-in-view"
+          ]
         }
       ]
     }

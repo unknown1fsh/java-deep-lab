@@ -101,4 +101,7 @@
   "/groups/9/modules/9/description": "Deadlock: zıt kilit sırasıyla gerçek PostgreSQL deadlock ve SQLSTATE 40P01, tutarlı kilit sırası çözümü ve pg_locks ile pg_blocking_pids üzerinden kilit beklemesi incelemesi",
   "/groups/9/modules/10/title": "Execution Plan",
   "/groups/9/modules/10/description": "Execution plans: PostgreSQL üzerinde EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ile Seq Scan ve Index Scan, düşük seçicilik, indeksli sütunlarda fonksiyonlar ve ifade indeksleri"
+,
+  "/groups/9/modules/11/title": "Open Session in View",
+  "/groups/9/modules/11/description": "Open Session in View (spring.jpa.open-in-view): transaction bittikten sonra lazy yükleme, OSIV kapalı ve açıkken, görünümde gizli N+1 sorguları ve çözüm olarak JOIN FETCH, gerçek PostgreSQL üzerinde sayılır"
 }

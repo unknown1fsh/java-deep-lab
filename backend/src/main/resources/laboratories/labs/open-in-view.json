@@ -1,0 +1,251 @@
+{
+  "id": "open-in-view",
+  "title": "Open-in-View Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "The application keeps spring.jpa.open-in-view false, yet the same lazy lines are touched after the service transaction ends. Spring's real OpenEntityManagerInViewInterceptor is called around the request: off, the view throws LazyInitializationException; on, it runs hidden SQL, including a 10-query N+1. JOIN FETCH in the service fixes it with 0 view SQL, all counted on real PostgreSQL.",
+  "prerequisites": [
+    "JPA lazy associations and what a detached entity can and cannot load",
+    "Spring @Transactional proxies and the transaction-scoped EntityManager",
+    "Spring's OpenEntityManagerInViewInterceptor and the spring.jpa.open-in-view property",
+    "JPQL JOIN FETCH and why DISTINCT is needed when fetching a collection"
+  ],
+  "learningObjectives": [
+    "Show that with spring.jpa.open-in-view false a lazy collection touched after the service transaction throws LazyInitializationException and runs no SQL.",
+    "Show that Spring's OpenEntityManagerInViewInterceptor keeps the EntityManager open after the transaction ends, so the same view code runs a hidden SELECT while no transaction is active.",
+    "Explain why OSIV turns a lazy N+1 into 10 hidden SELECT statements in the view for 10 orders and why the application keeps open-in-view off.",
+    "Fix the view access with a JOIN FETCH in the service so the view reads 20 lines with 0 SQL and no EntityManager stays bound."
+  ],
+  "theoryContent": [
+    {
+      "title": "What spring.jpa.open-in-view really does",
+      "body": "Spring Boot registers an OpenEntityManagerInViewInterceptor by default when spring.jpa.open-in-view is true. Its preHandle opens a new EntityManager through the EntityManagerFactory, binds it to the thread under the EntityManagerFactory key and stores a participate attribute on the web request; a @Transactional service called inside that request finds the bound EntityManager and reuses it, so when the transaction commits the EntityManager is not closed. afterCompletion later unbinds and closes it after the view rendered. This lab keeps the application property at false, so no such interceptor runs around normal requests: the transaction-scoped EntityManager is closed when the service transaction ends and the entities returned to the controller are detached. To compare both worlds without changing the property, the osiv-on experiments call Spring's real OpenEntityManagerInViewInterceptor programmatically around the current ServletWebRequest, building it from RequestContextHolder, and always call afterCompletion in a finally block so no EntityManagerHolder stays bound."
+    },
+    {
+      "title": "Detached entities and LazyInitializationException",
+      "body": "LabOrder maps its lines as a LAZY @OneToMany with no @BatchSize and the application has no hibernate.default_batch_fetch_size, so loading an order loads only the lab_n1_order row (one SELECT) and leaves lines as an uninitialized Hibernate collection. With OSIV off, the reader bean's @Transactional(readOnly = true) method returns while its EntityManager is closed. Touching order.getLines().size() in the view phase then finds no open Session, Hibernate throws LazyInitializationException before any SQL runs, and the lab catches it to report view exception LazyInitializationException, view SQL 0 and 0 lines read. This failure is a feature: it reveals a missing fetch plan at the boundary instead of hiding it."
+    },
+    {
+      "title": "Hidden SQL in the view: the same code with OSIV on",
+      "body": "With the interceptor open around the request, the reader's transaction still begins and ends, but the EntityManager bound by preHandle stays open afterwards. The view phase is the same plain code outside any transaction: TransactionSynchronizationManager.isActualTransactionActive() is false. When it touches order.getLines().size(), Hibernate still has the order managed in that open EntityManager, so it acquires a connection briefly and runs one lazy SELECT on lab_n1_order_line WHERE order_id = ?: 1 view statement for 2 lines. With ten orders loaded by one query, every order's collection initializes with its own SELECT, so the view runs 10 hidden statements for 20 lines, a lazy N+1 that appears only after the service returned. In both cases afterCompletion unbinds and closes the EntityManager, and the lab checks that no EntityManager is left bound."
+    },
+    {
+      "title": "The fix: load what the view needs inside the service",
+      "body": "The fetch-join experiment keeps OSIV off and lets the reader load the same ten orders with JPQL SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines WHERE o.id BETWEEN :from AND :to ORDER BY o.id. One SELECT joins the orders with their lines, DISTINCT collapses the joined rows back to exactly ten distinct orders, and every lines collection is already initialized before the transaction ends. The view phase then reads order.getLines().size() and each line's product with no transaction and no EntityManager bound, and runs 0 SQL for all 20 lines. The trade-off is explicit: a collection fetch join multiplies rows, so it fits when one request needs a bounded set of parents with their children; for paginated lists, load the parent page first and the children with a second query or a DTO projection."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "osiv-off",
+      "title": "OSIV off: touching a lazy collection after the transaction throws LazyInitializationException",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The application property spring.jpa.open-in-view is false. The reader bean OpenInViewOrderReader.findOrder(1) runs through its Spring @Transactional(readOnly = true) proxy and loads order 1 with one SELECT on lab_n1_order; when the method returns the transaction ends and the transaction-scoped EntityManager is closed. The view phase is plain code outside any transaction: it records TransactionSynchronizationManager.isActualTransactionActive() as false and calls order.getLines().size(). The lazy collection has no open Session, so Hibernate throws LazyInitializationException before any SQL runs. The Calculations tab checks service SQL 1, view SQL 0, view exception LazyInitializationException, lines read in view 0, orders loaded 1, transaction active in view false and EntityManager left bound false.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET osiv-off: load order 1 in a read-only transaction, then touch its lazy lines with OSIV off",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/open-in-view/osiv-off",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The service phase loaded order 1 with 1 SELECT inside a read-only transaction and ended that transaction. The view phase touched order.getLines().size() outside any transaction and caught LazyInitializationException without running any SQL: 0 lines were read.",
+        "why": "With spring.jpa.open-in-view false the EntityManager is scoped to the service transaction and closes when the transaction ends. The order that reaches the view is detached and its lines collection was never initialized, so Hibernate has no Session to fetch it with and fails loudly.",
+        "underTheHood": "OpenInViewOrderReader.findOrder(1) runs SELECT o FROM LabOrder o WHERE o.id = :id through the Spring proxy; JpaTransactionManager creates an EntityManager, starts a read-only transaction, commits and closes the EntityManager on return. The lab service counts SQL around the reader call (1 statement) and again around the view code (0 statements). The view records TransactionSynchronizationManager.isActualTransactionActive(), which is false, then calls order.getLines().size(); the uninitialized PersistentBag throws LazyInitializationException, the lab catches it and records the simple class name as view exception, with lines read 0.",
+        "alternative": "Initialise the collection inside the service with JOIN FETCH or @EntityGraph, or return a DTO with exactly the data the view needs. Keeping OSIV off makes this mistake visible in tests and in the first request instead of masking it.",
+        "productionRisk": "Turning open-in-view on to make this error disappear hides lazy loading in the template or JSON serializer: each request can run an unknown number of SQL statements after the service returned, outside the transaction and invisible to transaction-bound monitoring. Keeping it off exposes the missing fetch plan.",
+        "interviewAngle": "Why does order.getLines().size() throw LazyInitializationException with open-in-view off, and why does it not run any SQL before throwing?"
+      }
+    },
+    {
+      "id": "osiv-on",
+      "title": "OSIV on: the interceptor keeps the EntityManager open and the view runs 1 hidden SELECT",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The same reader call loads order 1 in its own read-only transaction, but this time Spring's real OpenEntityManagerInViewInterceptor wraps the experiment: setEntityManagerFactory runs, preHandle(webRequest) binds a new EntityManager to the thread for the current ServletWebRequest, and afterCompletion(webRequest, null) runs in a finally block. The reader's transaction reuses that bound EntityManager and, when it commits, Spring leaves it open. The view phase is the same plain code as osiv-off, outside any transaction (transaction active in view false), and calls order.getLines().size() and reads each line's product. The still-open EntityManager runs 1 lazy SELECT on lab_n1_order_line and 2 lines are read. After cleanup no EntityManager is left bound. The Calculations tab checks service SQL 1, view SQL 1, view exception none, lines read in view 2, orders loaded 1, transaction active in view false and EntityManager left bound false.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET osiv-on: wrap the same lazy access in Spring's OpenEntityManagerInViewInterceptor and watch 1 hidden SELECT run in the view",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/open-in-view/osiv-on",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The interceptor opened an EntityManager for the request. The service phase loaded order 1 with 1 SELECT and its transaction ended, yet the EntityManager stayed open. The view phase, with no transaction active, touched the lazy lines and Hibernate ran 1 SELECT on lab_n1_order_line so 2 lines were read; afterCompletion then closed the EntityManager.",
+        "why": "OpenEntityManagerInViewInterceptor binds an EntityManagerHolder to the thread before the controller runs. JpaTransactionManager reuses that EntityManager for the reader's transaction and does not close it when the transaction ends, so the detached-order failure disappears and the lazy load succeeds after the service returned.",
+        "underTheHood": "The lab service creates a real OpenEntityManagerInViewInterceptor, calls setEntityManagerFactory with the application EntityManagerFactory and builds a ServletWebRequest from the current request attributes in RequestContextHolder. preHandle binds the EntityManager and stores its participate attribute on the request; the reader's @Transactional(readOnly = true) method reuses it; the view code runs outside any transaction and the lazy collection initializes through the still-open EntityManager with one SELECT; afterCompletion in the finally block unbinds the holder and closes the EntityManager. The lab checks TransactionSynchronizationManager.hasResource(entityManagerFactory) after cleanup and expects false.",
+        "alternative": "Do not enable OSIV to make lazy loading work. Fetch what the view needs inside the service with JOIN FETCH, @EntityGraph or a DTO projection, as the fetch-join experiment shows, and keep spring.jpa.open-in-view false.",
+        "productionRisk": "OSIV holds an EntityManager and often a database connection for the whole request, including template rendering and network writes of the response, and lets any layer trigger SQL at any time. Hidden queries after the transaction are invisible to transaction-scoped metrics and make N+1 problems harder to find.",
+        "interviewAngle": "How does OpenEntityManagerInViewInterceptor make a lazy collection load after the service transaction has ended, and why is no transaction active while it loads?"
+      }
+    },
+    {
+      "id": "osiv-on-list",
+      "title": "OSIV on with 10 orders: the view hides an N+1 of 10 SELECT statements",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The interceptor is on and the reader loads orders 1 to 10 with the single query SELECT o FROM LabOrder o WHERE o.id BETWEEN :from AND :to ORDER BY o.id inside its read-only transaction: service SQL 1, and each lines collection stays lazy. The view phase loops over the 10 orders outside any transaction (transaction active in view false) and touches every order.getLines().size(), reading each line's product. Because the EntityManager is still open and the mapping has no @BatchSize and no global batch fetch size, Hibernate runs one lazy SELECT on lab_n1_order_line per order: view SQL 10 for 20 lines read. After cleanup no EntityManager is left bound. The Calculations tab checks service SQL 1, view SQL 10, view exception none, lines read in view 20, orders loaded 10, transaction active in view false and EntityManager left bound false.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET osiv-on-list: load orders 1 to 10 in one query, then read every order's lines in the view with OSIV on and count 10 hidden SELECTs",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/open-in-view/osiv-on-list",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The service phase returned 10 orders from 1 SELECT with their lines uninitialized. The view phase, still with no transaction active, read the lines of every order through the open EntityManager and triggered 10 lazy SELECT statements, one per order, reading 20 lines in total.",
+        "why": "Each order has its own uninitialized LAZY collection and nothing batches or joins them: without @BatchSize, @Fetch(SUBSELECT) or hibernate.default_batch_fetch_size, touching one collection initializes only that order's lines. OSIV keeps the EntityManager open so the view can repeat that 10 times after the service transaction ended.",
+        "underTheHood": "The interceptor binds the EntityManager before OpenInViewOrderReader.findOrders(1, 10) runs its ordered BETWEEN query inside a read-only transaction. The view code records isActualTransactionActive() as false, then for each of the 10 orders calls getLines().size() and line.getProduct(); Hibernate issues SELECT ... FROM lab_n1_order_line WHERE order_id = ? per order. The trace SQL counter diffs the request's SQL events around the view phase and reports 10 statements; the checked note compares all seven facts with the expected values.",
+        "alternative": "Fetch the lines in the service with LEFT JOIN FETCH for a bounded list, or load the page of orders and then their lines in one second query with an IN list or @EntityGraph. For read-only screens a DTO projection avoids entities and lazy collections altogether.",
+        "productionRisk": "A page that looks fast in a test with one order becomes 10, 50 or 100 hidden queries per request once the list grows, all executed during serialization after the service transaction has committed. With OSIV on the bug does not fail loudly; it only shows up as latency and connection pool pressure.",
+        "interviewAngle": "Why does OSIV turn the same loop into 10 SQL statements for 10 orders, and why would a batch fetch size or JOIN FETCH change the count?"
+      }
+    },
+    {
+      "id": "fetch-join",
+      "title": "JOIN FETCH in the service: the view reads 20 lines with 0 SQL and OSIV stays off",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "spring.jpa.open-in-view stays false and no interceptor runs. The reader uses OpenInViewOrderReader.findOrdersWithLines(1, 10), which runs SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines WHERE o.id BETWEEN :from AND :to ORDER BY o.id in its read-only transaction: one SELECT joins the 10 orders with their 20 lines, DISTINCT returns exactly 10 distinct orders and every lines collection is initialized before the transaction ends. The view phase runs the same reads as osiv-on-list outside any transaction (transaction active in view false) and reads 20 lines with 0 SQL and no exception. The Calculations tab checks service SQL 1, view SQL 0, view exception none, lines read in view 20, orders loaded 10, transaction active in view false and EntityManager left bound false.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "GET fetch-join: load orders 1 to 10 with LEFT JOIN FETCH in the service, then read all 20 lines in the view with OSIV off and 0 view SQL",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/open-in-view/fetch-join",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The service phase loaded 10 orders and their 20 lines with 1 SQL statement. The view phase, with no transaction active and no EntityManager bound, touched every order's lines and read all 20 line products without running any SQL or throwing an exception.",
+        "why": "LEFT JOIN FETCH tells Hibernate to initialize the lines collection in the same query that loads the orders, and DISTINCT collapses the joined rows so one order is not returned twice. The view only reads data already in memory, so it needs neither an open EntityManager nor a transaction.",
+        "underTheHood": "No interceptor is created because the experiment runs without OSIV. OpenInViewOrderReader.findOrdersWithLines(1, 10) runs the JPQL with LEFT JOIN FETCH and DISTINCT inside a read-only transaction; Hibernate hydrates 10 orders whose lines collections are already initialized, and JpaTransactionManager closes the EntityManager when the method returns. The view code records isActualTransactionActive() as false, loops over the 10 orders and reads lines.size() and each product with 0 new SQL statements captured.",
+        "alternative": "For a repository-style method, @EntityGraph(attributePaths = \"lines\") or a DTO projection produces the same effect. Remember that fetching a collection with JOIN FETCH multiplies rows and should not be combined with pagination over the parent query.",
+        "productionRisk": "JOIN FETCH moves the data loading into an explicit, countable place inside the transaction, where tests can assert the SQL count and where OSIV off keeps accidental view queries visible. The remaining risk is over-fetching large collections; choose it for bounded graphs and use a second query or DTO for wide pages.",
+        "interviewAngle": "How does DISTINCT in a collection fetch join change the result, and why does the view run no SQL once the lines are initialized?"
+      }
+    }
+  ],
+  "expectedBehavior": "The application property spring.jpa.open-in-view is false and is never changed. Every experiment reuses the read-only JPA-02 tables lab_n1_order and lab_n1_order_line with no new migration. The service phase is the separate Spring bean OpenInViewOrderReader whose methods are @Transactional(readOnly = true), so each call goes through the Spring proxy and its transaction ends when the method returns; the view phase is plain code in OpenInViewLabServiceImpl outside any transaction that records TransactionSynchronizationManager.isActualTransactionActive() and touches order.getLines().size() and each line's product. osiv-off: the reader loads order 1 (1 SELECT) and the view touches the lazy lines with no EntityManager open, catching LazyInitializationException with 0 view SQL and 0 lines read. osiv-on: Spring's real OpenEntityManagerInViewInterceptor is created, setEntityManagerFactory is called, preHandle(webRequest) runs on a ServletWebRequest built from the current request in RequestContextHolder, the same reader call reuses the bound EntityManager, the view reads 2 lines with 1 hidden SELECT, and afterCompletion(webRequest, null) runs in a finally block so no EntityManagerHolder stays bound. osiv-on-list: the interceptor is on, the reader loads orders 1 to 10 with one ordered SELECT, and the view touches all 10 lazy collections, running 10 hidden SELECT statements for 20 lines with no transaction active. fetch-join: OSIV is off and the reader runs SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines WHERE o.id BETWEEN :from AND :to ORDER BY o.id, returning exactly 10 orders with 20 initialized lines in 1 statement, so the view reads 20 lines with 0 SQL. The SQL of the service phase and of the view phase is counted separately from the trace SQL events through the openInViewSqlCounter bean. Each experiment records two OBSERVED notes and a final checked note of className com.javadeeplab.database.osiv.service.impl.OpenInViewLabServiceImpl with methodName osivOff, osivOn, osivOnList or fetchJoin: the service note has data.step service, experiment, sqlStatements and sample, the view note has data.step view, experiment, sqlStatements, sample, orders, linesRead, exception, transactionActive and products, and the checked note has data.calculations rows {expression, type, value, expected, exact} for service SQL, view SQL, view exception, lines read in view, orders loaded, transaction active in view and EntityManager left bound, status SUCCESS when all rows are exact and INFO otherwise. The view exception row is the simple class name LazyInitializationException or none, and no experiment ever writes to the seed rows or leaves an EntityManager bound.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.osiv.model.OpenInViewExperiment",
+    "com.javadeeplab.database.osiv.dto.OpenInViewLabResult",
+    "com.javadeeplab.database.osiv.controller.OpenInViewLabController",
+    "com.javadeeplab.database.osiv.service.OpenInViewLabService",
+    "com.javadeeplab.database.osiv.service.impl.OpenInViewLabServiceImpl",
+    "com.javadeeplab.database.osiv.service.impl.OpenInViewOrderReader",
+    "com.javadeeplab.database.osiv.service.impl.TraceOpenInViewSqlCounter",
+    "com.javadeeplab.database.osiv.service.impl.OpenInViewSqlCounter"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What happens when you call order.getLines().size() after a @Transactional service method has returned with spring.jpa.open-in-view set to false?",
+      "answer": "The service method's transaction has ended and the EntityManager that loaded the order has been closed, so the returned LabOrder is detached and its LAZY lines collection was never initialized. Touching it makes Hibernate try to initialize the collection with no open Session, which throws LazyInitializationException before any SQL runs. With the interceptor enabled, an EntityManager stays open for the request, so the same call succeeds and issues a hidden SELECT instead.",
+      "followUps": [
+        "Which two things does the transaction end close with open-in-view false?",
+        "Why is failing loudly often better than silently loading the collection?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How does OpenEntityManagerInViewInterceptor make lazy loading work in the view, and why does the 10-order experiment still run 10 SQL statements?",
+      "answer": "preHandle creates an EntityManager from the EntityManagerFactory, binds it to the thread and marks the request as a participant; a @Transactional service then reuses that EntityManager and Spring leaves it open when the transaction commits, unbinding and closing it only in afterCompletion. No transaction is active during the view, but the open EntityManager still has the orders managed, so each order.getLines().size() triggers a lazy SELECT on lab_n1_order_line. Because the collection is LAZY and there is no @BatchSize or hibernate.default_batch_fetch_size, each of the 10 orders needs its own statement: 10 view SQL statements for 20 lines. A JOIN FETCH or batch fetching would reduce that count, or keeping OSIV off would make the missing fetch plan fail fast in the service boundary.",
+      "followUps": [
+        "What does TransactionSynchronizationManager.hasResource(EntityManagerFactory) tell you after the request?",
+        "How would Session.setFetchBatchSize change the count in the view?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "Why do many production teams set spring.jpa.open-in-view to false, and how do you handle the data a view needs instead?",
+      "answer": "With OSIV on, the EntityManager and typically a database connection stay bound for the whole request, including view rendering and writing the response over the network, and any layer can trigger SQL after the service transaction ended. That hides N+1 and missing fetch plans in templates or serializers, makes SQL counts unpredictable and can exhaust the pool under slow clients. Teams set it to false so that detached entities fail loudly when a lazy association is touched too late, then choose an explicit fetch plan per use case: JOIN FETCH or @EntityGraph for bounded entity graphs, a DTO projection for read models, and a page query plus a second IN query for paginated collections so rows are not multiplied. They verify the result with tests that assert the SQL count and that no EntityManager resource is left bound.",
+      "followUps": [
+        "What is the cost of a collection JOIN FETCH on a paginated parent query?",
+        "How would you detect hidden view SQL in production if OSIV were enabled?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the SQL of the service and view phases for all four experiments",
+      "description": "The mapping is a LAZY @OneToMany with no @BatchSize and there is no global batch fetch size. For osiv-off, osiv-on, osiv-on-list and fetch-join: how many SQL statements run in the service phase, how many in the view phase after the transaction ended, how many lines are read, and where does LazyInitializationException appear?",
+      "hint": "OSIV decides whether the EntityManager is still open for the view; the fetch plan decides whether the lines were already loaded inside the service.",
+      "solution": "osiv-off: service SQL 1, view SQL 0, LazyInitializationException, lines 0. osiv-on: service SQL 1, view SQL 1, no exception, lines 2. osiv-on-list: service SQL 1, view SQL 10, no exception, lines 20. fetch-join: service SQL 1, view SQL 0, no exception, lines 20. In every case no transaction is active in the view and no EntityManager stays bound after cleanup."
+    },
+    {
+      "title": "Explain why OSIV on hides a lazy N+1",
+      "description": "With OSIV off, the 10-order list experiment would throw LazyInitializationException on the first order; with the interceptor on it succeeds. Explain why it succeeds only after running 10 hidden SELECT statements and what you would change so the view runs 0 SQL.",
+      "hint": "JpaTransactionManager reuses the EntityManager bound by preHandle and does not close it when the transaction ends; each uninitialized collection loads separately.",
+      "solution": "preHandle binds an EntityManagerHolder; the reader's read-only transaction ends but the EntityManager stays open with the 10 orders managed. Each of the 10 lazy lines collections initializes with its own SELECT, so the view runs 10 statements for 20 lines with no transaction active. To make the view run 0 SQL, load orders 1 to 10 with SELECT DISTINCT o FROM LabOrder o LEFT JOIN FETCH o.lines WHERE o.id BETWEEN :from AND :to ORDER BY o.id inside the service and keep spring.jpa.open-in-view false; the lab checks service SQL 1, view SQL 0 and lines read 20."
+    }
+  ],
+  "estimatedDuration": "20 min",
+  "completionCriteria": [
+    "Explain why OSIV off throws LazyInitializationException when the view touches a lazy collection after the service transaction ended, with 0 view SQL.",
+    "Show that Spring's OpenEntityManagerInViewInterceptor keeps the EntityManager open through the view while no transaction is active, and runs 1 hidden SELECT for order 1.",
+    "Explain why the 10-order list under OSIV on runs 10 hidden SELECT statements for 20 lines, an N+1 inside the view.",
+    "Show that JOIN FETCH in the service with DISTINCT returns 10 orders and 20 initialized lines in 1 statement, so the view runs 0 SQL and no EntityManager is left bound."
+  ],
+  "resettable": false
+}
