@@ -98,7 +98,8 @@
             "bean-graph",
             "self-invocation",
             "mapstruct-generated",
-            "custom-validation"
+            "custom-validation",
+            "jackson3"
           ]
         },
         {

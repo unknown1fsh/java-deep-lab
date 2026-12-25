@@ -1,0 +1,301 @@
+{
+  "id": "jackson3",
+  "title": "Jackson 3 Defaults Lab",
+  "category": "Spring Core",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Compare Jackson 3's measured defaults with Jackson 2 on the real classpath: a plain JsonMapper, the Spring Boot auto-configured JsonMapper bean, and a builder restoring one Jackson 2 default. See java.time ISO strings vs timestamps, alphabetical property order, null into a primitive, trailing tokens, unknown properties, and unchecked JacksonException.",
+  "prerequisites": [
+    "Spring Core basics: the ApplicationContext creates beans and injects their dependencies",
+    "Product CRUD Lab: Jackson binds a request body into a DTO and writes the response as JSON"
+  ],
+  "learningObjectives": [
+    "Read a feature state at runtime with isEnabled and name the enum that owns it, such as DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS in Jackson 3.",
+    "List the Jackson 3 default changes that affect everyday JSON: ISO-8601 dates, alphabetically sorted properties, null rejected for primitives, trailing tokens rejected, and unknown properties ignored.",
+    "Compare a plain JsonMapper.builder().build() with the Spring Boot auto-configured JsonMapper bean and with a builder that restores the Jackson 2 default of one feature.",
+    "Explain why tools.jackson.core.JacksonException extending RuntimeException changes method signatures and error handling compared with the checked JsonProcessingException of Jackson 2."
+  ],
+  "theoryContent": [
+    {
+      "title": "Jackson 3 is a new package with new defaults",
+      "body": "Spring Boot 4 ships Jackson 3, whose classes live in tools.jackson.* instead of com.fasterxml.jackson.databind.*. Annotations stay in com.fasterxml.jackson.annotation, so @JsonProperty and friends are unchanged while JsonMapper, JsonNode and the features moved to the new package. Along with the move, several defaults flipped to safer values: WRITE_DATES_AS_TIMESTAMPS is now part of tools.jackson.databind.cfg.DateTimeFeature and is off by default, so LocalDate and Instant serialize as ISO-8601 strings without a JavaTimeModule; SORT_PROPERTIES_ALPHABETICALLY is on; FAIL_ON_NULL_FOR_PRIMITIVES and FAIL_ON_TRAILING_TOKENS are on; and FAIL_ON_UNKNOWN_PROPERTIES is off. Spring Boot 4.2 builds its JsonMapper bean from the same Jackson 3 defaults unless spring.jackson.use-jackson2-defaults is set to true, which calls configureForJackson2 and turns date timestamps and FAIL_ON_UNKNOWN_PROPERTIES back to the Jackson 2 values."
+    },
+    {
+      "title": "Reading defaults at runtime instead of trusting memory",
+      "body": "Every experiment builds three mappers: a plain JsonMapper.builder().build(), the Spring Boot JsonMapper bean injected by the service, and a plain builder with only the one feature that belongs to the experiment set to its Jackson 2 default. The service never assumes a state: it calls mapper.isEnabled(feature) and records the boolean, then serializes or deserializes a small fixed DTO so the behaviour is visible next to the flag. A record serializes its components in declaration order regardless of SORT_PROPERTIES_ALPHABETICALLY, so the property-order experiment uses a class with fields named zebra, apple and mango. Values are recorded in data.results and the checked facts in data.calculations."
+    },
+    {
+      "title": "JacksonException is unchecked",
+      "body": "In Jackson 2 the base exception com.fasterxml.jackson.core.JsonProcessingException extended java.io.IOException, so every readValue and writeValueAsString declared a checked exception. In Jackson 3 tools.jackson.core.JacksonException extends java.lang.RuntimeException. Reading malformed JSON therefore throws a runtime exception such as tools.jackson.core.exc.UnexpectedEndOfInputException without a throws clause, and code that used catch (JsonProcessingException e) or handled IOException around Jackson calls must be updated. The concrete subclasses still separate parse errors in jackson-core, such as StreamReadException, from binding errors in jackson-databind, such as MismatchedInputException and UnrecognizedPropertyException."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "dates",
+      "title": "dates: Jackson 3 writes java.time values as ISO-8601 strings, Jackson 2 wrote numeric timestamps",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Serialize DatedEvent with LocalDate 2026-03-15 and Instant 2026-03-15T10:30:00Z using the plain JsonMapper, the Spring Boot JsonMapper bean and a builder with only DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS set to true. The plain and Boot mappers report the feature disabled and write ISO-8601 strings, while the Jackson 2 builder reports it enabled and writes numeric timestamps. The three JSON strings are recorded in data.results and checked in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "serialize the fixed DatedEvent with the plain, Boot and Jackson 2 mappers",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/jackson/dates",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The plain mapper and the Spring Boot JsonMapper bean reported WRITE_DATES_AS_TIMESTAMPS false and serialized {\"date\":\"2026-03-15\",\"instant\":\"2026-03-15T10:30:00Z\"}. The Jackson 2 builder reported it true and serialized {\"date\":[2026,3,15],\"instant\":1773570600.000000000}.",
+        "why": "Jackson 3 moved WRITE_DATES_AS_TIMESTAMPS onto tools.jackson.databind.cfg.DateTimeFeature and disabled it by default, so java.time values are written as ISO-8601 strings out of the box; there is no separate JavaTimeModule to register. Jackson 2 enabled WRITE_DATES_AS_TIMESTAMPS by default and wrote LocalDate as an array and Instant as seconds with nanoseconds. Enabling only this feature on a Jackson 3 builder reproduces that older output.",
+        "underTheHood": "The service injects the Boot-managed JsonMapper bean, builds plain = JsonMapper.builder().build() and jackson2 = JsonMapper.builder().configure(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, true).build(). It reads isEnabled(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS) on each mapper and calls writeValueAsString on new DatedEvent(LocalDate.of(2026, 3, 15), Instant.parse(\"2026-03-15T10:30:00Z\")). No clock is read and no global Jackson setting is changed.",
+        "alternative": "Formatting dates by hand in the DTO is unnecessary when ISO-8601 is wanted, because Jackson 3 already writes java.time values that way. If numeric timestamps are required for an existing client, enable DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS or set spring.jackson.use-jackson2-defaults=true for the whole Boot mapper; @JsonFormat on a field is the targeted alternative.",
+        "productionRisk": "Upgrading to Spring Boot 4 and Jackson 3 can silently change API responses: dates become strings such as 2026-03-15 instead of arrays or epoch numbers, which breaks clients that parse the numeric form. Tests that asserted the old JSON shape must be updated deliberately rather than by enabling a compatibility flag without review.",
+        "interviewAngle": "Which Jackson serialization defaults changed in Jackson 3, and where does WRITE_DATES_AS_TIMESTAMPS live now?"
+      }
+    },
+    {
+      "id": "property-order",
+      "title": "property-order: Jackson 3 sorts properties alphabetically by default",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Serialize PropertyOrderSample with fields declared as zebra, apple and mango using the plain JsonMapper, the Spring Boot JsonMapper bean and a builder with only MapperFeature.SORT_PROPERTIES_ALPHABETICALLY set to false. Plain and Boot report the feature enabled and write the keys as apple, mango, zebra, while the Jackson 2 builder reports it disabled and keeps zebra, apple, mango. The JSON strings are recorded in data.results and the key orders in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "serialize PropertyOrderSample with the plain, Boot and Jackson 2 mappers",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/jackson/property-order",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The plain mapper and the Spring Boot JsonMapper bean reported SORT_PROPERTIES_ALPHABETICALLY true and serialized {\"apple\":\"a\",\"mango\":\"m\",\"zebra\":\"z\"}. The Jackson 2 builder reported it false and serialized {\"zebra\":\"z\",\"apple\":\"a\",\"mango\":\"m\"}.",
+        "why": "Jackson 3 enables MapperFeature.SORT_PROPERTIES_ALPHABETICALLY by default so the JSON output is stable regardless of compiler or reflection order. Jackson 2 left it off and wrote properties in discovery order. A record is a special case: its components are serialized in declaration order even when the feature is enabled, so the sample is a class with fields.",
+        "underTheHood": "The service builds plain = JsonMapper.builder().build() and jackson2 = JsonMapper.builder().configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, false).build(), reads isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY) on each mapper and the injected Boot bean, serializes a new PropertyOrderSample() and reads the key names in document order from the resulting JSON with readTree(json).propertyNames().",
+        "alternative": "When a specific key order is part of the contract, do not rely on the default at all: use @JsonPropertyOrder on the DTO, which takes precedence over alphabetical sorting, or sort the keys explicitly so the contract survives a Jackson upgrade. For record DTOs the component order is already the serialization order.",
+        "productionRisk": "Because Jackson 3 sorts keys alphabetically, existing responses whose keys were previously in field order can change shape. Snapshots and clients that rely on key order may notice, and a diff of serialized JSON in logs or tests will show reordered keys even though the data is the same.",
+        "interviewAngle": "Why do JSON property keys come out alphabetically with Jackson 3, and how do you override the order?"
+      }
+    },
+    {
+      "id": "null-primitive",
+      "title": "null-primitive: Jackson 3 rejects null for a primitive int by default",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Deserialize {\"count\":null} into CountHolder(int count) with the plain JsonMapper, the Spring Boot JsonMapper bean and a builder with only DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES set to false. Plain and Boot report the feature enabled and throw MismatchedInputException, while the Jackson 2 builder reports it disabled and builds CountHolder[count=0]. The three outcomes are recorded in data.results and checked in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read {\"count\":null} into CountHolder with the plain, Boot and Jackson 2 mappers",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/jackson/null-primitive",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The plain mapper and the Spring Boot JsonMapper bean reported FAIL_ON_NULL_FOR_PRIMITIVES true and threw tools.jackson.databind.exc.MismatchedInputException for {\"count\":null}. The Jackson 2 builder reported it false and produced CountHolder[count=0].",
+        "why": "Jackson 3 enables FAIL_ON_NULL_FOR_PRIMITIVES by default so a JSON null mapped to an int is an error instead of a silent zero. Jackson 2 disabled it and stored the primitive default 0. The failure message names the feature and suggests setting this feature to false to allow the old behaviour.",
+        "underTheHood": "The service builds plain = JsonMapper.builder().build() and jackson2 = JsonMapper.builder().configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false).build(), reads isEnabled(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES) on each mapper and the Boot bean, then calls readValue(\"{\\\"count\\\":null}\", CountHolder.class) on each in a try/catch and records either the record or the exception class name.",
+        "alternative": "When an absent or null integer must be allowed, declare the field as Integer instead of int so null is a valid value, or use a record component of type Integer and handle the null in the constructor or service. Locally disabling FAIL_ON_NULL_FOR_PRIMITIVES restores the old coercion but hides accidental nulls in every primitive field of that mapper.",
+        "productionRisk": "A client that sends {\"count\":null} for an int field used to get 0 silently and now receives a 400 from Spring MVC. That is usually the correct answer, but it is a breaking change for integrations that relied on the zero default; making the field Integer is the explicit way to accept null.",
+        "interviewAngle": "What does FAIL_ON_NULL_FOR_PRIMITIVES do, and why did its default change in Jackson 3?"
+      }
+    },
+    {
+      "id": "trailing-tokens",
+      "title": "trailing-tokens: Jackson 3 rejects data after the first JSON value",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Deserialize {\"a\":1} {\"a\":2} and {\"a\":1}x into SingleValue(int a) with the plain JsonMapper, the Spring Boot JsonMapper bean and a builder with only DeserializationFeature.FAIL_ON_TRAILING_TOKENS set to false. Plain and Boot report the feature enabled and throw MismatchedInputException for two objects and StreamReadException for the trailing x, while the Jackson 2 builder reports it disabled and returns only SingleValue[a=1]. The outcomes are recorded in data.results and checked in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read two JSON values and a trailing character with the plain, Boot and Jackson 2 mappers",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/jackson/trailing-tokens",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "For {\"a\":1} {\"a\":2}, the plain mapper and the Spring Boot bean reported FAIL_ON_TRAILING_TOKENS true and threw MismatchedInputException, and for {\"a\":1}x they threw StreamReadException. The Jackson 2 builder reported the feature false and returned SingleValue[a=1] for both inputs.",
+        "why": "Jackson 3 enables FAIL_ON_TRAILING_TOKENS by default. After binding the first value the mapper checks whether another token follows: a second JSON object is a binding-level MismatchedInputException, while the stray x is not a valid token and fails during tokenization with StreamReadException. With the feature disabled the mapper stops after the first value and never looks at what follows.",
+        "underTheHood": "The service builds plain = JsonMapper.builder().build() and jackson2 = JsonMapper.builder().configure(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, false).build(), reads isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS) on each mapper and the Boot bean, then calls readValue on the two inputs through a helper that returns either String.valueOf(record) or the exception class name.",
+        "alternative": "For a JSON stream of several values, use the streaming API such as MappingIterator from readValues instead of repeated readValue, so the reader keeps consuming tokens intentionally. Disabling FAIL_ON_TRAILING_TOKENS locally accepts junk after the payload and is rarely what a REST endpoint wants.",
+        "productionRisk": "Without this check a request body such as {\"a\":1}{\"a\":2} or {\"a\":1}garbage could be accepted with only the first value bound, letting malformed payloads pass validation. Rejecting trailing tokens is safer for HTTP APIs, and the stricter default can surface tests that previously relied on lenient parsing.",
+        "interviewAngle": "What does FAIL_ON_TRAILING_TOKENS check, and which exception types can it produce?"
+      }
+    },
+    {
+      "id": "unknown-properties",
+      "title": "unknown-properties: Jackson 3 and Boot ignore extra fields by default",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Deserialize {\"a\":1,\"extra\":2} into SingleValue(int a) with the plain JsonMapper, the Spring Boot JsonMapper bean and a builder with only DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES set to true. Plain and Boot report the feature disabled and ignore extra, returning SingleValue[a=1], while the Jackson 2 builder reports it enabled and throws UnrecognizedPropertyException. The outcomes are recorded in data.results and checked in the Calculations tab.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read {\"a\":1,\"extra\":2} into SingleValue with the plain, Boot and Jackson 2 mappers",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/jackson/unknown-properties",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The plain mapper and the Spring Boot JsonMapper bean reported FAIL_ON_UNKNOWN_PROPERTIES false and returned SingleValue[a=1]. The Jackson 2 builder reported it true and threw tools.jackson.databind.exc.UnrecognizedPropertyException naming extra.",
+        "why": "Jackson 3 disables FAIL_ON_UNKNOWN_PROPERTIES by default, so unknown fields are ignored. Spring Boot 4.2 builds its JsonMapper bean from those same defaults and does not change the flag unless spring.jackson.use-jackson2-defaults is true. Jackson 2 enabled the feature by default and failed on any unknown property.",
+        "underTheHood": "The service builds plain = JsonMapper.builder().build() and jackson2 = JsonMapper.builder().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true).build(), reads isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES) on each mapper and on the injected Boot JsonMapper bean, then calls readValue(\"{\\\"a\\\":1,\\\"extra\\\":2}\", SingleValue.class) on each through the outcome helper.",
+        "alternative": "To reject unknown fields for a stricter API, configure the Boot mapper with spring.jackson.deserialization.fail-on-unknown-properties=true or enable the feature on the builder; @JsonIgnoreProperties(ignoreUnknown = false) on a DTO documents the choice next to the type. Ignoring unknown properties stays useful for forward-compatible clients that send newer fields.",
+        "productionRisk": "Ignoring unknown properties hides misspelled field names: a client sending {\"nmae\":\"x\"} gets a successful response with the field silently dropped. On the other hand, failing on unknown properties breaks clients during rolling upgrades that add fields first. The default flip in Jackson 3 means existing endpoints are more lenient after the upgrade, which should be a conscious decision.",
+        "interviewAngle": "Did Spring Boot disable FAIL_ON_UNKNOWN_PROPERTIES, or was it already off in Jackson 3, and how do you turn it back on?"
+      }
+    },
+    {
+      "id": "exceptions",
+      "title": "exceptions: Jackson 3 throws unchecked JacksonException subclasses",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Read the malformed JSON {\"a\": with the plain JsonMapper and the Spring Boot JsonMapper bean. Both throw tools.jackson.core.exc.UnexpectedEndOfInputException, which is an instance of tools.jackson.core.JacksonException; that class extends RuntimeException and not IOException. The experiment records the thrown class name and the assignability checks in the Calculations tab. Jackson 2 shipped a checked JsonProcessingException, so there is no feature to restore here.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "read malformed JSON with the plain and Boot mappers and inspect JacksonException",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/spring-core/jackson/exceptions",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both the plain mapper and the Spring Boot JsonMapper bean threw tools.jackson.core.exc.UnexpectedEndOfInputException. RuntimeException.class.isAssignableFrom(JacksonException.class) was true, IOException.class.isAssignableFrom(JacksonException.class) was false, and the thrown exception was an instance of JacksonException.",
+        "why": "In Jackson 3 the base exception tools.jackson.core.JacksonException extends java.lang.RuntimeException. Parse and binding failures are therefore unchecked, so readValue and writeValueAsString can be called without try/catch or a throws clause. In Jackson 2 the base type was com.fasterxml.jackson.core.JsonProcessingException, which extended java.io.IOException and forced callers to handle a checked exception.",
+        "underTheHood": "The service builds a plain JsonMapper, uses the injected Boot JsonMapper bean, calls readValue(\"{\\\"a\\\":\", SingleValue.class) on each in a try/catch Throwable and records the thrown class name. It also evaluates RuntimeException.class.isAssignableFrom(JacksonException.class), IOException.class.isAssignableFrom(JacksonException.class), JacksonException.class.getSuperclass() and plainThrown instanceof JacksonException.",
+        "alternative": "Even though the exception is unchecked, catch it at the boundary where JSON becomes an API response, for example in a @RestControllerAdvice mapping JacksonException to 400 ProblemDetail. Catching the concrete subclass, such as StreamReadException for bad syntax or MismatchedInputException for bad shape, lets the handler choose the right status and message.",
+        "productionRisk": "Code migrated from Jackson 2 with catch (JsonProcessingException e) no longer compiles and must catch JacksonException or a specific subclass. Because the error is unchecked, a call without any handler can now escape a service method as a 500 if no advice handles it, and IOException catch blocks around Jackson calls silently stop catching JSON errors.",
+        "interviewAngle": "How did Jackson 3 change exception handling compared with Jackson 2, and what should a REST controller advice catch?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment builds a plain JsonMapper.builder().build(), uses the Spring Boot auto-configured JsonMapper bean injected into the service, and builds a plain mapper with only the experiment's feature set to its Jackson 2 default (for exceptions no feature applies because Jackson 2 used a checked JsonProcessingException). The service never touches a repository or the database. The first OBSERVED NOTE has className tools.jackson.databind.json.JsonMapper and methodName writeValueAsString or readValue (for exceptions the thrown exception class and readValue), with data.results listing the outcome for the plain, boot and jackson2 mappers. The final OBSERVED NOTE has data.calculations with the checked facts, each exact only when the observed value equals the measured expected value. dates: WRITE_DATES_AS_TIMESTAMPS on DateTimeFeature is false for plain and boot and true for jackson2; plain and boot write {\"date\":\"2026-03-15\",\"instant\":\"2026-03-15T10:30:00Z\"} while jackson2 writes {\"date\":[2026,3,15],\"instant\":1773570600.000000000}. property-order: SORT_PROPERTIES_ALPHABETICALLY is true for plain and boot and false for jackson2; key order is apple,mango,zebra for plain and boot and zebra,apple,mango for jackson2. null-primitive: FAIL_ON_NULL_FOR_PRIMITIVES is true for plain and boot and false for jackson2; {\"count\":null} throws tools.jackson.databind.exc.MismatchedInputException for plain and boot and gives CountHolder[count=0] for jackson2. trailing-tokens: FAIL_ON_TRAILING_TOKENS is true for plain and boot and false for jackson2; {\"a\":1} {\"a\":2} throws tools.jackson.databind.exc.MismatchedInputException for plain and boot and gives SingleValue[a=1] for jackson2, and {\"a\":1}x throws tools.jackson.core.exc.StreamReadException for plain and gives SingleValue[a=1] for jackson2. unknown-properties: FAIL_ON_UNKNOWN_PROPERTIES is false for plain and boot and true for jackson2; {\"a\":1,\"extra\":2} gives SingleValue[a=1] for plain and boot and throws tools.jackson.databind.exc.UnrecognizedPropertyException for jackson2. exceptions: JacksonException extends RuntimeException, not IOException, its superclass is java.lang.RuntimeException, the malformed read throws tools.jackson.core.exc.UnexpectedEndOfInputException for plain and boot, and the thrown type is a JacksonException.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.springcore.jackson.controller.Jackson3LabController",
+    "com.javadeeplab.springcore.jackson.service.impl.Jackson3LabServiceImpl",
+    "com.javadeeplab.springcore.jackson.dto.DatedEvent",
+    "com.javadeeplab.springcore.jackson.dto.PropertyOrderSample",
+    "com.javadeeplab.springcore.jackson.dto.CountHolder",
+    "com.javadeeplab.springcore.jackson.dto.SingleValue",
+    "com.javadeeplab.springcore.jackson.model.Jackson3LabExperiment"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Which package do Jackson 3 databind classes live in, and where do annotations like @JsonProperty still come from?",
+      "answer": "Jackson 3 moved the databind classes from com.fasterxml.jackson.databind to tools.jackson.databind, so JsonMapper, ObjectMapper, JsonNode and the feature enums are imported from tools.jackson.*. Annotations are still in com.fasterxml.jackson.annotation, so @JsonProperty, @JsonIgnore and @JsonFormat keep their package and work unchanged with Jackson 3.",
+      "followUps": [
+        "Where does SerializationFeature.WRITE_DATES_AS_TIMESTAMPS live in Jackson 3?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Name the Jackson 3 defaults that changed from Jackson 2, and how the Spring Boot 4 JsonMapper bean relates to them.",
+      "answer": "WRITE_DATES_AS_TIMESTAMPS is off, so java.time values are ISO-8601 strings without a JavaTimeModule; SORT_PROPERTIES_ALPHABETICALLY is on; FAIL_ON_NULL_FOR_PRIMITIVES and FAIL_ON_TRAILING_TOKENS are on; and FAIL_ON_UNKNOWN_PROPERTIES is off. Spring Boot 4.2 builds its JsonMapper bean from the same Jackson 3 defaults unless spring.jackson.use-jackson2-defaults is set to true, in which case Boot disables date timestamps, FAIL_ON_UNKNOWN_PROPERTIES and DEFAULT_VIEW_INCLUSION to restore Jackson 2 behaviour.",
+      "followUps": [
+        "How would you verify at runtime that the Boot bean really has FAIL_ON_UNKNOWN_PROPERTIES disabled?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "What breaks when upgrading a Spring Boot application from Jackson 2 to Jackson 3, and how do you find out which changed behaviour affects each endpoint?",
+      "answer": "Imports move to tools.jackson.*, and JacksonException is now an unchecked RuntimeException instead of a checked JsonProcessingException extended by IOException, so catch blocks and throws clauses must change. Defaults also change: dates become ISO-8601 strings, properties are sorted alphabetically, null for a primitive and trailing tokens throw, and unknown properties are ignored. Comparing a plain builder, the Boot bean and a one-feature Jackson 2 builder with isEnabled and real serialization on fixed DTOs shows exactly which values change. For a migration, tests should assert the new JSON shape and error responses per endpoint, and spring.jackson.use-jackson2-defaults=true is a temporary switch, not a substitute for updating clients.",
+      "followUps": [
+        "Which concrete exception classes do malformed syntax and an unknown property throw in Jackson 3?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the three outputs",
+      "description": "For a class with fields zebra, apple and mango and for CountHolder(int count) read from {\"count\":null}, predict what the plain JsonMapper, the Boot JsonMapper bean and a builder with only the corresponding feature restored to its Jackson 2 default will report and output.",
+      "hint": "Check each feature default in Jackson 3: SORT_PROPERTIES_ALPHABETICALLY is true and FAIL_ON_NULL_FOR_PRIMITIVES is true, both false in Jackson 2.",
+      "solution": "The plain and Boot mappers sort keys to apple, mango, zebra and throw MismatchedInputException for {\"count\":null}. The Jackson 2 builders keep zebra, apple, mango and produce CountHolder[count=0] respectively."
+    },
+    {
+      "title": "Reject unknown fields explicitly",
+      "description": "The product wants unknown properties rejected again on one endpoint. How would you enable FAIL_ON_UNKNOWN_PROPERTIES on the Boot mapper without changing the global default for every endpoint?",
+      "hint": "A DTO-level annotation can reject unknown fields without touching the shared mapper.",
+      "solution": "Annotate the DTO with @JsonIgnoreProperties(ignoreUnknown = false), which enables rejection for that type regardless of the mapper default. Enabling spring.jackson.deserialization.fail-on-unknown-properties=true or calling builder.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true) would change the whole Boot mapper."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Read WRITE_DATES_AS_TIMESTAMPS from DateTimeFeature and explain the ISO-8601 output of Jackson 3 versus the numeric timestamps written by Jackson 2.",
+    "Explain the changes to SORT_PROPERTIES_ALPHABETICALLY, FAIL_ON_NULL_FOR_PRIMITIVES, FAIL_ON_TRAILING_TOKENS and FAIL_ON_UNKNOWN_PROPERTIES, and how the Boot JsonMapper bean matches them.",
+    "Explain why JacksonException extends RuntimeException and how malformed JSON is reported in Jackson 3."
+  ],
+  "resettable": false
+}
