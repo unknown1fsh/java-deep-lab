@@ -1,8 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+/** The sidebar lists every catalog module, so the tab cycle grows with each new lab: bound it by the page's tab stops. */
+const TAB_STOPS = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
 async function tabTo(page: Page, target: Locator) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  const limit = (await page.locator(TAB_STOPS).count()) + 10
+  for (let attempt = 0; attempt < limit; attempt += 1) {
     if (await target.and(page.locator(':focus')).count()) return
     await page.keyboard.press('Tab')
   }
