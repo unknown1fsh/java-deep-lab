@@ -504,6 +504,17 @@
           "laboratoryIds": [
             "locking-strategies"
           ]
+        },
+        {
+          "id": "db-deadlock",
+          "title": "Deadlock",
+          "icon": "lock",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Deadlock: real PostgreSQL deadlock with opposite lock order and SQLSTATE 40P01, the consistent lock order fix, and lock wait inspection with pg_locks and pg_blocking_pids",
+          "laboratoryIds": [
+            "deadlock"
+          ]
         }
       ]
     }
