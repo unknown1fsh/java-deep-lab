@@ -1,0 +1,216 @@
+{
+  "id": "deadlock",
+  "title": "Deadlock Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Force a real PostgreSQL deadlock with two JDBC transactions that lock two accounts in opposite order, then inspect the waiting lock with pg_locks and pg_blocking_pids. Each run seeds two rows with balance 100, decrements by 10, reports the 40P01 victim, the consistent-order fix and the blocking view, and deletes its rows.",
+  "prerequisites": [
+    "Transactions: commit, rollback and how a transaction holds its row locks until it ends",
+    "SQL row locks: UPDATE takes an exclusive row lock on every row it changes until commit or rollback",
+    "SQLSTATE 40P01 deadlock_detected and PostgreSQL deadlock_timeout, the default 1 s it waits before checking for a cycle",
+    "PostgreSQL system views: pg_locks, pg_blocking_pids() and pg_backend_pid()"
+  ],
+  "learningObjectives": [
+    "Reproduce a real PostgreSQL deadlock by locking two rows in opposite order and explain why only two transactions with opposite lock order can close the cycle.",
+    "Read the deadlock victim from SQLSTATE 40P01 and explain why PostgreSQL aborts exactly one side and undoes its earlier work.",
+    "Prevent the deadlock by acquiring locks in the same order, and observe the wait instead of a cycle.",
+    "Inspect a blocked backend with pg_locks and pg_blocking_pids to find which lock it waits for and which session holds it."
+  ],
+  "theoryContent": [
+    {
+      "title": "How PostgreSQL deadlocks happen",
+      "body": "A deadlock is a cycle of transactions in which each one waits for a lock held by the next. PostgreSQL row locks are held until the end of the transaction, so they only grow during a transaction. In this lab the lab_dl_account table holds two rows per run id, account-1 and account-2, with balance 100 each. In deadlock, transaction A runs UPDATE lab_dl_account SET balance = balance - 10 WHERE id = ? on account-1 and keeps it uncommitted; transaction B does the same on account-2. A then asks for account-2 on a worker thread and blocks on the row lock of B, and B asks for account-1 on a second worker thread and blocks on the row lock of A. Neither can proceed: A waits for B, B waits for A. The request thread does not guess the timing; an auto-commit observer connection polls SELECT count(*) FROM pg_locks WHERE pid = ? AND NOT granted every 20 ms until a session really waits, and worker futures are joined with a timeout."
+    },
+    {
+      "title": "Detection, the victim and rollback",
+      "body": "PostgreSQL does not detect the cycle the moment it forms. Each backend that waits for a lock first sleeps for deadlock_timeout (1 s by default) and then runs the deadlock detector, which walks the wait-for graph from that process. If it finds a cycle, it chooses one transaction as the victim and aborts its current statement with SQLSTATE 40P01 (deadlock_detected). The victim transaction is rolled back as a whole, so its earlier update is undone too; the other transaction keeps waiting, receives the lock as soon as the victim releases it and completes. PostgreSQL picks the victim itself, so this lab does not assume which side loses: it reports the observed victim as A or B, accepts either as exact and shows the survivor commits both of its updates. Two decrements of 10 against a starting sum of 200 leave a final balance sum of 180. In production the application catches 40P01 and retries the whole transaction, because its earlier work was rolled back."
+    },
+    {
+      "title": "The fix: one lock order",
+      "body": "The consistent-order experiment removes the cycle by making both transactions lock rows in the same id order. A updates account-1 and holds its row lock; on a worker thread B runs the same UPDATE on account-1 and blocks. The observer polls pg_locks until B has a not-granted lock, proving B waited for A. A then updates account-2 and commits, which releases both row locks. The blocked UPDATE of B finishes, B then updates account-2 and commits. There is a wait, but the wait-for graph is a chain A <- B, not a cycle, so no deadlock is possible: 2 transactions commit, 0 deadlocks are detected and the final balance sum is 200 - 40 = 160. Locking rows in a fixed order is the standard prevention: every piece of code that touches the same set of rows follows the same order, for example by sorting ids."
+    },
+    {
+      "title": "Seeing a wait with pg_locks and pg_blocking_pids",
+      "body": "The blocking-view experiment holds account-1 on A while B waits on the same row, and asks the observer connection what PostgreSQL knows about the wait. SELECT locktype, mode, granted FROM pg_locks WHERE pid = ? AND NOT granted returns the one lock request of B that has not been granted: for a row lock conflict on UPDATE, locktype transactionid, mode ShareLock, granted false, waiting for the transaction id of the holder. SELECT pg_blocking_pids(?) returns the backend pid of every session that blocks B, which is A. The backend pid of each connection comes from SELECT pg_backend_pid(). A then rolls back, B completes its update and rolls back too, so nothing is committed and the final balance sum stays 200. The same two views are what production diagnostics use when pg_stat_activity shows a session waiting on a lock: pg_blocking_pids names the blocker, and pg_locks shows the lock type and mode it is waiting for."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "deadlock",
+      "title": "Opposite lock order deadlocks: one transaction is aborted with SQLSTATE 40P01",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The service seeds account-1 and account-2 with balance 100 each under a fresh UUID run id. Two JDBC connections A and B from the application DataSource run with autoCommit false and hold SET LOCAL statement_timeout 5s and lock_timeout 4s as safety nets. A updates account-1 by 10 and B updates account-2 by 10, both uncommitted. A then runs its second UPDATE on account-2 on worker thread 1 and blocks on the lock of B; the observer polls pg_locks until A has a not-granted lock. B then runs its second UPDATE on account-1 on worker thread 2 and blocks on the lock of A. After deadlock_timeout (1 s) PostgreSQL detects the cycle and aborts exactly one side with SQLSTATE 40P01; the victim rolls back, the survivor update completes and the survivor commits both updates. The Calculations tab checks deadlocks detected 1, transactions committed 1, transactions rolled back 1, victim A or B, final balance sum 180 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks account-1 and B locks account-2, then each asks for the other row and PostgreSQL aborts one with SQLSTATE 40P01",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/deadlock/deadlock",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A held the row lock on account-1 and B held the row lock on account-2. A blocked asking for account-2 and B blocked asking for account-1, PostgreSQL detected the cycle and aborted one transaction with SQLSTATE 40P01. The victim rolled back and the survivor committed both of its updates, leaving a final balance sum of 180.",
+        "why": "Each transaction holds one row lock and waits for the row lock held by the other, so neither can reach commit and release what the other needs. PostgreSQL breaks the cycle by aborting one transaction as the victim; only the survivor work is committed, so the 10 of the victim first update is rolled back with it.",
+        "underTheHood": "The runner opens A, B and an auto-commit observer from the DataSource, sets autoCommit false on A and B, runs SET LOCAL statement_timeout 5s and SET LOCAL lock_timeout 4s and reads each backend pid with pg_backend_pid. A and B each run one UPDATE on JdbcTemplate-seeded rows. A second UPDATE is submitted to a two-thread executor and the observer polls pg_locks every 20 ms until pidA has a not-granted lock; then the B second UPDATE is submitted and the observer polls until pidB waits. Both futures complete within 8 s: one carries SQLSTATE 40P01, that side is rolled back, and the other side commits. The executor is shut down in a finally block and the run id rows are deleted afterwards.",
+        "alternative": "Lock rows in a consistent order so the wait-for graph is a chain instead of a cycle, as the consistent-order scenario shows. If arbitrary order is unavoidable, use SELECT ... FOR UPDATE NOWAIT or lock_timeout to fail fast, or take a coarser lock such as one advisory lock for the whole operation.",
+        "productionRisk": "A deadlock is not a crash: PostgreSQL aborts one transaction with 40P01 and the caller sees an error. Code that does not catch 40P01 fails the request, and code that retries must retry the whole transaction because its earlier statements were rolled back. Repeated deadlocks between two code paths usually mean their lock order differs.",
+        "interviewAngle": "How does PostgreSQL detect a deadlock, how does it choose the victim, and what does the application have to do after SQLSTATE 40P01?"
+      }
+    },
+    {
+      "id": "consistent-order",
+      "title": "Same lock order waits instead of deadlocking and both transactions commit",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Both transactions lock rows in the same id order, account-1 then account-2. A updates account-1 by 10 and holds its row lock. On worker thread 1 B runs the same UPDATE on account-1 and blocks; the observer polls pg_locks every 20 ms until B has a not-granted lock, so B really waited for A. A then updates account-2 by 10 and commits, releasing both row locks. The blocked UPDATE of B completes, B then updates account-2 by 10 and commits. The wait-for graph is a chain, never a cycle, so PostgreSQL never aborts anyone. The Calculations tab checks deadlocks detected 0, transactions committed 2, B waited for A true, final balance sum 160 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Both lock account-1 then account-2: B waits for A, A commits, then B commits, with no deadlock",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/deadlock/consistent-order",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A locked account-1 and B blocked on the same row. Once the observer saw B waiting, A updated account-2 and committed; B then finished account-1, updated account-2 and committed too. Both transactions committed, no deadlock was detected and the final balance sum was 160.",
+        "why": "Both transactions request the same rows in the same order, so B can only wait for A and A never waits for B. A wait without a cycle resolves as soon as A commits and releases its locks.",
+        "underTheHood": "The runner updates account-1 on A, submits one worker task that updates account-1 and then account-2 on B, and polls pg_locks from the observer until B has a not-granted lock. With B confirmed waiting, the request thread updates account-2 on A and commits, which unblocks B. The worker task then runs the second UPDATE on account-2 against the committed balance and the request thread commits B. Both connections are restored and closed in a finally block and the run id rows are deleted.",
+        "alternative": "A global lock order is the standard prevention. If a transaction truly needs rows in arbitrary order, lock them all with one ordered query such as SELECT ... WHERE id IN (...) ORDER BY id FOR UPDATE before writing.",
+        "productionRisk": "Consistent ordering can still block a request when one transaction holds the locks for a long time. Keep the transaction short, set lock_timeout as a safety net and treat a timeout as retryable work.",
+        "interviewAngle": "Why does locking the same rows in the same order prevent deadlocks although transactions still wait for each other?"
+      }
+    },
+    {
+      "id": "blocking-view",
+      "title": "pg_locks and pg_blocking_pids show which lock B waits for and who holds it",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "A updates account-1 by 10 and holds its row lock. On worker thread 1 B runs the same UPDATE on account-1 and blocks. The observer polls pg_locks every 20 ms until B has a not-granted lock, then snapshots SELECT locktype, mode, granted FROM pg_locks WHERE pid = ? AND NOT granted for the backend pid of B and SELECT pg_blocking_pids(?) for the same pid. PostgreSQL reports one waiting lock with locktype transactionid and mode ShareLock, and pg_blocking_pids(B) contains the backend pid of A. A then rolls back, B completes its update and rolls back too, so nothing changes. The Calculations tab checks B waiting locks 1, B waiting lock type transactionid, pg_blocking_pids(B) contains A pid true, final balance sum 200 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A holds account-1, B waits on it, the observer reads pg_locks and pg_blocking_pids for B, then both roll back",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/deadlock/blocking-view",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A held the row lock on account-1 and B waited for it. The observer read pg_locks and saw one not-granted lock of type transactionid in mode ShareLock for B, and pg_blocking_pids(B) returned the backend pid of A. A rolled back, B completed and rolled back too, so the final balance sum stayed 200.",
+        "why": "An UPDATE that conflicts with another transaction row lock waits for the id of that transaction, which pg_locks reports as locktype transactionid with mode ShareLock and granted false. pg_blocking_pids walks the same wait chain and names the backend that holds the conflicting lock.",
+        "underTheHood": "The runner reads pidA and pidB with pg_backend_pid on the two transactional connections and keeps a third auto-commit observer connection. A runs its UPDATE on account-1, the B UPDATE is submitted to a worker thread, and the observer polls SELECT count(*) FROM pg_locks WHERE pid = ? AND NOT granted every 20 ms until pidB has a waiting lock. It then selects the locktype, mode and granted columns for pidB and calls pg_blocking_pids(pidB). The request thread rolls back A and joins the B future; B rolls back too. The step notes carry the pg_locks rows and the blocking pids, and the finally block closes all three connections and deletes the run id rows.",
+        "alternative": "In production, pg_stat_activity shows blocked sessions and pg_blocking_pids names the blocker; pg_locks gives the lock type and mode. For emergency handling, pg_cancel_backend or pg_terminate_backend targets the blocker pid, but the durable fix is removing the cause of the long-held lock.",
+        "productionRisk": "A session waiting on a lock holds a database connection, and under a small connection pool a few blocked requests can exhaust the pool and stall the whole application. Set lock_timeout and statement_timeout, monitor long lock waits and alert on pg_blocking_pids results that persist.",
+        "interviewAngle": "A query is stuck waiting on a lock in production: which PostgreSQL views do you use to find what it waits for and who blocks it?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every experiment gets a fresh UUID run id and seeds two lab_dl_account rows (account-1 and account-2, balance 100 each) with auto-commit INSERT ... RETURNING id statements through JdbcTemplate. The runner opens three connections from the application DataSource: A and B with autoCommit false and SET LOCAL statement_timeout 5s plus SET LOCAL lock_timeout 4s as safety nets, and an auto-commit observer; it reads pidA and pidB with SELECT pg_backend_pid(). A two-thread ExecutorService runs the blocking UPDATE lab_dl_account SET balance = balance - 10 WHERE id = ? statements, and the request thread polls SELECT count(*) FROM pg_locks WHERE pid = ? AND NOT granted from the observer every 20 ms for up to 3 s until the session really waits, failing with IllegalStateException when it never waits. Futures are joined with an 8 s timeout and the executor is always shut down with shutdownNow and awaitTermination in a finally block; all three connections are closed with try-with-resources and failed transactions are rolled back. deadlock: A locks account-1, B locks account-2, A blocks on account-2 on worker 1, B blocks on account-1 on worker 2, PostgreSQL detects the cycle after deadlock_timeout and aborts exactly one side with SQLSTATE 40P01; the victim rolls back and the survivor commits, final balance sum 180. consistent-order: both lock account-1 then account-2, B blocks on account-1 until A updates account-2 and commits, then B finishes and commits, 0 deadlocks, final balance sum 160. blocking-view: A holds account-1 while B waits, the observer snapshots the not-granted pg_locks rows of B (locktype transactionid, mode ShareLock) and pg_blocking_pids(B) containing pidA, then A rolls back and B rolls back too, final balance sum 200. The SQL each step ran is captured from the trace SQL events through deadlockSqlCapture; worker threads borrow the request trace context only so datasource-proxy records their SQL, while the OBSERVED notes are recorded on the request thread after the runner returned: one note per step with data.deadlockStep, pids, pg_locks rows and blocking pids, then a cleanup note and a final checked note with data.calculations rows {expression, type, value, expected, exact}; className com.javadeeplab.database.deadlock.service.impl.DeadlockLabServiceImpl and methodName deadlock, consistentOrder or blockingView; the checked note is SUCCESS when all rows are exact and INFO otherwise.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.deadlock.model.DeadlockExperiment",
+    "com.javadeeplab.database.deadlock.dto.DeadlockLabResult",
+    "com.javadeeplab.database.deadlock.controller.DeadlockLabController",
+    "com.javadeeplab.database.deadlock.service.DeadlockLabService",
+    "com.javadeeplab.database.deadlock.service.impl.DeadlockLabServiceImpl",
+    "com.javadeeplab.database.deadlock.service.impl.TraceDeadlockSqlCapture",
+    "com.javadeeplab.database.deadlock.service.impl.DeadlockSqlCapture"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is a database deadlock, and why do two transactions that lock two rows in opposite order end up stuck?",
+      "answer": "A deadlock is a cycle of transactions waiting for locks held by each other. Row locks last until the transaction ends. With account-1 and account-2, A updates account-1 and keeps it uncommitted, B updates account-2 and keeps it uncommitted. A then asks for account-2 and waits for B, and B asks for account-1 and waits for A. Neither can commit because each is waiting, so neither ever releases its lock. PostgreSQL breaks the cycle by aborting one of them with SQLSTATE 40P01.",
+      "followUps": [
+        "Which side does PostgreSQL abort in this lab, and can you predict it?",
+        "What happens to the first update of the aborted transaction?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What does SQLSTATE 40P01 mean for the caller, and how does locking rows in a consistent order prevent the deadlock?",
+      "answer": "SQLSTATE 40P01 is deadlock_detected: PostgreSQL chose this transaction as the victim and rolled the whole transaction back, including statements that ran before the deadlock. The caller must retry the whole transaction on a fresh connection state, not just the failed statement. When every transaction locks rows in the same order, the wait-for graph only has chains and no cycles: B may wait for A, but A never waits for B, so A commits, releases its locks and B proceeds. In this lab consistent-order commits both transactions and leaves a final balance sum of 160, with 0 deadlocks and B waited for A true.",
+      "followUps": [
+        "Why is retrying only the failed statement wrong after 40P01?",
+        "How would you enforce one lock order in a codebase with several services touching the same rows?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How do you diagnose a lock wait in PostgreSQL, and how do deadlock_timeout, lock_timeout and pg_blocking_pids help?",
+      "answer": "pg_locks lists every lock a backend holds or waits for; filtering by pid and granted = false shows the waiting request, typically locktype transactionid and mode ShareLock for a row lock conflict where the waiter waits for the id of the holding transaction. pg_blocking_pids(pid) returns the pids of the sessions blocking that backend, and both pids are available with pg_backend_pid(). deadlock_timeout is how long a waiting backend sleeps before running the deadlock detector (1 s default); raising it reduces detector overhead under heavy lock waits but delays deadlock detection. lock_timeout and statement_timeout bound how long a statement waits or runs, so a blocking wait turns into SQLSTATE 55P03 or a statement cancellation before the connection pool starves. The fix is then to shorten the holding transaction or align lock order.",
+      "followUps": [
+        "Which locktype and mode does an UPDATE row lock wait show in pg_locks?",
+        "Why should lock_timeout be shorter than the HTTP request timeout in a small connection pool?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the final balance sum of each scenario",
+      "description": "Two accounts start at 100 each. In deadlock each transaction updates both accounts by 10 in opposite order; in consistent-order both update both accounts in the same order; in blocking-view both roll back. What is the final balance sum and how many transactions commit in each scenario?",
+      "hint": "In deadlock the victim first update is rolled back with the victim, while the survivor commits both of its updates. In consistent-order nobody is aborted. In blocking-view nothing is committed.",
+      "solution": "deadlock: 1 deadlock, 1 committed, 1 rolled back, final balance sum 180 (200 - 10 - 10 from the survivor). consistent-order: 0 deadlocks, 2 committed, final balance sum 160 (200 - 4 * 10). blocking-view: 0 committed, 2 rolled back, final balance sum 200."
+    },
+    {
+      "title": "Explain the wait with pg_locks",
+      "description": "B is blocked on an UPDATE of account-1 while A holds account-1. What rows does the observer see for B in pg_locks (locktype, mode, granted) and in pg_blocking_pids(B), and why is the lock type transactionid rather than a lock on table lab_dl_account?",
+      "hint": "Row-level locks are not stored per row in pg_locks; a waiter records that it waits for the transaction id of the holder.",
+      "solution": "pg_locks filtered by the backend pid of B and granted = false returns one row: locktype transactionid, mode ShareLock, granted false. pg_blocking_pids(pidB) returns a one-element array with pidA. PostgreSQL marks the row with the xmax of the updating transaction and the waiter sleeps on that transaction id (a ShareLock on transactionid), which is released when A commits or rolls back."
+    }
+  ],
+  "estimatedDuration": "20 min",
+  "completionCriteria": [
+    "Reproduce the real deadlock in deadlock, identify the victim from SQLSTATE 40P01 and explain why the final balance sum is 180.",
+    "Explain why PostgreSQL waits for deadlock_timeout and aborts exactly one transaction instead of failing both.",
+    "Use consistent-order to show that a consistent lock order turns a potential cycle into a wait that resolves, with final balance sum 160.",
+    "Read pg_locks and pg_blocking_pids in blocking-view to name the waiting lock type and the blocking backend pid."
+  ],
+  "resettable": false
+}
