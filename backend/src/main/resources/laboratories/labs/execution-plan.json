@@ -1,0 +1,284 @@
+{
+  "id": "execution-plan",
+  "title": "Execution Plan Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Explain the same query on a 20 000-row PostgreSQL table before and after an index with EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON). Five experiments create a uniquely named index inside a rolled-back transaction to show Seq Scan, Index Scan, low selectivity, a function on the indexed column and an expression index, then confirm no lab index survives.",
+  "prerequisites": [
+    "SQL queries and the difference between a sequential scan and an index lookup on a B-tree",
+    "PostgreSQL EXPLAIN basics: node types, Total Cost, Plan Rows and Actual Rows",
+    "Index selectivity: when the planner prefers a sequential pass over an index",
+    "SQL expressions in WHERE clauses and why a function on a column changes index usability"
+  ],
+  "learningObjectives": [
+    "Read a real EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) plan and name its root node, scan node, index name, cost and rows.",
+    "Show that an index on order_no changes the same query from a Seq Scan over 20 000 rows to an Index Scan for 1 row with a lower total cost.",
+    "Explain why the planner ignores an index on status for status = 'NEW' when 19 000 of the 20 000 rows match, and compare the Seq Scan cost with the cost of the same query when the index is forced.",
+    "Explain why lower(email) cannot use a plain index on email, and show that an expression index on lower(email) makes the same query use an index."
+  ],
+  "theoryContent": [
+    {
+      "title": "What EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) tells you",
+      "body": "PostgreSQL turns every query into a plan tree of nodes such as Seq Scan, Index Scan, Bitmap Heap Scan and Bitmap Index Scan. EXPLAIN shows the plan; ANALYZE also executes the query and reports the real rows and timing; BUFFERS adds the pages read from cache and disk; FORMAT JSON returns the whole tree as structured data so this lab can read each node field by field. This lab reads the root Node Type, the first scan node (its Node Type and Index Name), the root Total Cost, the scan node Plan Rows and Actual Rows, and it stores the execution time of each run only in the trace note data, never as a checked calculation. The table lab_plan_order has 20 000 deterministic rows and no index besides its primary key, so without a new index every lookup starts as a Seq Scan reading the whole table."
+    },
+    {
+      "title": "From Seq Scan to Index Scan",
+      "body": "With no index on order_no, SELECT * FROM lab_plan_order WHERE order_no = ? must check all 20 000 rows: the plan is a Seq Scan with the full table cost, the filter removes 19 999 rows and 1 row is returned. Creating a B-tree index on order_no inside the transaction gives the planner a second option: walk the index to the single matching key and then fetch that one row from the heap. The plan becomes an Index Scan using the created index, the same query still returns 1 row, and the root Total Cost of the index plan is much lower than the sequential plan cost. The experiment runs the query before and after CREATE INDEX in one transaction and reports both costs as informational rows plus the check that the cost after the index is lower."
+    },
+    {
+      "title": "Why low-selectivity indexes are ignored: 95 percent of the rows match",
+      "body": "An index is not automatically used. The planner estimates how many rows the predicate matches and compares an index path with one sequential pass. In the low-selectivity experiment the seed leaves 1 000 rows with status PAID (every 20th id) and 19 000 rows with status NEW, so status = 'NEW' matches 95 percent of the table. Walking an index for almost every row means thousands of random heap page reads, which costs much more than reading the table sequentially once, so the planner ignores the brand new index and keeps the Seq Scan that returns 19 000 rows. The lab also runs EXPLAIN with SET LOCAL enable_seqscan = off inside the same rolled-back transaction to see which plan the planner would use if the index were forced: it chooses a Bitmap Heap Scan over the created status index, and that forced plan has a higher total cost than the Seq Scan, which is exactly why the normal plan leaves the index unused. Selectivity, not the mere presence of an index, decides the plan."
+    },
+    {
+      "title": "Functions on a column and expression indexes",
+      "body": "In the function-on-column experiment an index is created on email, but the query filters on lower(email) = ?. A B-tree index on email stores the original mixed-case values such as User12345@Example.test, so it cannot be searched for lowercased values; because the function wraps the indexed column, the planner cannot use that plain index and scans the whole table to return the 1 matching row. The expression-index experiment creates the index on the expression lower(email) instead. Now the stored keys are exactly the values the WHERE clause compares, so PostgreSQL uses the created index, either as an Index Scan or as a Bitmap Heap Scan with a Bitmap Index Scan child, and the root total cost drops for the same 1 row. The lab checks index used as true whenever any node of the plan names the created index, and reports the scan node type informationally."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "no-index",
+      "title": "No index: PostgreSQL scans all 20 000 rows with a Seq Scan",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The table lab_plan_order has 20 000 rows and no index besides the primary key. The service opens one JDBC connection with autoCommit false, sets SET LOCAL statement_timeout = '5s' and runs EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM lab_plan_order WHERE order_no = ? with bound value ORD-012345. The plan root is a Seq Scan, the filter removes 19 999 rows and Actual Rows is 1. After the rollback the service counts the lab_plan_idx_% indexes in pg_indexes and finds 0. The Calculations tab checks scan node Seq Scan, index used false, rows returned 1 and lab indexes left after rollback 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "EXPLAIN ANALYZE order_no = ORD-012345 with no index: PostgreSQL returns a Seq Scan for 1 row",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/execution-plan/no-index",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "PostgreSQL planned a Seq Scan over all 20 000 rows of lab_plan_order, applied the filter order_no = ORD-012345, removed 19 999 rows and returned 1. No index besides the primary key existed, so every row had to be read.",
+        "why": "Without an index on order_no the planner has no shortcut to the one matching row, so the only path is a sequential pass over the whole table.",
+        "underTheHood": "The runner takes one connection from the application DataSource, sets autoCommit false and SET LOCAL statement_timeout = '5s', then runs EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM lab_plan_order WHERE order_no = ? through a PreparedStatement with the bound parameter ORD-012345. Jackson parses the JSON plan; the service reads the root Node Type, the first scan node, Total Cost, Plan Rows and Actual Rows, and the finally block rolls the transaction back and restores autoCommit.",
+        "alternative": "If the query truly needs one row by order_no on a large table, create a B-tree index on order_no, as the with-index scenario shows. For small tables a Seq Scan is normal and often the planner choice.",
+        "productionRisk": "A Seq Scan used to be cheap on small tables but becomes a full table read as the table grows. A query on a selective column without an index costs time proportional to table size and increases buffer reads under load.",
+        "interviewAngle": "Given EXPLAIN (ANALYZE, BUFFERS) output, how do you recognise a full table scan and decide whether an index is needed?"
+      }
+    },
+    {
+      "id": "with-index",
+      "title": "A btree index on order_no turns the Seq Scan into an Index Scan for 1 row",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "On one connection with autoCommit false the service explains SELECT * FROM lab_plan_order WHERE order_no = ? with ORD-012345 before any index, which gives a Seq Scan and the full table cost. It then runs CREATE INDEX lab_plan_idx_<8 hex chars> ON lab_plan_order (order_no) inside the same transaction and explains the same query again with EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON). The plan now uses the created index and the root Total Cost drops for the same 1 row. The transaction is rolled back in a finally block so the index never survives. The Calculations tab checks scan node Index Scan, index used true, rows returned 1, total cost before index, total cost after index, cost after index is lower true and lab indexes left after rollback 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "EXPLAIN ANALYZE order_no = ORD-012345 before and after CREATE INDEX on order_no: the plan changes to the created index and costs less",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/execution-plan/with-index",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Before the index the query was a Seq Scan with the full table cost. After CREATE INDEX on order_no the same query used the new index in an Index Scan, returned the same 1 row and had a much lower root Total Cost.",
+        "why": "The B-tree index on order_no lets PostgreSQL descend to the single key ORD-012345 and fetch one heap row, instead of reading and filtering all 20 000 rows.",
+        "underTheHood": "The runner runs EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) with the bound parameter, executes CREATE INDEX lab_plan_idx_<8 hex chars> ON lab_plan_order (order_no) on the same connection and transaction, runs the same EXPLAIN again and parses both JSON plans. The index name is unique per request so concurrent runs never collide. The before and after root Total Cost go into informational calculation rows; the finally block always rolls the transaction back, and the service then counts the lab_plan_idx_% indexes in pg_indexes on lab_plan_order, expecting 0.",
+        "alternative": "A composite index whose leading column is order_no would serve this query and others, for example (order_no, customer_id). Check with EXPLAIN ANALYZE after adding an index that the planner really uses it.",
+        "productionRisk": "Every index speeds up reads but adds write cost and storage, and an index the planner never picks still costs maintenance. Create indexes from measured slow queries and verify the plan afterwards.",
+        "interviewAngle": "Compare the EXPLAIN output before and after adding an index on a selective column: which fields change and why?"
+      }
+    },
+    {
+      "id": "low-selectivity",
+      "title": "Low selectivity: the planner ignores the status index because status = NEW matches 19 000 of 20 000 rows",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service explains SELECT * FROM lab_plan_order WHERE status = ? with NEW before any index, which gives a Seq Scan with 19 000 rows. It then creates an index named lab_plan_idx_<8 hex chars> on lab_plan_order (status) inside the same transaction and explains the query again. Because status NEW matches 19 000 of the 20 000 rows, about 95 percent of the table, walking the index for almost every row costs more random I/O than one sequential pass, so the planner ignores the new index and keeps the Seq Scan returning 19 000 rows. It then sets SET LOCAL enable_seqscan = off inside the same transaction and explains the query once more: the forced plan uses the created status index in a Bitmap Heap Scan and has a higher total cost than the Seq Scan. The transaction is rolled back and the lab index count is 0. The Calculations tab checks scan node Seq Scan, index used false, rows returned 19000, index plan would cost more true and lab indexes left after rollback 0, and reports the two costs informationally.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "CREATE INDEX on status then EXPLAIN ANALYZE status = NEW: the planner keeps the Seq Scan returning 19 000 rows, and the forced index plan costs more",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/execution-plan/low-selectivity",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "An index on status was created inside the transaction, but the plan for status = NEW remained a Seq Scan that returned 19 000 rows without naming the index. With SET LOCAL enable_seqscan = off the forced index plan used the created index with a higher total cost.",
+        "why": "About 95 percent of the table matches status = NEW (19 000 of 20 000 rows), so an index path would visit almost every heap row through the index at random and cost more than one sequential scan. Selectivity decides whether an index is used.",
+        "underTheHood": "The runner explains the status query, executes CREATE INDEX lab_plan_idx_<8 hex chars> ON lab_plan_order (status) on the same connection and transaction, explains the same query again and parses the JSON plan. The scan node stays Seq Scan, no node carries the created index name, so index used is false. It then executes SET LOCAL enable_seqscan = off and explains the query once more; the forced plan names the created index in a Bitmap Index Scan child and has a higher total cost, reported informationally with index plan would cost more true. The finally block rolls everything back and pg_indexes shows no lab_plan_idx_% index.",
+        "alternative": "Low-selectivity predicates rarely benefit from a plain B-tree index. A partial index with a tighter condition, a composite index leading with a more selective column or letting the sequential scan run can be better choices.",
+        "productionRisk": "Creating an index on a low-selectivity column wastes storage and slows writes while the planner keeps ignoring it. Before adding an index, check the estimated row fraction of the predicate.",
+        "interviewAngle": "Why can PostgreSQL ignore an index that exists on the filtered column? What does selectivity have to do with it?"
+      }
+    },
+    {
+      "id": "function-on-column",
+      "title": "A function on the indexed column (lower(email)) prevents the plain index from being used",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service explains SELECT * FROM lab_plan_order WHERE lower(email) = ? with user12345@example.test before any index, then creates an index named lab_plan_idx_<8 hex chars> on lab_plan_order (email) inside the same transaction and explains the query again. The plain email index stores the original mixed-case values, so the planner cannot use it for the lowercased comparison and keeps the Seq Scan that returns 1 row. The transaction is rolled back and the lab index count is 0. The Calculations tab checks scan node Seq Scan, index used false, rows returned 1 and lab indexes left after rollback 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "CREATE INDEX on email then EXPLAIN ANALYZE lower(email) = user12345@example.test: the planner keeps the Seq Scan for 1 row",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/execution-plan/function-on-column",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "An index on email was created, but the plan for lower(email) = user12345@example.test stayed a Seq Scan returning 1 row and never named the index.",
+        "why": "The index on email holds the original values such as User12345@Example.test. The WHERE clause compares lower(email), a different value, so PostgreSQL cannot search that index and scans the table instead.",
+        "underTheHood": "The runner explains the lower(email) query with the bound parameter, executes CREATE INDEX lab_plan_idx_<8 hex chars> ON lab_plan_order (email) inside the same transaction, explains the query again and parses the JSON plan. The scan node is still Seq Scan and no node names the created index, so index used is false; the finally block rolls the transaction back.",
+        "alternative": "The expression-index scenario creates an index on lower(email) so the expression matches the indexed key. Another option is to store a normalized column and index that column instead.",
+        "productionRisk": "A predicate that applies a function to an indexed column silently disables the index on that column. The fix is an expression index or a normalized stored column, confirmed with EXPLAIN.",
+        "interviewAngle": "A query uses lower(email) = ? and an index exists on email, yet EXPLAIN shows a Seq Scan. Why?"
+      }
+    },
+    {
+      "id": "expression-index",
+      "title": "An expression index on lower(email) is used by the same lower(email) query",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "On one connection with autoCommit false the service explains SELECT * FROM lab_plan_order WHERE lower(email) = ? with user12345@example.test before any index, then creates an expression index named lab_plan_idx_<8 hex chars> on lab_plan_order (lower(email)) inside the same transaction and explains the same query again. Now the indexed expression matches the WHERE clause, so the plan uses the created index either as an Index Scan or as a Bitmap Heap Scan with a Bitmap Index Scan child, returns 1 row and the root Total Cost drops. The transaction is rolled back. The Calculations tab checks index used true, rows returned 1, total cost before index, total cost after index, cost after index is lower true, lab indexes left after rollback 0, and reports the scan node informationally.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "CREATE INDEX on lower(email) then EXPLAIN ANALYZE lower(email) = user12345@example.test: PostgreSQL uses the expression index for 1 row",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/execution-plan/expression-index",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "After CREATE INDEX on lower(email) the same lower(email) = user12345@example.test query used the created expression index, returned 1 row and had a lower root Total Cost than the Seq Scan before the index.",
+        "why": "The expression index stores the lowercased email values as keys, exactly what the WHERE clause compares, so the planner can seek to the matching key instead of reading every row.",
+        "underTheHood": "The runner explains the lower(email) query, executes CREATE INDEX lab_plan_idx_<8 hex chars> ON lab_plan_order (lower(email)) on the same connection and transaction, explains the query again and parses both JSON plans. Because the planner may pick an Index Scan or a Bitmap Heap Scan with a Bitmap Index Scan child, the lab defines index used as true when any plan node names the created index and reports the scan node type informationally. The finally block rolls the transaction back and pg_indexes shows 0 lab_plan_idx_% indexes.",
+        "alternative": "Maintain the expression index only when the function is immutable, as lower(text) is. Otherwise normalize the value in the application or store a normalized column and index that column.",
+        "productionRisk": "Expression indexes speed up exact expression matches but must be written with the identical expression to be used. They also add write cost, so measure with EXPLAIN ANALYZE before and after.",
+        "interviewAngle": "When would you create an expression index, and how do you verify that PostgreSQL actually uses it?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every experiment gets a fresh UUID request id and a unique index name lab_plan_idx_ plus 8 lowercase hex chars of that id. The runner opens exactly one connection from the application DataSource with autoCommit false, runs SET LOCAL statement_timeout = '5s', runs every query as EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) with bound parameters through a PreparedStatement and parses the JSON plan with Jackson; the finally block always rolls the transaction back and restores autoCommit. no-index: EXPLAIN SELECT * FROM lab_plan_order WHERE order_no = ? with ORD-012345 and no index gives a Seq Scan that returns 1 row after the filter removes 19 999 rows, index used false. with-index: EXPLAIN the same query before any index (Seq Scan, full table cost), CREATE INDEX lab_plan_idx_xxx ON lab_plan_order (order_no), EXPLAIN again gives Index Scan using the created index, 1 row and a lower root Total Cost. low-selectivity: explain status = ? with NEW (Seq Scan, 19000 rows), CREATE INDEX on (status), explain again keeps the Seq Scan because 19000 of 20000 rows match, index used false, 19000 rows returned; SET LOCAL enable_seqscan = off inside the same transaction then explains the forced index plan, which uses the created index in a Bitmap Heap Scan with a higher total cost, reported as total cost with Seq Scan, total cost with index forced (informational) and index plan would cost more true. function-on-column: explain lower(email) = ? with user12345@example.test, CREATE INDEX on (email), explain again keeps Seq Scan, index used false, 1 row returned. expression-index: explain lower(email) = ? before any index, CREATE INDEX on (lower(email)), explain again uses the created index in an Index Scan or a Bitmap Heap Scan with a Bitmap Index Scan child, index used true (any plan node names the created index), 1 row returned and a lower root Total Cost. After the rollback the service counts SELECT count(*) FROM pg_indexes WHERE tablename = 'lab_plan_order' AND indexname LIKE 'lab_plan_idx_%' through JdbcTemplate and expects 0; the table still holds 20000 rows and is never written. The SQL each step ran is captured from the trace SQL events through planSqlCapture. Each step is an OBSERVED note of className com.javadeeplab.database.plan.service.impl.ExecutionPlanLabServiceImpl with methodName noIndex, withIndex, lowSelectivity, functionOnColumn or expressionIndex and data.planStep (explain, explain-before, create-index, explain-after or explain-forced), sql, indexName, rootNode, scanNode, scanIndexName when present, indexUsed, totalCost, planRows, actualRows, executionTimeMs (only in note data, never a calculation) and planLines (the plan tree as indented readable text lines); a rollback note with data.planStep rollback, indexName and labIndexesLeft follows, then a final checked note with data.calculations rows {expression, type, value, expected, exact}; the checked note is SUCCESS when all rows are exact and INFO otherwise.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.plan.model.ExecutionPlanExperiment",
+    "com.javadeeplab.database.plan.dto.ExecutionPlanLabResult",
+    "com.javadeeplab.database.plan.controller.ExecutionPlanLabController",
+    "com.javadeeplab.database.plan.service.ExecutionPlanLabService",
+    "com.javadeeplab.database.plan.service.impl.ExecutionPlanLabServiceImpl",
+    "com.javadeeplab.database.plan.service.impl.TracePlanSqlCapture",
+    "com.javadeeplab.database.plan.service.impl.PlanSqlCapture"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is the difference between a Seq Scan and an Index Scan in a PostgreSQL execution plan?",
+      "answer": "A Seq Scan reads every row of the table and applies the filter to each one; its cost grows with the table size. An Index Scan uses a B-tree index to find only the rows that match the predicate and then fetches those rows from the table. On lab_plan_order with 20 000 rows, order_no = ORD-012345 without an index is a Seq Scan returning 1 row after removing 19 999 rows; with an index on order_no the same query is an Index Scan using that index, returns the same 1 row and has a lower Total Cost.",
+      "followUps": [
+        "Which field of the plan shows the index that was used?",
+        "Why can a Seq Scan be the cheaper choice on a small table?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does PostgreSQL ignore an index on status for status = 'NEW', and why is an index on email not used by lower(email) = ?",
+      "answer": "The index on status is ignored because the predicate matches about 95 percent of the table (19 000 of 20 000 rows). Fetching almost every row through an index means many random page reads, which costs more than one sequential pass, so the planner keeps the Seq Scan; forcing the index with SET LOCAL enable_seqscan = off makes the planner choose a Bitmap Heap Scan over the created index with a higher total cost, which proves the decision. The index on email is ignored because the query applies lower() to the column: the index stores the original mixed-case email values, not their lowercase form, so it cannot satisfy lower(email) = value. Creating an index on the expression lower(email) stores the lowercase keys and the same query uses it.",
+      "followUps": [
+        "How would you write a query that can use the index on email?",
+        "When is a Bitmap Heap Scan chosen over an Index Scan?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How do you use EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) in production to decide whether an index helps, and what are the costs of adding one?",
+      "answer": "Run EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) on the exact query with representative parameters, before and after the candidate index, ideally inside a transaction that rolls back so the index is not left behind while testing. Compare node types, Plan Rows against Actual Rows (a large gap points to stale statistics or a bad estimate), Total Cost and buffer reads. An index is worth keeping when the plan uses it on the selective predicates that matter and the reads and time drop; adding one increases storage and the cost of every insert, update and delete, so remove unused indexes and keep statistics fresh with ANALYZE. Expression indexes can help only when the expression in the query matches the indexed expression and the function is immutable.",
+      "followUps": [
+        "What does a large difference between Plan Rows and Actual Rows suggest?",
+        "Why does this lab create the index inside a rolled-back transaction?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the scan node and row count of each experiment",
+      "description": "lab_plan_order has 20 000 rows. For order_no = ORD-012345 with no index, order_no with an index, status = NEW with an index on status, lower(email) = user12345@example.test with an index on email, and the same lower(email) query with an expression index on lower(email): which scan node does PostgreSQL choose and how many rows are returned?",
+      "hint": "Index selectivity and whether the indexed expression matches the WHERE clause decide if an index is used.",
+      "solution": "no-index: Seq Scan, 1 row. with-index: Index Scan using the created index, 1 row, lower total cost. low-selectivity: Seq Scan, 19000 rows, index used false (the forced index plan costs more). function-on-column: Seq Scan, 1 row, index used false. expression-index: the created expression index is used (Index Scan or Bitmap Heap Scan with Bitmap Index Scan), 1 row, lower total cost."
+    },
+    {
+      "title": "Explain why the low-selectivity index is not used",
+      "description": "An index exists on status and is valid, yet EXPLAIN for status = NEW shows a Seq Scan with no index name. Explain the planner decision using selectivity and I/O, and say what the lab reports for index used and for the forced index cost.",
+      "hint": "status NEW appears on 19 of every 20 ids, so the predicate matches about 95 percent of the table.",
+      "solution": "status = NEW matches 19 000 of the 20 000 rows. An index path would visit almost every row and read thousands of heap pages through the index, which costs more than one sequential scan of the table, so the planner keeps the Seq Scan. No node names the index, so the lab reports scan node Seq Scan, index used false and rows returned 19000, all exact. With SET LOCAL enable_seqscan = off the forced plan uses the created index in a Bitmap Heap Scan at a higher total cost, which the lab reports informationally together with index plan would cost more true."
+    }
+  ],
+  "estimatedDuration": "20 min",
+  "completionCriteria": [
+    "Read the no-index plan and explain why order_no = ORD-012345 needs a Seq Scan over all 20 000 rows.",
+    "Explain why the with-index plan switches to an Index Scan using the created index and has a lower total cost for the same 1 row.",
+    "Explain why the index on status is ignored for status = NEW and why the index on email is not used by lower(email) = ?.",
+    "Show that the expression index on lower(email) is used by the lower(email) query and that no lab_plan_idx_% index survives the rollback."
+  ],
+  "resettable": false
+}

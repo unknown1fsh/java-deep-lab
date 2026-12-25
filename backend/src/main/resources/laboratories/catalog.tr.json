@@ -98,5 +98,7 @@
   "/groups/9/modules/8/title": "Locking Strategies",
   "/groups/9/modules/8/description": "Locking strategies: PostgreSQL üzerinde kilit yok, atomik UPDATE, optimistic version ve yeniden deneme, FOR UPDATE NOWAIT, REPEATABLE READ, SERIALIZABLE ve advisory lock altında aynı lost update yarışının karşılaştırılması",
   "/groups/9/modules/9/title": "Deadlock",
-  "/groups/9/modules/9/description": "Deadlock: zıt kilit sırasıyla gerçek PostgreSQL deadlock ve SQLSTATE 40P01, tutarlı kilit sırası çözümü ve pg_locks ile pg_blocking_pids üzerinden kilit beklemesi incelemesi"
+  "/groups/9/modules/9/description": "Deadlock: zıt kilit sırasıyla gerçek PostgreSQL deadlock ve SQLSTATE 40P01, tutarlı kilit sırası çözümü ve pg_locks ile pg_blocking_pids üzerinden kilit beklemesi incelemesi",
+  "/groups/9/modules/10/title": "Execution Plan",
+  "/groups/9/modules/10/description": "Execution plans: PostgreSQL üzerinde EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ile Seq Scan ve Index Scan, düşük seçicilik, indeksli sütunlarda fonksiyonlar ve ifade indeksleri"
 }
