@@ -392,6 +392,19 @@ NEW-02 shows what `spring.jpa.open-in-view` (OSIV) changes when a lazy associati
 
 See the [definition](../backend/src/main/resources/laboratories/labs/open-in-view.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/open-in-view.tr.json).
 
+## ddl-auto Lab (Database)
+
+NEW-03 shows what happens when Hibernate `spring.jpa.hibernate.ddl-auto=update` and Flyway both manage the same schema on PostgreSQL. The application keeps `spring.jpa.hibernate.ddl-auto: validate` with Flyway enabled, and Flyway V14 adds the lab-only read-only table `lab_ddl_customer` (`id BIGINT PRIMARY KEY`, `name VARCHAR(40) NOT NULL`, seeded with Ada and Linus). The lab mappings are plain POJOs with no `@Entity` (one class per mapping shape) mapped only by `labs-ddl/*.orm.xml` resources (never `META-INF/orm.xml`), loaded into a separate Hibernate 7.4 `StandardServiceRegistry` built on the application `DataSource` with the PostgreSQL dialect and `hibernate.hbm2ddl.auto=none` and destroyed in a `finally` block; the main persistence unit metamodel never contains the POJO. Update DDL is generated through `SchemaManagementTool` and `SchemaMigrator` with a `SCRIPT`-only `TargetDescriptor` writing into memory, so Hibernate never executes DDL; `flyway-conflict` is the only experiment that applies DDL, on one JDBC connection with `autoCommit(false)`, `SET LOCAL statement_timeout = '5s'` and `SET LOCAL lock_timeout = '2s'`, always rolling back in `finally`. Every request re-reads `information_schema.columns` and checks that `lab_ddl_customer` has exactly `id` and `name`.
+
+| Scenario | Kind | What PostgreSQL observed |
+| --- | --- | --- |
+| `update-script` | COMPARE | Mapping v2 adds `nickname varchar(60)`: 1 generated statement, nothing dropped or altered, schema unchanged |
+| `rename-trap` | BREAK | Mapping v3 adds `full_name ... not null` and never drops `name`; schema unchanged |
+| `flyway-conflict` | BREAK | Update DDL applied in a rolled-back transaction, duplicate Flyway ALTER fails with SQLSTATE `42701`, history rows mentioning nickname 0 |
+| `validate` | FIX | `SchemaManagementException` mentions nickname; validate ignores the 40 to 100 length change while update emits an ALTER |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/ddl-auto.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/ddl-auto.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
