@@ -104,5 +104,7 @@
   "/groups/9/modules/11/title": "Open Session in View",
   "/groups/9/modules/11/description": "Open Session in View (spring.jpa.open-in-view): transaction bittikten sonra lazy yükleme, OSIV kapalı ve açıkken, görünümde gizli N+1 sorguları ve çözüm olarak JOIN FETCH, gerçek PostgreSQL üzerinde sayılır",
   "/groups/9/modules/12/title": "Hibernate ddl-auto",
-  "/groups/9/modules/12/description": "Hibernate ddl-auto=update ve Flyway karşılaştırması: sütun ekleyen ya da değiştiren update scriptleri, geri alınan transaction içinde yinelenen sütun çakışması 42701 ve validate ayarının PostgreSQL üzerinde gerçekte neyi yakaladığı"
+  "/groups/9/modules/12/description": "Hibernate ddl-auto=update ve Flyway karşılaştırması: sütun ekleyen ya da değiştiren update scriptleri, geri alınan transaction içinde yinelenen sütun çakışması 42701 ve validate ayarının PostgreSQL üzerinde gerçekte neyi yakaladığı",
+  "/groups/9/modules/13/title": "Foreign Key Index",
+  "/groups/9/modules/13/description": "Foreign key indeksleri: PostgreSQL bir foreign key kısıtının child tarafında indeks oluşturmaz, bu yüzden bir parent silindiğinde RI triggerı tüm child tablosunu tarar; pg_stat_xact_user_tables sayaçlarıyla PostgreSQL üzerinde ölçülür"
 }
