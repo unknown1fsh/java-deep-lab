@@ -16,7 +16,7 @@ Makine tarafından okunan kaynak: `backend/src/main/resources/laboratories/catal
 | Java Core, Collections, Modern Java, JVM & Memory, Concurrency | 3 | ⬜ |
 | Spring Core (Bean Dependency Graph Lab, Self-Invocation Trap Lab, MapStruct Generated Code Lab, Custom Validation Lab) | 4 | 🟡 |
 | Spring AOP, DTO & Mapping | 3 | ⬜ |
-| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking (Optimistic Locking Lab'ı, Pessimistic Locking Labı), SQL | 4 | 🟡 |
+| JPA & Hibernate (Entity Yaşam Döngüsü Lab'ı), Specifications, Transactions (Transaction Yayılımı Lab'ı, Transaction İzolasyonu Lab'ı, Transaction Rollback Kuralları Lab'ı), Locking (Optimistic Locking Lab'ı, Pessimistic Locking Labı, Locking Strategies Labı), SQL | 4 | 🟡 |
 | Scheduling, Async, Spring Batch, Redis | 6 | ⬜ |
 | Kafka, Distributed Systems, WebFlux | 7 | ⬜ |
 | Design Patterns, Multi-Tenancy, Testing, Observability, DevOps, Architecture Decisions | 8 | ⬜ |
@@ -462,3 +462,21 @@ LK-02, PostgreSQL üzerinde tek bir thread üzerinde ham JDBC kilit sahibi `A` v
 | `after-commit` | HAPPY | `A` commit eder ve kilidi bırakır; `B` `FOR NO KEY UPDATE ... NOWAIT` ile başarılı olur ve SQLSTATE none ile `job-1` alır |
 
 Tanım: [pessimistic-locking.json](../backend/src/main/resources/laboratories/labs/pessimistic-locking.json), Türkçe katman: [pessimistic-locking.tr.json](../backend/src/main/resources/laboratories/labs/i18n/pessimistic-locking.tr.json).
+
+## Locking Strategies Labı (Database)
+
+LK-03, aynı lost update yarışını PostgreSQL üzerinde sekiz kilitleme stratejisiyle çalıştırır ve karşılaştırır. Satırlar `V10` migration değerinden gelen mevcut ve yalnızca lab için olan `lab_lk_stock` tablosunu yeniden kullanır (yeni migration yoktur); her deney taze bir UUID run id ile bir satır (product `widget`, stock 10, version 0) yükler ve uygulamanın `DataSource` değerinden `autoCommit(false)` ve stratejinin izolasyon seviyesi ayarlanmış iki JDBC bağlantısı `A` ve `B` açar, ikisini tek thread üzerinde sabit bir sırayla yürütür. Hiçbir şey bir kilit için beklemez: çakışmalar `SELECT ... FOR UPDATE NOWAIT` (SQLSTATE `55P03`), `pg_try_advisory_xact_lock` (false döner) ya da serileştirme hatası (`40001`) ile hemen ortaya çıkar. `no-lock` stock 6 ile biter (lost update true), `atomic-update` iki transaction için `UPDATE lab_lk_stock SET stock = stock - ? WHERE run_id = ? AND stock >= ?` çalıştırır ve 3 ile biter, `optimistic-version` B bayat versioned UPDATE ifadesini (0 satır) reddeder ve 7 kalır, `optimistic-retry` stock 7 version 1 yeniden okur ve 1 yeniden denemeden sonra 3 commit eder, `pessimistic-nowait` A `FOR UPDATE` tutarken B yi `55P03` ile başarısız yapar ve 7 ile biter, `repeatable-read` ve `serializable` B UPDATE ifadesini `40001` ile iptal eder ve 7 ile biter, `advisory-lock` run id değerinden anahtar türetir, B denemesi false döner ve 7 ile biter. `compare` aynı strateji yolunu sekiz stratejinin tamamı için çağırır ve her biri için `<slug> final stock` ve `<slug> B outcome` döndürür. Her adımın çalıştırdığı SQL, `lockingStrategiesSqlCapture` üzerinden iz SQL olaylarından yakalanır; her adım `data.lockingStrategiesStep` taşıyan bir `GÖZLEMLENEN` not kaydeder, ardından bir temizlik notu ve `data.calculations` taşıyan son bir kontrol notu gelir (son stock, B outcome, B SQLSTATE, lost update, B retries, B tarafından güncellenen satır, temizlikten sonra kalan satır 0). İki bağlantı da her zaman geri alınır, sıfırlanır ve kapatılır ve run id satırları bir `finally` bloğunda silinir.
+
+| Senaryo id | Tür | PostgreSQL ne gözlemledi |
+| --- | --- | --- |
+| `no-lock` | BREAK | ikisi de 10 okur; A 7 commit eder, B 6 ile üzerine yazar: son stock 6, B committed, SQLSTATE none, lost update true |
+| `atomic-update` | FIX | korumalı `UPDATE stock = stock - ?` A sonra B: son stock 3, B committed, B tarafından güncellenen satır 1, lost update false |
+| `optimistic-version` | FIX | A stock 7 version 1 commit eder; B bayat `WHERE version = 0` 0 satır günceller: son stock 7, B rejected |
+| `optimistic-retry` | FIX | B stock 7 version 1 yeniden okur ve version 1 ile yeniden dener: son stock 3, B committed, B retries 1 |
+| `pessimistic-nowait` | FIX | A `SELECT ... FOR UPDATE` tutar; B `FOR UPDATE NOWAIT` SQLSTATE `55P03` ile başarısız olur: son stock 7, B rejected |
+| `repeatable-read` | COMPARE | ikisi de REPEATABLE READ altında 10 okur; B UPDATE ifadesi A commit ettikten sonra SQLSTATE `40001` ile başarısız olur: son stock 7, B rejected |
+| `serializable` | COMPARE | ikisi de SERIALIZABLE altında 10 okur; B UPDATE ifadesi A commit ettikten sonra SQLSTATE `40001` ile başarısız olur: son stock 7, B rejected |
+| `advisory-lock` | FIX | A `pg_try_advisory_xact_lock` true, B false döner ve B hiçbir şey yazmaz: son stock 7, B rejected, SQLSTATE none |
+| `compare` | COMPARE | sekiz strateji sırayla: 16 satır (`<slug> final stock`, `<slug> B outcome`), hepsi exact, temizlikten sonra kalan satır 0 |
+
+Tanım: [locking-strategies.json](../backend/src/main/resources/laboratories/labs/locking-strategies.json), Türkçe katman: [locking-strategies.tr.json](../backend/src/main/resources/laboratories/labs/i18n/locking-strategies.tr.json).

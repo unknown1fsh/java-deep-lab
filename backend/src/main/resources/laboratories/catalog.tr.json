@@ -94,5 +94,7 @@
   "/groups/9/modules/6/title": "Optimistic Locking",
   "/groups/9/modules/6/description": "Optimistic locking: @Version olmadan kaybolan güncellemeler, bayat yazmaların optimistic lock istisnasıyla reddedilmesi, taze okumadan sonra yeniden deneme ve PostgreSQL üzerinde üretilen UPDATE içindeki version yüklemi",
   "/groups/9/modules/7/title": "Pessimistic Locking",
-  "/groups/9/modules/7/description": "Pessimistic locking: PostgreSQL üzerinde SELECT ... FOR UPDATE ve FOR SHARE satır kilitleri, SQLSTATE 55P03 ile lock_timeout, NOWAIT, SKIP LOCKED ve commit sonrası kilidin serbest bırakılması"
+  "/groups/9/modules/7/description": "Pessimistic locking: PostgreSQL üzerinde SELECT ... FOR UPDATE ve FOR SHARE satır kilitleri, SQLSTATE 55P03 ile lock_timeout, NOWAIT, SKIP LOCKED ve commit sonrası kilidin serbest bırakılması",
+  "/groups/9/modules/8/title": "Locking Strategies",
+  "/groups/9/modules/8/description": "Locking strategies: PostgreSQL üzerinde kilit yok, atomik UPDATE, optimistic version ve yeniden deneme, FOR UPDATE NOWAIT, REPEATABLE READ, SERIALIZABLE ve advisory lock altında aynı lost update yarışının karşılaştırılması"
 }

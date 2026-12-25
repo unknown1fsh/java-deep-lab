@@ -1,0 +1,420 @@
+{
+  "id": "locking-strategies",
+  "title": "Locking Strategies Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run the same lost-update race under 8 locking strategies: no lock, atomic UPDATE, optimistic version and retry, FOR UPDATE NOWAIT, REPEATABLE READ, SERIALIZABLE and a PostgreSQL advisory lock. Stock is 10: A buys 3 and B buys 4. Two JDBC connections step on one thread without waiting, and the lab checks final stock, B outcome, SQLSTATE and lost update.",
+  "prerequisites": [
+    "Transactions: commit, rollback and how a transaction isolates its changes until it ends",
+    "SQL row locks: SELECT ... FOR UPDATE and SELECT ... FOR UPDATE NOWAIT on PostgreSQL",
+    "Isolation levels: READ COMMITTED, REPEATABLE READ and SERIALIZABLE, and SQLSTATE 40001 serialization_failure",
+    "Locking strategies: optimistic version checks and PostgreSQL transaction advisory locks"
+  ],
+  "learningObjectives": [
+    "Reproduce a lost update with two read-then-write transactions and explain why the last writer wins when no guard exists.",
+    "Explain how an atomic UPDATE, an optimistic version predicate and an explicit row or advisory lock each prevent the lost update in a different place.",
+    "Recognise the immediate conflict signals: SQLSTATE 55P03 from FOR UPDATE NOWAIT, SQLSTATE 40001 from REPEATABLE READ and SERIALIZABLE, and false from pg_try_advisory_xact_lock.",
+    "Compare the eight strategies on final stock, B outcome, SQLSTATE and retry count to choose one for a given contention profile."
+  ],
+  "theoryContent": [
+    {
+      "title": "The lost update",
+      "body": "A lost update happens when two transactions read the same row, each computes a new value from what it read and each writes it back, so the second write overwrites the first. In this lab the lab_lk_stock row starts at stock 10 and version 0. Transaction A buys 3 and transaction B buys 4, and in the read-then-write strategies both read stock 10 before either writes. A writes 10 - 3 = 7 and commits, then B writes 10 - 4 = 6 from its stale read and commits, so a fresh query sees stock 6 and A's -3 is gone even though both transactions committed without error. Everything runs on one thread with two JDBC connections A and B taken from the application DataSource with autoCommit false; there are no threads or latches, and the steps are interleaved in a fixed order. No experiment waits on a lock: conflicts surface immediately through NOWAIT (SQLSTATE 55P03), pg_try_advisory_xact_lock (false) or a serialization failure (SQLSTATE 40001), and A always commits before B updates the row in the isolation experiments."
+    },
+    {
+      "title": "Guards inside the SQL: atomic UPDATE and version predicates",
+      "body": "The cheapest fixes move the guard into the UPDATE statement itself. The atomic-update strategy runs UPDATE lab_lk_stock SET stock = stock - ? WHERE run_id = ? AND stock >= ?. PostgreSQL takes the row lock for the statement, reads the current committed value, checks stock >= ? and subtracts in one step: A leaves 7 and B reads 7, subtracts 4 and leaves 3, so both takes are applied. The optimistic-version strategy instead adds a version column to the WHERE clause: both transactions read stock 10 and version 0, A runs UPDATE ... SET stock = 7, version = version + 1 WHERE id = ? AND version = 0 and affects 1 row, and B runs the same statement with its stale version 0 and affects 0 rows. Zero affected rows tells B that the row changed since its read; B is rejected and rolls back without overwriting A. Optimistic locking holds no lock between the read and the write, which makes it a good default for read-heavy rows, but the caller must treat 0 rows as a conflict and re-read before retrying: optimistic-retry rolls back, re-reads stock 7 version 1 in a new transaction, applies 7 - 4 = 3 with WHERE version = 1 and commits stock 3 version 2 after 1 retry."
+    },
+    {
+      "title": "Row locks and NOWAIT",
+      "body": "A pessimistic lock reserves the row before the transaction changes it. In pessimistic-nowait, A runs SELECT stock, version FROM lab_lk_stock WHERE id = ? FOR UPDATE and holds the exclusive row lock until commit. B runs the same SELECT with FOR UPDATE NOWAIT: PostgreSQL sees the conflicting lock and fails the statement immediately with SQLSTATE 55P03 (lock_not_available) instead of blocking, so B rolls back and writes nothing. A then writes stock 7 and commits, releasing the lock. NOWAIT turns contention into a fast, explicit failure the caller can retry or report instead of a request that waits for an unbounded time; a plain FOR UPDATE would wait, bounded only by lock_timeout. The same idea applies to a row lock on a different statement: if a caller only needs to read consistently it can use FOR SHARE, and if a caller needs an exclusive lock it should keep the locking transaction as short as possible, doing no remote calls or user think time while the lock is held."
+    },
+    {
+      "title": "Isolation levels and advisory locks",
+      "body": "PostgreSQL's higher isolation levels protect the transaction as a whole. At REPEATABLE READ each transaction reads from a snapshot taken at its first query: A and B both read stock 10, A updates the row to 7 and commits, and B's UPDATE of the same row then fails with SQLSTATE 40001 (serialization_failure) because the row is newer than B's snapshot; it neither blocks nor overwrites. SERIALIZABLE adds conflict detection to snapshot isolation so concurrent transactions behave as if they ran one after another, and the same single-row conflict is reported as 40001. Both levels require the application to retry the whole transaction on 40001. A PostgreSQL advisory lock coordinates transactions that are not tied to one row: pg_try_advisory_xact_lock(key) returns true to the first caller and false to others without waiting, and a transaction-scoped advisory lock is released automatically when its holder commits or rolls back. In advisory-lock the key is derived from the run id: A gets true, B gets false and writes nothing, and A writes stock 7 and commits."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "no-lock",
+      "title": "No lock: B overwrites A's update and the final stock is 6",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The service seeds one lab_lk_stock row (product widget, stock 10, version 0) under a fresh UUID run id. Two JDBC connections A and B from the application DataSource run at READ COMMITTED with autoCommit false. A reads stock 10, B reads stock 10, A runs UPDATE lab_lk_stock SET stock = 7 WHERE id = ? and commits, then B runs UPDATE lab_lk_stock SET stock = 6 WHERE id = ? with the 10 - 4 it computed from its stale read and commits. B overwrote the 7 of A, so the fresh query reads final stock 6. The Calculations tab checks final stock 6, B outcome committed, B SQLSTATE none, lost update true, B retries 0, rows updated by B 1 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A and B both read stock 10 under READ COMMITTED, A writes 7 and commits, then B writes 6 from its stale read and commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/no-lock",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A and B both read stock 10. A wrote 7 and committed, then B wrote 6 from its stale read and committed, so the fresh query read final stock 6 and the -3 of A was lost.",
+        "why": "Nothing in the second UPDATE checks what changed between the read and the write of B. PostgreSQL simply overwrites the row, so the last writer wins and the check-then-act race becomes a lost update even though both transactions committed without error.",
+        "underTheHood": "JdbcTemplate inserts the run id row with INSERT ... RETURNING id and reads the final stock with a fresh SELECT after the runner returns. The runner takes two connections from the application DataSource, sets READ COMMITTED and autoCommit false, and reads stock on A then B. The UPDATE of A sets an absolute value computed in Java (10 - 3 = 7) and commits; the UPDATE of B sets 10 - 4 = 6 and commits. datasource-proxy records every statement as a SQL event and lockingStrategiesSqlCapture shows it in each step note. A finally block deletes the run id row, and a fresh count reports 0 rows left.",
+        "alternative": "Never write an absolute stock computed from a value you read earlier. Subtract in the UPDATE itself, add a version predicate and retry, take FOR UPDATE, raise the isolation level or serialize on an advisory lock.",
+        "productionRisk": "Read-modify-write code without a guard silently loses concurrent changes: every request reports success while stock drifts. An oversold or undercounted inventory is the typical production symptom.",
+        "interviewAngle": "Why do two transactions that both commit without error still lose an update, and how would you prevent it?"
+      }
+    },
+    {
+      "id": "atomic-update",
+      "title": "Atomic UPDATE subtracts both takes in place and the final stock is 3",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Two JDBC connections at READ COMMITTED run UPDATE lab_lk_stock SET stock = stock - ? WHERE run_id = ? AND stock >= ? one after the other, each committing. A subtracts 3: the row matches stock >= 3 and becomes 7 in 1 row. B subtracts 4: PostgreSQL re-evaluates the WHERE clause against the committed 7, sees 7 >= 4 and writes 3 in 1 row. Because the read, the check and the write happen in one statement under the row lock, both takes are applied. The Calculations tab checks final stock 3, B outcome committed, B SQLSTATE none, lost update false, B retries 0, rows updated by B 1 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A runs the guarded atomic UPDATE subtracting 3 and commits, then B runs it subtracting 4 and commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/atomic-update",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A ran the guarded atomic UPDATE subtracting 3 and committed, leaving 7. B then ran the same statement subtracting 4 against the committed 7 and committed, leaving 3, so both takes were applied.",
+        "why": "The UPDATE reads the current committed value, checks stock >= ? and subtracts in a single statement. PostgreSQL holds the row lock for the statement, so B sees the committed 7 instead of its stale read and computes 7 - 4 = 3.",
+        "underTheHood": "The runner opens both connections at READ COMMITTED and runs the same prepared statement UPDATE lab_lk_stock SET stock = stock - ? WHERE run_id = ? AND stock >= ?; the run id predicate scopes it to this experiment's one row and the stock >= ? guard would make it update 0 rows instead of going negative. A commits before the statement of B runs, so B never blocks on the lock of A, and executeUpdate returns 1 for each. The generated SQL and the affected rows show in the step notes, the finally block deletes the row and the fresh query confirms stock 3.",
+        "alternative": "When only a decrement or increment is needed, the atomic UPDATE is the simplest correct fix and needs no version column or explicit lock. Anything that must validate several rows or columns still needs a transaction-level guard.",
+        "productionRisk": "A decrement guarded by stock >= ? can affect 0 rows under contention; code that ignores the update count believes the purchase succeeded. Always check the affected rows and report a conflict when it is 0.",
+        "interviewAngle": "How does UPDATE stock = stock - ? WHERE stock >= ? prevent a lost update, and what must the caller check?"
+      }
+    },
+    {
+      "id": "optimistic-version",
+      "title": "A version check rejects B's stale UPDATE and the final stock stays 7",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Both connections at READ COMMITTED read stock 10 and version 0 with SELECT stock, version. A runs UPDATE lab_lk_stock SET stock = 7, version = version + 1 WHERE id = ? AND version = 0: one row matches and A commits stock 7 version 1. B runs the same statement with stock 6 and its stale version 0: no row has version 0 any more, so executeUpdate returns 0, B is rejected and rolls back. No row lock is held between the read and the write. The Calculations tab checks final stock 7, B outcome rejected, B SQLSTATE none, lost update false, B retries 0, rows updated by B 0 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A and B read stock 10 version 0, A commits stock 7 version 1, then B's versioned UPDATE with version 0 updates 0 rows",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/optimistic-version",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A and B both read stock 10 version 0. The versioned UPDATE of A matched 1 row and committed stock 7 version 1; the UPDATE of B with version 0 matched 0 rows, so B was rejected and stock stayed 7.",
+        "why": "The WHERE id = ? AND version = ? clause makes the update conditional on the row still being the version B read. A incremented the version, so the predicate of B no longer matches and the database refuses the overwrite instead of silently applying it.",
+        "underTheHood": "The runner uses plain JDBC prepared statements rather than a JPA @Version mapping so that the UPDATE runs directly and executeUpdate returns 0 for B. The successful statement of A sets version = version + 1; the stale statement of B has no matched row and the runner rolls the transaction of B back. The version column is the one seeded at 0 by Flyway V10. The SQL of each statement is captured from the trace SQL events and shown in the step notes.",
+        "alternative": "Optimistic locking is a good default for low contention and read-heavy data because no lock is held between read and write. Under high contention many writers fail with 0 rows and need retries, which the optimistic-retry scenario shows.",
+        "productionRisk": "A 0-row update must be surfaced as a conflict (for example HTTP 409) rather than swallowed as success, and a stale entity must be re-read before retrying. Retrying blindly with the same version loops forever.",
+        "interviewAngle": "How does a version column detect a lost update, and why is no row locked while B thinks?"
+      }
+    },
+    {
+      "id": "optimistic-retry",
+      "title": "B re-reads the row and retries, and both takes leave the final stock at 3",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Same start as optimistic-version: both connections at READ COMMITTED read stock 10 version 0, A commits stock 7 version 1 and the versioned UPDATE of B with version 0 updates 0 rows. B then rolls back, re-reads the row in a new transaction and sees stock 7 version 1, computes 7 - 4 = 3 and runs UPDATE lab_lk_stock SET stock = 3, version = version + 1 WHERE id = ? AND version = 1, which updates 1 row; B commits stock 3 version 2 after 1 retry. The Calculations tab checks final stock 3, B outcome committed, B SQLSTATE none, lost update false, B retries 1, rows updated by B 1 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A commits stock 7 version 1, B's stale versioned UPDATE updates 0 rows, B re-reads stock 7 version 1 and retries to commit stock 3",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/optimistic-retry",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A committed stock 7 version 1 and the first versioned UPDATE of B matched 0 rows. B rolled back, re-read stock 7 version 1, retried with version 1 and committed stock 3, so both takes were applied after 1 retry.",
+        "why": "An optimistic conflict means the row changed since the read, not that the work is impossible. Re-reading in a fresh transaction gives B the current stock and version, so the retry with WHERE version = 1 matches and 7 - 4 = 3 applies the -4 on top of the committed -3.",
+        "underTheHood": "After the first UPDATE returns 0 rows the runner calls rollback() on B, which ends that transaction; the next SELECT on the same connection with autoCommit false starts a new transaction, so B sees the committed stock 7 version 1 instead of its old snapshot. B computes the new stock from that read and runs the versioned UPDATE again; version is incremented to 2. The runner records how many retries happened (1) and the total rows B updated (0 + 1 = 1).",
+        "alternative": "Retrying with a backoff and an attempt limit is the standard optimistic pattern. Under sustained contention prefer an atomic UPDATE or a row lock instead of many retries.",
+        "productionRisk": "Retrying the whole read-modify-write loop with a stale copy or an unlimited loop amplifies load during spikes. Bound the attempts, back off between them and report a conflict when the limit is reached.",
+        "interviewAngle": "What must a retry after a failed optimistic update redo, and why can it not reuse the old entity?"
+      }
+    },
+    {
+      "id": "pessimistic-nowait",
+      "title": "FOR UPDATE NOWAIT fails B at once with SQLSTATE 55P03 and keeps stock 7",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Both connections run at READ COMMITTED. A runs SELECT stock, version FROM lab_lk_stock WHERE id = ? FOR UPDATE and holds the exclusive row lock. B runs the same SELECT with FOR UPDATE NOWAIT: PostgreSQL sees the lock of A and fails the statement of B immediately with SQLSTATE 55P03 instead of waiting, so B rolls back and writes nothing. A then runs UPDATE lab_lk_stock SET stock = 7 WHERE id = ? and commits, releasing the lock. The Calculations tab checks final stock 7, B outcome rejected, B SQLSTATE 55P03, lost update false, B retries 0, rows updated by B 0 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A locks the row with SELECT ... FOR UPDATE, B's SELECT ... FOR UPDATE NOWAIT fails with SQLSTATE 55P03, then A writes 7 and commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/pessimistic-nowait",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A ran SELECT ... FOR UPDATE and held the row lock. The SELECT ... FOR UPDATE NOWAIT of B failed at once with SQLSTATE 55P03 and B rolled back without writing, then A wrote stock 7 and committed.",
+        "why": "A row lock taken by SELECT ... FOR UPDATE conflicts with any other row lock request. NOWAIT tells PostgreSQL to try the lock once and report lock_not_available (55P03) instead of queuing B behind A, so the conflict surfaces immediately on the same thread.",
+        "underTheHood": "The connection of A ran the locking SELECT on the row and kept its transaction open while the connection of B ran the same query with NOWAIT. PostgreSQL raises SQLSTATE 55P03 for B; the runner catches the SQLException, extracts the SQLSTATE from it, rolls B back and records the state. The UPDATE of A then changes the same row inside its transaction and commit() releases the lock. Both connections are rolled back and restored in the finally block so no lock can outlive the experiment.",
+        "alternative": "NOWAIT turns contention into an immediate, explicit conflict that the caller can retry or report. A plain FOR UPDATE would block or wait for lock_timeout, and SKIP LOCKED would pick a different row; optimistic locking avoids holding the lock at all.",
+        "productionRisk": "Locking a row and then doing slow work holds the lock across network calls or user think time and makes other requests fail with 55P03 or block. Keep the locking transaction minimal, commit early and retry on conflict when appropriate.",
+        "interviewAngle": "How do you make a pessimistic row lock fail fast, and which SQLSTATE does PostgreSQL return?"
+      }
+    },
+    {
+      "id": "repeatable-read",
+      "title": "REPEATABLE READ aborts B's UPDATE with SQLSTATE 40001 and keeps stock 7",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Both connections run at REPEATABLE READ. A and B each read stock 10, which fixes their snapshot. A runs UPDATE lab_lk_stock SET stock = 7 WHERE id = ? and commits. B then runs UPDATE lab_lk_stock SET stock = 6 WHERE id = ? based on its read: the row changed after the snapshot of B, so PostgreSQL aborts the statement with SQLSTATE 40001 (serialization_failure) instead of overwriting or waiting, and B rolls back. The fresh query reads final stock 7. The Calculations tab checks final stock 7, B outcome rejected, B SQLSTATE 40001, lost update false, B retries 0, rows updated by B 0 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A and B read stock 10 at REPEATABLE READ, A updates to 7 and commits, then B's UPDATE fails with SQLSTATE 40001",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/repeatable-read",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A and B read stock 10 at REPEATABLE READ. A updated the row to 7 and committed; the UPDATE of B then failed with SQLSTATE 40001 and B rolled back, so stock stayed 7.",
+        "why": "PostgreSQL's REPEATABLE READ is snapshot isolation: each transaction sees the data as of its first query. When a transaction tries to update a row that another transaction changed and committed after that snapshot, PostgreSQL cannot apply the update consistently, so it aborts with serialization_failure (40001).",
+        "underTheHood": "The runner sets TRANSACTION_REPEATABLE_READ on both connections before autoCommit false. Both connections read stock with SELECT stock, so both hold a snapshot at stock 10. The UPDATE and commit of A succeed, which leaves a newer version of the row. The UPDATE of B finds the row version is newer than its snapshot and throws SQLException with SQLSTATE 40001; the runner catches it, records the state, rolls B back and returns the observation. B never waits because A has already committed.",
+        "alternative": "Raising the isolation level protects reads but makes writes fail with 40001, which the application must handle by retrying the whole transaction. An explicit row lock or an atomic UPDATE is often simpler when only one row is involved.",
+        "productionRisk": "Applications that move to REPEATABLE READ or SERIALIZABLE must retry on 40001; treating it as a bug causes user-visible errors under normal concurrency. Retries must re-run the whole transaction on a fresh snapshot.",
+        "interviewAngle": "Why does PostgreSQL raise 40001 on an UPDATE under REPEATABLE READ after another transaction committed the same row?"
+      }
+    },
+    {
+      "id": "serializable",
+      "title": "SERIALIZABLE aborts B's UPDATE with SQLSTATE 40001 and keeps stock 7",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Both connections run at SERIALIZABLE, the strongest isolation level of PostgreSQL. A and B read stock 10, then A runs UPDATE lab_lk_stock SET stock = 7 WHERE id = ? and commits. B then runs UPDATE lab_lk_stock SET stock = 6 WHERE id = ? from its read: PostgreSQL detects a conflict with the committed transaction of A and aborts B with SQLSTATE 40001 (serialization_failure), so B rolls back and stock stays 7. The Calculations tab checks final stock 7, B outcome rejected, B SQLSTATE 40001, lost update false, B retries 0, rows updated by B 0 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A and B read stock 10 at SERIALIZABLE, A updates to 7 and commits, then B's UPDATE fails with SQLSTATE 40001",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/serializable",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "At SERIALIZABLE A and B read stock 10, A updated it to 7 and committed and the UPDATE of B failed with SQLSTATE 40001 and rolled back, leaving stock 7.",
+        "why": "SERIALIZABLE guarantees that concurrent transactions behave as if they ran one after another. PostgreSQL tracks conflicts between the transactions of A and B, and because the write of B depends on a row that A modified after the snapshot of B, it aborts B with 40001 so no serial order can produce both writes.",
+        "underTheHood": "The runner sets TRANSACTION_SERIALIZABLE on both connections. Internally PostgreSQL also uses snapshot isolation for SERIALIZABLE and adds predicate and initial-snapshot conflict detection; in this one-row update the conflict is the same concurrently updated tuple that REPEATABLE READ reports, so the UPDATE of B throws SQLSTATE 40001 before any row is changed. The runner extracts the SQLSTATE, rolls B back and reports final stock 7.",
+        "alternative": "SERIALIZABLE removes write skew and phantoms as well, not only lost updates, but every abort has to be retried. For a single-row balance or stock update, an atomic UPDATE or SELECT ... FOR UPDATE with a short transaction is cheaper.",
+        "productionRisk": "Serialization failures are expected traffic under SERIALIZABLE, not exceptions that should become HTTP 500. Wrap transactions in a bounded retry loop and avoid long serializable transactions that increase the abort rate.",
+        "interviewAngle": "What extra conflicts does SERIALIZABLE detect beyond REPEATABLE READ, and how must the caller react to 40001?"
+      }
+    },
+    {
+      "id": "advisory-lock",
+      "title": "pg_try_advisory_xact_lock turns B away and A's update keeps stock 7",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Both connections run at READ COMMITTED. The runner derives an application lock key from the run id and calls SELECT pg_try_advisory_xact_lock(?) on A: PostgreSQL returns true and holds the advisory lock until the transaction of A ends. B calls the same function with the same key: PostgreSQL returns false immediately, so B does not write and rolls back. A runs UPDATE lab_lk_stock SET stock = 7 WHERE id = ? and commits, which releases the advisory lock. The Calculations tab checks final stock 7, B outcome rejected, B SQLSTATE none, lost update false, B retries 0, rows updated by B 0 and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "A acquires pg_try_advisory_xact_lock for the run id key, B's try returns false and B rolls back, then A writes 7 and commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/advisory-lock",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A acquired the transaction advisory lock for the run id key and got true. The pg_try_advisory_xact_lock of B with the same key returned false, so B wrote nothing and rolled back, and A wrote stock 7 and committed.",
+        "why": "A PostgreSQL advisory lock is a mutex owned by the database server and scoped to a transaction: pg_try_advisory_xact_lock returns true to the first caller and false to others without blocking, and the lock is released automatically when the holder commits or rolls back. B is rejected before it can read and overwrite stock.",
+        "underTheHood": "The key is the most significant 64 bits of the UUID run id, so each experiment run uses a key nobody else holds and the rows stay scoped to lab_lk_stock. Both statements are SELECT pg_try_advisory_xact_lock(?) with the key as a bigint parameter, recorded by datasource-proxy and captured by lockingStrategiesSqlCapture. B gets false, the runner rolls B back and records the outcome as rejected with no SQLSTATE; A updates its row and commits, releasing the lock. The finally block rolls back any transaction still open.",
+        "alternative": "Advisory locks coordinate work that has no single row to lock or several operations that must be mutually exclusive, such as a scheduled job or a cross-table invariant. For one row, UPDATE ... WHERE or SELECT ... FOR UPDATE NOWAIT is more direct.",
+        "productionRisk": "Advisory lock keys are global per database; collisions between features can block unrelated work, so choose and document a key namespace. Holding the lock while doing slow work starves other callers and callers that ignore a false return silently skip protection.",
+        "interviewAngle": "What is a PostgreSQL transaction advisory lock, when is it released and when would you use it instead of a row lock?"
+      }
+    },
+    {
+      "id": "compare",
+      "title": "Compare all eight strategies: final stock and B outcome side by side",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "compare runs the eight strategies one after another through the same per-strategy path: each gets its own UUID run id, its own seeded lab_lk_stock row (stock 10, version 0), its own two connections and its own cleanup in a finally block. The full calculations of each strategy are checked and recorded, then one comparison note lists two rows per strategy: the strategy slug plus final stock and the strategy slug plus B outcome. no-lock ends at 6 and committed; atomic-update at 3 and committed; optimistic-version at 7 and rejected; optimistic-retry at 3 and committed; pessimistic-nowait, repeatable-read, serializable and advisory-lock at 7 and rejected. The Calculations tab checks all 16 comparison rows against the expected values, each exact, and no lab_lk_stock row is left behind.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Run all eight locking strategies sequentially and compare final stock and B outcome for each",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/locking-strategies/compare",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "All eight strategies ran sequentially on their own rows: no-lock ended at 6, atomic-update and optimistic-retry at 3, and the other five at 7 with B rejected and no lost update.",
+        "why": "The comparison makes the trade-off visible: some strategies let the database compute or guard the change in the statement (atomic-update, optimistic-version), some retry after a conflict (optimistic-retry) and some reject B before it can write (NOWAIT, isolation levels, advisory lock). Only no-lock loses the update of A.",
+        "underTheHood": "compare calls the same single-strategy method eight times in a loop, so it never duplicates the JDBC steps. For each strategy it picks the final stock and B outcome rows from that run's calculations, prefixes the expression with the slug and appends the two rows to one list. The final checked note with data.calculations carries those 16 rows; the steps, cleanup note and checked note of each strategy were already recorded before it.",
+        "alternative": "In production the choice depends on the contention and the work: atomic UPDATE for simple counters and stock, optimistic locking with retry for read-heavy rows, short pessimistic locks or advisory locks for multi-row invariants, and higher isolation levels when several rows must stay consistent.",
+        "productionRisk": "Choosing a strategy per query without a consistent policy makes conflicts unpredictable. Document which strategy protects each invariant, check update counts, retry 40001 and optimistic conflicts in a bounded way and keep locking transactions short.",
+        "interviewAngle": "Compare atomic UPDATE, optimistic locking, pessimistic locking and serializable isolation for a stock decrement: what does each cost and when does each reject a caller?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every experiment gets a fresh UUID run id and seeds one lab_lk_stock row (product widget, stock 10, version 0) with an auto-commit INSERT ... RETURNING id. The runner opens two JDBC connections A and B from the application DataSource, sets the strategy isolation level and autoCommit false on each and steps the two transactions in a fixed order on one thread; a finally block rolls both back, restores auto-commit and the original isolation level and both connections are closed by try-with-resources. No experiment waits on a lock: no-lock runs READ COMMITTED with both transactions reading 10, A writing 7 and committing, then B writing 6 from its stale read and committing (final stock 6, lost update true); atomic-update runs READ COMMITTED with UPDATE lab_lk_stock SET stock = stock - ? WHERE run_id = ? AND stock >= ? for A then B and commits both (final stock 3, lost update false); optimistic-version runs READ COMMITTED with both reading stock 10 version 0, A's UPDATE ... SET version = version + 1 WHERE id = ? AND version = 0 affecting 1 row and committing, B's stale versioned UPDATE affecting 0 rows (B rejected, final stock 7); optimistic-retry does the same and then B rolls back, re-reads stock 7 version 1, retries with version 1 and commits stock 3 (B retries 1, final stock 3); pessimistic-nowait holds SELECT ... FOR UPDATE on A, B's SELECT ... FOR UPDATE NOWAIT fails with SQLSTATE 55P03 and B rolls back, then A writes 7 and commits (final stock 7); repeatable-read and serializable run both connections at REPEATABLE READ or SERIALIZABLE, both read 10, A updates to 7 and commits, and B's UPDATE of the same row fails with SQLSTATE 40001 and rolls back (final stock 7); advisory-lock derives a key from the most significant bits of the run id, A's SELECT pg_try_advisory_xact_lock(?) returns true and holds the transaction advisory lock, B's call returns false so B writes nothing and rolls back, then A writes 7 and commits (final stock 7, SQLSTATE none); compare calls the same single-strategy method for all eight strategies and returns 16 rows: <slug> final stock and <slug> B outcome with the expected values hard-coded. After the runner returns, a fresh SELECT stock re-reads the row; a finally block deletes the run id rows and a count reports rows left after cleanup 0. Every step records an OBSERVED NOTE with data.lockingStrategiesStep (the acting transaction), data.sql captured from the trace SQL events through the bean lockingStrategiesSqlCapture and the step facts, followed by a cleanup OBSERVED NOTE and a final OBSERVED NOTE whose data.calculations rows are {expression, type, value, expected, exact}: final stock, B outcome, B SQLSTATE, lost update, B retries, rows updated by B and rows left after cleanup; className is com.javadeeplab.database.strategies.service.impl.LockingStrategiesLabServiceImpl and methodName is noLock, atomicUpdate, optimisticVersion, optimisticRetry, pessimisticNowait, repeatableRead, serializable, advisoryLock or compare; the checked note status is SUCCESS when all rows are exact and INFO otherwise.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.strategies.model.LockingStrategiesExperiment",
+    "com.javadeeplab.database.strategies.dto.LockingStrategiesLabResult",
+    "com.javadeeplab.database.strategies.controller.LockingStrategiesLabController",
+    "com.javadeeplab.database.strategies.service.LockingStrategiesLabService",
+    "com.javadeeplab.database.strategies.service.impl.LockingStrategiesLabServiceImpl",
+    "com.javadeeplab.database.strategies.service.impl.TraceLockingStrategiesSqlCapture",
+    "com.javadeeplab.database.strategies.service.impl.LockingStrategiesSqlCapture"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "What is a lost update, and why does it happen when two users read stock before either writes?",
+      "answer": "A lost update is a race where two transactions read the same value, each computes a new value from that read and each writes it back, so the later write replaces the work of the earlier one. With stock 10, A and B both read 10; A writes 10 - 3 = 7 and commits, then B writes 10 - 4 = 6 and commits. The database never saw a conflict because the second UPDATE only set an absolute value by id, so the -3 of A disappeared and final stock is 6 instead of 3.",
+      "followUps": [
+        "What would the final stock be if both takes were applied?",
+        "Which row in the Calculations tab shows the lost update?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Compare atomic UPDATE, optimistic versioning and SELECT ... FOR UPDATE NOWAIT for decrementing stock. Where does each detect a conflict?",
+      "answer": "Atomic UPDATE detects nothing explicitly: UPDATE stock = stock - ? WHERE id = ? AND stock >= ? reads, checks and writes in one statement under the row lock, so both takes apply and executeUpdate returns 1. Optimistic versioning checks in the WHERE clause: UPDATE ... SET version = version + 1 WHERE id = ? AND version = ? matches 0 rows when the row changed after the read, and the caller treats 0 rows as a conflict, re-reads and retries. SELECT ... FOR UPDATE takes an exclusive row lock before writing and FOR UPDATE NOWAIT makes a conflicting transaction fail at once with SQLSTATE 55P03 instead of waiting. The first needs no extra work in the caller but only fits simple arithmetic, the second holds no lock and fits complex read-modify-write with bounded retries, and the third serializes writers and needs short transactions.",
+      "followUps": [
+        "What must an optimistic caller do after an UPDATE returns 0 rows?",
+        "Which SQLSTATE does PostgreSQL return for a failed NOWAIT lock?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How do REPEATABLE READ, SERIALIZABLE and advisory locks change the conflict behaviour, and how should an application handle them?",
+      "answer": "PostgreSQL's REPEATABLE READ uses snapshot isolation: a transaction reads as of its first query, and an UPDATE of a row modified by a transaction committed after that snapshot fails with SQLSTATE 40001 (serialization_failure) instead of blocking or overwriting. SERIALIZABLE adds predicate and initial-snapshot conflict detection so concurrent transactions behave as if serial, reporting more conflicts with the same SQLSTATE 40001. Both mean the application must retry the whole transaction on a fresh snapshot, with a bounded attempt count and backoff, and must not surface 40001 as an unexpected 500. Advisory locks are a different tool: pg_try_advisory_xact_lock(key) gives one transaction a database-wide mutex keyed by a 64-bit value and returns false to others without waiting, and the lock is released automatically at commit or rollback. They coordinate work that has no single row to lock, but keys are global to the database so they need a documented namespace and should be held only for short transactions.",
+      "followUps": [
+        "Why is 40001 expected traffic under REPEATABLE READ and SERIALIZABLE?",
+        "What happens to an advisory lock when its transaction commits or rolls back?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the final stock and B outcome",
+      "description": "Stock starts at 10 with version 0; A buys 3 and B buys 4. For no-lock, atomic-update, optimistic-version, optimistic-retry, pessimistic-nowait, repeatable-read, serializable and advisory-lock, what is the final stock, is B committed or rejected and which SQLSTATE is recorded?",
+      "hint": "Only no-lock lets B overwrite A. The database computes atomic-update, the version predicate rejects a stale write, the retry re-reads and commits, and the last five strategies reject B before it can write.",
+      "solution": "no-lock: final stock 6, B committed, SQLSTATE none, lost update true. atomic-update: 3, committed, none. optimistic-version: 7, rejected, none (0 rows updated). optimistic-retry: 3, committed, none, B retries 1. pessimistic-nowait: 7, rejected, 55P03. repeatable-read: 7, rejected, 40001. serializable: 7, rejected, 40001. advisory-lock: 7, rejected, none (lock not acquired)."
+    },
+    {
+      "title": "Make the race fail fast without blocking",
+      "description": "Two transactions must update one stock row, and the request thread must never wait for a lock held by the other transaction. Which strategies in this lab satisfy that, and what does a caller see in each case when it loses the race?",
+      "hint": "Look at which steps run without waiting: SQL guards in the statement, NOWAIT, snapshot isolation and pg_try_advisory_xact_lock all return immediately; a plain FOR UPDATE would wait.",
+      "solution": "Atomic UPDATE and optimistic versioning never wait: the loser sees executeUpdate return 0 rows (optimistic-version) or applies the decrement atomically (atomic-update). Optimistic-retry sees 0 rows, re-reads and commits. SELECT ... FOR UPDATE NOWAIT makes the loser fail with SQLSTATE 55P03. REPEATABLE READ and SERIALIZABLE make the loser fail with SQLSTATE 40001. pg_try_advisory_xact_lock makes the loser get false and skip the write. All fail or decide immediately with no lock wait; the caller must check the outcome and decide whether to retry or report a conflict."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Reproduce the lost update in no-lock and explain the final stock 6 using the two stale reads.",
+    "Explain how atomic-update and optimistic-version each prevent the lost update and why optimistic-retry needs a fresh read.",
+    "Connect SQLSTATE 55P03 to FOR UPDATE NOWAIT and SQLSTATE 40001 to REPEATABLE READ and SERIALIZABLE, and explain why the advisory lock returns false instead.",
+    "Use the compare scenario to justify a locking strategy for a given contention profile."
+  ],
+  "resettable": false
+}
