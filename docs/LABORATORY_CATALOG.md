@@ -335,6 +335,24 @@ LK-02 runs five pessimistic locking experiments on PostgreSQL with a raw JDBC lo
 
 See the [definition](../backend/src/main/resources/laboratories/labs/pessimistic-locking.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/pessimistic-locking.tr.json).
 
+## Locking Strategies Lab (Database)
+
+LK-03 runs the same lost-update race on PostgreSQL under eight locking strategies and compares them. Rows reuse the existing lab-only `lab_lk_stock` table from `V10` (no new migration); every experiment seeds one row (product `widget`, stock 10, version 0) under a fresh UUID run id and opens two JDBC connections `A` and `B` from the application `DataSource` with `autoCommit(false)` and the strategy isolation level, stepping them in a fixed order on one thread. Nothing waits for a lock: conflicts surface immediately through `SELECT ... FOR UPDATE NOWAIT` (SQLSTATE `55P03`), `pg_try_advisory_xact_lock` (returns false) or a serialization failure (`40001`). `no-lock` ends at stock 6 (lost update true), `atomic-update` runs `UPDATE lab_lk_stock SET stock = stock - ? WHERE run_id = ? AND stock >= ?` for both transactions and ends at 3, `optimistic-version` rejects B's stale versioned UPDATE (0 rows) at 7, `optimistic-retry` re-reads stock 7 version 1 and retries to commit 3 after 1 retry, `pessimistic-nowait` makes B fail with `55P03` while A holds `FOR UPDATE` and ends at 7, `repeatable-read` and `serializable` abort B's UPDATE with `40001` and end at 7, and `advisory-lock` derives a key from the run id so B's try returns false and ends at 7. `compare` calls the same per-strategy path for all eight strategies and returns `<slug> final stock` and `<slug> B outcome` for each. The SQL each step ran is captured from the trace SQL events through `lockingStrategiesSqlCapture`; every step records an `OBSERVED` note with `data.lockingStrategiesStep`, followed by a cleanup note and a final checked note with `data.calculations` (final stock, B outcome, B SQLSTATE, lost update, B retries, rows updated by B, rows left after cleanup 0). Both connections are always rolled back, restored and closed, and the run id rows are deleted in a `finally` block.
+
+| Scenario | Kind | What PostgreSQL observed |
+| --- | --- | --- |
+| `no-lock` | BREAK | both read 10; A commits 7, B overwrites with 6: final stock 6, B committed, SQLSTATE none, lost update true |
+| `atomic-update` | FIX | guarded `UPDATE stock = stock - ?` by A then B: final stock 3, B committed, rows updated by B 1, lost update false |
+| `optimistic-version` | FIX | A commits stock 7 version 1; B's stale `WHERE version = 0` updates 0 rows: final stock 7, B rejected |
+| `optimistic-retry` | FIX | B re-reads stock 7 version 1 and retries with version 1: final stock 3, B committed, B retries 1 |
+| `pessimistic-nowait` | FIX | A holds `SELECT ... FOR UPDATE`; B's `FOR UPDATE NOWAIT` fails with SQLSTATE `55P03`: final stock 7, B rejected |
+| `repeatable-read` | COMPARE | both read 10 at REPEATABLE READ; B's UPDATE after A commits fails with SQLSTATE `40001`: final stock 7, B rejected |
+| `serializable` | COMPARE | both read 10 at SERIALIZABLE; B's UPDATE after A commits fails with SQLSTATE `40001`: final stock 7, B rejected |
+| `advisory-lock` | FIX | A's `pg_try_advisory_xact_lock` returns true, B's returns false and B writes nothing: final stock 7, B rejected, SQLSTATE none |
+| `compare` | COMPARE | all eight strategies sequentially: 16 rows (`<slug> final stock`, `<slug> B outcome`), all exact, rows left after cleanup 0 |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/locking-strategies.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/locking-strategies.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

@@ -493,6 +493,17 @@
           "laboratoryIds": [
             "pessimistic-locking"
           ]
+        },
+        {
+          "id": "lk-strategies",
+          "title": "Locking Strategies",
+          "icon": "lock",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Locking strategies: one lost-update race compared under no lock, atomic UPDATE, optimistic version and retry, FOR UPDATE NOWAIT, REPEATABLE READ, SERIALIZABLE and advisory locks on PostgreSQL",
+          "laboratoryIds": [
+            "locking-strategies"
+          ]
         }
       ]
     }
