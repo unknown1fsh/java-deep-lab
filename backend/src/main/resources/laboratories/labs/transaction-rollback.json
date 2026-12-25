@@ -1,0 +1,385 @@
+{
+  "id": "transaction-rollback",
+  "title": "Transaction Rollback Rules Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run eight rollback-rule experiments through real Spring @Transactional proxies against PostgreSQL and see when a transaction commits and when it rolls back. Each experiment opens a fresh child context with a JDBC DataSourceTransactionManager on the lab_tx_event table, calls a proxied @Transactional bean that writes a row under its own UUID run id and then throws, catches, marks the transaction rollback-only or returns normally. Spring rolls back on unchecked exceptions and errors but COMMITS on checked exceptions by default, so a method that throws a checked exception leaves its row behind (1 row) unless rollbackFor names it (0 rows); noRollbackFor makes a runtime exception commit (1 row); an exception caught inside the method never reaches the proxy, so the transaction commits (1 row); a REQUIRED inner call that marks the shared transaction rollback-only makes the outer commit throw UnexpectedRollbackException (0 rows); setRollbackOnly() rolls back with no exception (0 rows); and AssertionError rolls back (0 rows). Every run deletes its rows again and checks the observed outcome against Spring's documented semantics.",
+  "prerequisites": [
+    "Transactions: commit, rollback, atomicity and what a transaction boundary is",
+    "Spring @Transactional: a proxy intercepts the call and the transaction interceptor decides to commit or roll back after the method returns or throws",
+    "Java exceptions: the difference between checked exceptions, runtime exceptions and errors",
+    "Reading a trace: the Calculations tab lists the checked facts and the timeline lists the SQL the datasource proxy recorded"
+  ],
+  "learningObjectives": [
+    "Explain why Spring commits a transaction when a method throws a checked exception, and how rollbackFor changes that rule.",
+    "Explain how noRollbackFor makes a runtime exception commit and why catching an exception inside the method prevents the proxy from rolling back.",
+    "Describe why an inner REQUIRED failure marks the shared transaction rollback-only and why the outer commit throws UnexpectedRollbackException.",
+    "Use TransactionAspectSupport.currentTransactionStatus().setRollbackOnly() and a TransactionSynchronization to roll back and observe the real completion status."
+  ],
+  "theoryContent": [
+    {
+      "title": "Proxies and the default rollback rule",
+      "body": "A Spring bean whose method carries @Transactional is wrapped in a proxy. When another bean calls that method through the proxy, the transaction interceptor asks the PlatformTransactionManager to begin a transaction, invokes the target method and then decides the outcome. If the method returns normally the interceptor commits; if it throws, the interceptor asks its transaction attribute whether to roll back on that exception. The default rule rolls back only on RuntimeException and Error (unchecked types): any java.lang.Exception that is not a RuntimeException, such as a checked IOException or a custom checked exception, commits by default. This is the headline trap of the lab: throwing a checked exception from an @Transactional method does not undo the database writes. The service clears a fresh child context after every experiment and observes the real database rows in lab_tx_event instead of trusting annotations."
+    },
+    {
+      "title": "rollbackFor and noRollbackFor",
+      "body": "The @Transactional annotation lets a method override the default rule. rollbackFor lists exception types that must roll back even though they are checked: @Transactional(rollbackFor = LabCheckedException.class) makes the checked exception roll back like an unchecked one. noRollbackFor lists exception types that must commit even though they are unchecked or errors: @Transactional(noRollbackFor = IllegalArgumentException.class) makes that runtime exception commit. The rules are checked by type in order: rollbackFor and noRollbackFor win over the default RuntimeException/Error rule. Both experiments show the caller still receives the exception; only the transaction outcome changes. The surviving rows in lab_tx_event prove whether the proxy actually rolled back or committed."
+    },
+    {
+      "title": "Exceptions that never reach the proxy",
+      "body": "The transaction interceptor only sees what leaves the target method. If the method throws a RuntimeException and catches it in the same method, the method returns normally to the proxy, the interceptor sees a normal return and commits: the row written before the exception survives (1 row). The same applies to self-invocation inside one bean, where no proxy runs at all. Catching an exception inside a transactional method does not automatically mark the transaction rollback-only; if the work must still roll back, the method has to call setRollbackOnly() explicitly. In this lab a TransactionSynchronization registered on the active transaction records afterCompletion(int status), so the lab observes STATUS_COMMITTED or STATUS_ROLLED_BACK from Spring itself rather than inferring it from the rows."
+    },
+    {
+      "title": "Rollback-only and UnexpectedRollbackException",
+      "body": "A transaction can be marked rollback-only in two ways. The local way is TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(): the method returns normally with no exception, yet when the outer proxy tries to commit it sees the local rollback-only flag and rolls the transaction back silently, so 0 rows survive and the caller gets no exception. The global way happens when an inner REQUIRED method throws an unchecked exception: the inner transaction interceptor participates in the existing transaction, cannot roll back only its own work, and marks the shared transaction rollback-only before rethrowing. If the outer method catches that exception and returns normally, the outer proxy still sees the rollback-only flag at commit time and rolls back, then throws UnexpectedRollbackException so the lost commit is never silent. The unexpected-rollback experiment writes an outer and an inner row, catches the inner IllegalStateException, and still ends with 0 rows and UnexpectedRollbackException at the caller."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "runtime-exception",
+      "title": "A runtime exception rolls the transaction back",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "The service calls RollbackTxBean.runtimeException() through the Spring proxy. The method writes one row labeled runtime-exception inside a REQUIRED transaction and throws IllegalStateException. The exception propagates out of the method to the transaction interceptor, which applies the default rollback rule because IllegalStateException is a RuntimeException, rolls the transaction back and rethrows. PostgreSQL discards the row and the caller receives IllegalStateException. The Calculations tab checks exception IllegalStateException, transaction rolled back true, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.runtimeException() through the proxy and observe the rollback",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/runtime-exception",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method wrote one row and threw IllegalStateException; Spring rolled the transaction back, the caller received IllegalStateException and 0 rows survived.",
+        "why": "Spring's default rollback rule rolls back when a RuntimeException or an Error leaves the proxied method. IllegalStateException extends RuntimeException, so the transaction interceptor asks the transaction manager to roll back instead of commit, and PostgreSQL undoes the INSERT.",
+        "underTheHood": "The service opens a fresh child context with a DataSourceTransactionManager and the proxied RollbackTxBean. Calling runtimeException() crosses the CGLIB proxy and its TransactionInterceptor, which begins a JDBC transaction. Inside the method a TransactionSynchronization is registered and JdbcTemplate inserts the row labeled runtime-exception on the transaction's connection. The method then throws IllegalStateException. The interceptor catches it, calls rollback() because rollbackOn(IllegalStateException) is true by default, and rethrows. The synchronization's afterCompletion receives STATUS_ROLLED_BACK, and the child context is closed. Outside the context the service counts 0 surviving rows for the run id and deletes them in its finally block.",
+        "alternative": "If the exception were a checked exception, the default rule would commit instead. Declaring rollbackFor on the method or rethrowing inside a runtime exception makes the rollback explicit.",
+        "productionRisk": "Relying on the default rule means every checked exception silently commits partial work. Wrap checked exceptions in a runtime exception or declare rollbackFor when the operation must be atomic.",
+        "interviewAngle": "Which exception types does Spring roll back on by default, and why do checked exceptions commit?"
+      }
+    },
+    {
+      "id": "checked-exception",
+      "title": "A checked exception commits by default",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The service calls RollbackTxBean.checkedException() through the Spring proxy. The method writes one row labeled checked-exception inside a REQUIRED transaction and throws LabCheckedException, a custom checked exception extending Exception. The exception leaves the method and reaches the transaction interceptor, but the default rollback rule rolls back only on RuntimeException and Error, so the interceptor COMMITS the transaction and rethrows. The row survives (1 row labeled checked-exception) and the caller receives LabCheckedException. The Calculations tab checks exception LabCheckedException, transaction rolled back false, surviving rows 1, surviving labels checked-exception and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.checkedException() through the proxy and observe that the row commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/checked-exception",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method wrote one row and threw the checked LabCheckedException; Spring committed the transaction, the caller received LabCheckedException and 1 row labeled checked-exception survived.",
+        "why": "The default TransactionAttribute.rollbackOn rule is exception instanceof RuntimeException || exception instanceof Error. LabCheckedException extends Exception directly and is not a RuntimeException, so rollbackOn returns false. The transaction interceptor therefore calls commit even though the method threw, and the INSERT is kept. This is the headline trap: an exception does not automatically mean rollback.",
+        "underTheHood": "Calling checkedException() goes through the proxy and the TransactionInterceptor begins a JDBC transaction. The method registers the completion synchronization and inserts the row labeled checked-exception. It then throws LabCheckedException. The interceptor's completeTransactionAfterThrowing sees the checked exception, asks rollbackOn and gets false, so it commits the transaction and rethrows the exception. The synchronization's afterCompletion receives STATUS_COMMITTED. The service outside the context catches the LabCheckedException as the exception that reached the caller, reads the surviving label checked-exception from lab_tx_event, and deletes the row in its finally block.",
+        "alternative": "Annotate the method with @Transactional(rollbackFor = LabCheckedException.class) to roll back on the checked exception, as the rollback-for experiment shows, or throw an unchecked wrapper.",
+        "productionRisk": "This is one of the most common Spring transaction bugs: a checked exception in a service method looks like a failure to the caller, but the partial writes are already committed. Review every method that can throw checked exceptions and declare rollbackFor or wrap them.",
+        "interviewAngle": "Why does Spring commit an @Transactional method that throws a checked exception, and how do you make it roll back?"
+      }
+    },
+    {
+      "id": "rollback-for",
+      "title": "rollbackFor makes the checked exception roll back",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "The service calls RollbackTxBean.rollbackFor() through the Spring proxy. The method is annotated @Transactional(rollbackFor = LabCheckedException.class), writes one row labeled rollback-for and throws LabCheckedException. The transaction interceptor checks its attribute's rollback rules, sees that the checked exception matches rollbackFor, rolls the transaction back and rethrows. PostgreSQL discards the row and the caller receives LabCheckedException. The Calculations tab checks exception LabCheckedException, transaction rolled back true, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.rollbackFor() through the proxy and observe the rollback",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/rollback-for",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method declared rollbackFor for LabCheckedException, wrote one row and threw that checked exception; Spring rolled the transaction back, the caller received LabCheckedException and 0 rows survived.",
+        "why": "rollbackFor adds exception types to the rollback rule list. When LabCheckedException leaves the method, rollbackOn returns true because the type matches the configured rollbackFor, so the interceptor rolls back instead of using the default checked-exception commit behavior.",
+        "underTheHood": "The interceptor reads the @Transactional(rollbackFor = LabCheckedException.class) attribute from the proxy. It begins a transaction, the method registers the synchronization and inserts the row labeled rollback-for, then throws LabCheckedException. completeTransactionAfterThrowing calls rollbackOn, which checks the configured rollback rules before the default rule and returns true. The DataSourceTransactionManager rolls the connection back and rethrows the exception. The synchronization records STATUS_ROLLED_BACK. The service catches LabCheckedException, finds 0 surviving rows for the run id and deletes nothing in its finally block.",
+        "alternative": "Wrapping the checked exception in an IllegalStateException would also roll back under the default rule, but it changes the exception type the caller sees. rollbackFor keeps the checked exception in the method signature and makes the rollback intent explicit.",
+        "productionRisk": "A typo in the rollbackFor class, or a subclass that is not matched by the configured type, silently restores the commit behavior. Keep the rule on the concrete exception type and cover it with an integration test.",
+        "interviewAngle": "How do rollbackFor and noRollbackFor interact with Spring's default rollback rule?"
+      }
+    },
+    {
+      "id": "no-rollback-for",
+      "title": "noRollbackFor makes a runtime exception commit",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "The service calls RollbackTxBean.noRollbackFor() through the Spring proxy. The method is annotated @Transactional(noRollbackFor = IllegalArgumentException.class), writes one row labeled no-rollback-for and throws IllegalArgumentException. The transaction interceptor checks its attribute's rollback rules, sees that the runtime exception matches noRollbackFor, commits the transaction and rethrows. The row survives (1 row labeled no-rollback-for) and the caller receives IllegalArgumentException. The Calculations tab checks exception IllegalArgumentException, transaction rolled back false, surviving rows 1, surviving labels no-rollback-for and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.noRollbackFor() through the proxy and observe that the row commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/no-rollback-for",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method declared noRollbackFor for IllegalArgumentException, wrote one row and threw that runtime exception; Spring committed the transaction, the caller received IllegalArgumentException and 1 row labeled no-rollback-for survived.",
+        "why": "noRollbackFor removes exception types from the rollback rules. IllegalArgumentException is a RuntimeException and would normally trigger a rollback, but the matching noRollbackFor rule makes rollbackOn return false, so the interceptor commits even though the exception propagates to the caller.",
+        "underTheHood": "The interceptor reads the @Transactional(noRollbackFor = IllegalArgumentException.class) attribute. It begins a transaction, the method registers the synchronization and inserts the row labeled no-rollback-for, then throws IllegalArgumentException. completeTransactionAfterThrowing asks rollbackOn; the configured noRollbackFor rule matches and returns false before the default runtime rule applies, so the interceptor commits the connection and rethrows the exception. The synchronization records STATUS_COMMITTED. The service catches IllegalArgumentException, reads the surviving row labeled no-rollback-for and deletes it in its finally block.",
+        "alternative": "Catching the exception inside the method would have the same commit result without declaring a rule. noRollbackFor is for exceptions that signal a business outcome while the writes made so far must stay, such as a duplicate warning after recording an audit entry.",
+        "productionRisk": "noRollbackFor deliberately breaks atomicity for the named exception, so partial writes remain committed when the caller sees an exception. Use it only when that partial state is the intended result and document why.",
+        "interviewAngle": "When would you use noRollbackFor, and what does the caller see when it triggers?"
+      }
+    },
+    {
+      "id": "caught-inside",
+      "title": "An exception caught inside the method still commits",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The service calls RollbackTxBean.caughtInside() through the Spring proxy. The method writes one row labeled caught-inside inside a REQUIRED transaction, throws IllegalStateException and catches it in the same method, then returns normally. Nothing reaches the transaction interceptor, so it sees a normal return and commits. The row survives (1 row labeled caught-inside) and the caller receives no exception. The Calculations tab checks exception none, transaction rolled back false, surviving rows 1, surviving labels caught-inside and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.caughtInside() through the proxy and observe that the row commits",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/caught-inside",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method caught its own IllegalStateException and returned normally, so the transaction committed, the caller received no exception and 1 row labeled caught-inside survived.",
+        "why": "The transaction interceptor only reacts to what leaves the target method. Because the exception is caught inside the method body, the proxy sees a normal return and commits. Catching an exception does not mark the transaction rollback-only unless the method asks for it.",
+        "underTheHood": "The proxy begins a transaction and calls caughtInside(). The method registers the synchronization, inserts the row labeled caught-inside and throws IllegalStateException inside a try block that catches it immediately. The method returns normally to the TransactionInterceptor, which calls commit; the synchronization's afterCompletion receives STATUS_COMMITTED. The service outside the context reads 1 surviving row labeled caught-inside, reports exception none because nothing reached the caller, and deletes the row in its finally block.",
+        "alternative": "If the method must roll back after catching the exception, it can call TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(), as the set-rollback-only experiment shows, or rethrow a runtime exception so it reaches the proxy.",
+        "productionRisk": "Catching an exception to log it and continuing can leave partial writes committed even though the operation failed. Never swallow an exception inside a transactional method unless the partial state is intended or the transaction is explicitly marked rollback-only.",
+        "interviewAngle": "Why does catching a runtime exception inside an @Transactional method still commit the transaction?"
+      }
+    },
+    {
+      "id": "unexpected-rollback",
+      "title": "A caught inner failure still ends in UnexpectedRollbackException",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The service calls RollbackOuterBean.writeThenCallFailingInner() through the Spring proxy. The outer REQUIRED method writes a row labeled outer and calls RollbackInnerBean.writeAndFail() through its own proxy. The inner REQUIRED method joins the same transaction, writes a row labeled inner and throws IllegalStateException; the inner transaction interceptor marks the shared transaction rollback-only and rethrows. The outer method catches the IllegalStateException and returns normally, but when the outer proxy tries to commit it sees the global rollback-only flag, rolls the transaction back and throws UnexpectedRollbackException. Both rows disappear (0 rows) and the caller receives UnexpectedRollbackException. The Calculations tab checks exception UnexpectedRollbackException, transaction rolled back true, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackOuterBean.writeThenCallFailingInner() which calls the inner bean and catches its exception",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/unexpected-rollback",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The inner REQUIRED call marked the shared transaction rollback-only, the outer method caught the inner IllegalStateException and returned, but the outer commit rolled back and threw UnexpectedRollbackException; both rows disappeared.",
+        "why": "The inner REQUIRED method joined the outer transaction, so it could not roll back only its own work. Its transaction interceptor marked the shared transaction rollback-only (global rollback-only) before rethrowing. The outer method catching the exception does not clear that flag; at commit time Spring sees the transaction is rollback-only, rolls it back and throws UnexpectedRollbackException so the caller knows the commit did not happen.",
+        "underTheHood": "The outer proxy begins a REQUIRED transaction and registers the synchronization. RollbackOuterBean inserts the row labeled outer and calls inner.writeAndFail() on a separate proxied bean. The inner interceptor joins the existing transaction (no new transaction), inserts the row labeled inner and throws IllegalStateException. Because the inner status is participating rather than new, its interceptor calls doSetRollbackOnly on the DataSourceTransactionManager instead of physically rolling back, and rethrows. RollbackOuterBean catches the exception and returns. The outer interceptor tries to commit, detects the global rollback-only flag, calls processRollback and throws UnexpectedRollbackException. The synchronization receives STATUS_ROLLED_BACK, PostgreSQL discards both rows, and the service catches UnexpectedRollbackException as the caller exception, reads 0 surviving rows and cleans up.",
+        "alternative": "If the outer method must survive an inner failure, catch the exception outside the transaction boundary or run the inner call with REQUIRES_NEW so it has its own transaction. If the inner failure should undo the whole transaction, let the exception propagate instead of catching it, or call setRollbackOnly() explicitly and expect the rollback.",
+        "productionRisk": "Swallowing an exception from a participating transactional call leads to UnexpectedRollbackException at commit time and a lost outer write. Never assume catching an inner runtime exception keeps the transaction usable; treat rollback-only as a one-way flag.",
+        "interviewAngle": "Why does a caught exception from an inner REQUIRED method still cause UnexpectedRollbackException at the outer commit?"
+      }
+    },
+    {
+      "id": "error",
+      "title": "An Error also rolls the transaction back",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "The service calls RollbackTxBean.error() through the Spring proxy. The method writes one row labeled error inside a REQUIRED transaction and throws AssertionError. The Error leaves the method and reaches the transaction interceptor, whose default rollback rule includes java.lang.Error alongside RuntimeException, so it rolls the transaction back and rethrows. PostgreSQL discards the row (0 rows) and the caller receives AssertionError. The Calculations tab checks exception AssertionError, transaction rolled back true, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.error() through the proxy and observe the rollback",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/error",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method wrote one row and threw AssertionError; Spring rolled the transaction back, the caller received AssertionError and 0 rows survived.",
+        "why": "The default rollback rule is RuntimeException or Error. AssertionError extends Error, not Exception, so rollbackOn returns true and the interceptor rolls back the transaction just as it does for an unchecked exception.",
+        "underTheHood": "The proxy begins a transaction, the method registers the synchronization and inserts the row labeled error, then throws AssertionError. completeTransactionAfterThrowing sees an Error, calls rollbackOn which returns true by default, asks the DataSourceTransactionManager to roll back and rethrows the Error. The synchronization's afterCompletion receives STATUS_ROLLED_BACK. The runner catches the Throwable to record the simple class name AssertionError without swallowing the experiment result, the service finds 0 surviving rows and deletes nothing in its finally block.",
+        "alternative": "Unlike a checked Exception, which commits by default, an Error rolls back out of the box. Application code rarely throws Error on purpose, but low-level failures and assertions follow this rule.",
+        "productionRisk": "Errors can indicate JVM-level problems that the application may not recover from, and the transaction still rolls back. Do not catch Error just to keep a transaction alive unless the failure is truly expected and handled.",
+        "interviewAngle": "How does Spring treat an Error thrown from an @Transactional method compared with a checked Exception?"
+      }
+    },
+    {
+      "id": "set-rollback-only",
+      "title": "setRollbackOnly rolls back with no exception",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "The service calls RollbackTxBean.setRollbackOnly() through the Spring proxy. The method writes one row labeled set-rollback-only inside a REQUIRED transaction, calls TransactionAspectSupport.currentTransactionStatus().setRollbackOnly() and returns normally. When the proxy tries to commit it sees the local rollback-only flag, rolls the transaction back and returns without throwing. PostgreSQL discards the row (0 rows) and the caller receives no exception. The Calculations tab checks exception none, transaction rolled back true, surviving rows 0, surviving labels none and rows left after cleanup 0.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "call RollbackTxBean.setRollbackOnly() through the proxy and observe the silent rollback",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/rollback/set-rollback-only",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The proxied method marked its transaction rollback-only and returned normally; Spring rolled the transaction back without throwing, the caller received no exception and 0 rows survived.",
+        "why": "TransactionAspectSupport.currentTransactionStatus().setRollbackOnly() sets the local rollback-only flag on the current transaction status. The method returns normally, but when the transaction interceptor tries to commit it sees the flag and chooses rollback instead. Because this is the local rollback-only flag of a new transaction, the rollback is silent and no UnexpectedRollbackException is thrown.",
+        "underTheHood": "The proxy begins a REQUIRED transaction and binds the TransactionStatus to the thread. The method registers the completion synchronization, inserts the row labeled set-rollback-only and calls setRollbackOnly() on the current status. It returns normally to the TransactionInterceptor, which sees status.isLocalRollbackOnly() true and calls processRollback instead of commit. The synchronization's afterCompletion receives STATUS_ROLLED_BACK, PostgreSQL discards the row, and the interceptor returns without throwing. The service outside the context reads 0 surviving rows, reports exception none and deletes nothing in its finally block.",
+        "alternative": "Throwing a runtime exception also rolls back but propagates the exception to the caller. setRollbackOnly() is for cases where the outcome is already decided inside the method but the method must still return normally, for example a validation helper that needs a clean signature.",
+        "productionRisk": "A silent rollback can hide failure from callers who only check that the method returned normally. If the caller must know the transaction did not commit, prefer an exception or return an explicit result that the caller checks.",
+        "interviewAngle": "What happens when an @Transactional method calls setRollbackOnly() and then returns normally?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment runs in a fresh child context with a DataSourceTransactionManager on the application DataSource and proxied @Transactional beans (RollbackTxBean for single-method experiments, RollbackOuterBean and RollbackInnerBean for unexpected-rollback), so every call goes through a transaction interceptor. Every run gets a fresh UUID run id and writes rows to lab_tx_event: single-method experiments write one row labeled with the experiment slug, and unexpected-rollback writes rows labeled outer and inner. A TransactionSynchronization registered on the active transaction records afterCompletion(int status) and reports transaction rolled back true only for STATUS_ROLLED_BACK. A finally block always deletes the run id rows and reports rows left after cleanup (expected 0). Every experiment records one OBSERVED NOTE whose className is com.javadeeplab.database.rollback.service.impl.TransactionRollbackLabServiceImpl, whose methodName is the experiment method (runtimeException, checkedException, rollbackFor, noRollbackFor, caughtInside, unexpectedRollback, error, setRollbackOnly) and whose data.rollback is {\"experiment\":\"<slug>\",\"exception\":\"<simple class name or none>\",\"rolledBack\":<b>,\"survivingRows\":<n>,\"survivingLabels\":[...]}. A final OBSERVED NOTE carries data.calculations with rows exception, transaction rolled back, surviving rows, surviving labels and rows left after cleanup; each row is exact only when the observed value equals the expected one, and the note status is SUCCESS when all rows are exact and INFO otherwise. Expected facts: runtime-exception has exception IllegalStateException, transaction rolled back true, surviving rows 0, surviving labels none; checked-exception has exception LabCheckedException, transaction rolled back false, surviving rows 1, surviving labels checked-exception; rollback-for has exception LabCheckedException, transaction rolled back true, surviving rows 0, surviving labels none; no-rollback-for has exception IllegalArgumentException, transaction rolled back false, surviving rows 1, surviving labels no-rollback-for; caught-inside has exception none, transaction rolled back false, surviving rows 1, surviving labels caught-inside; unexpected-rollback has exception UnexpectedRollbackException, transaction rolled back true, surviving rows 0, surviving labels none; error has exception AssertionError, transaction rolled back true, surviving rows 0, surviving labels none; set-rollback-only has exception none, transaction rolled back true, surviving rows 0, surviving labels none. No lab_tx_event row is left behind.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.rollback.model.TransactionRollbackExperiment",
+    "com.javadeeplab.database.rollback.dto.TransactionRollbackLabResult",
+    "com.javadeeplab.database.rollback.controller.TransactionRollbackLabController",
+    "com.javadeeplab.database.rollback.service.TransactionRollbackLabService",
+    "com.javadeeplab.database.rollback.service.impl.TransactionRollbackLabServiceImpl",
+    "com.javadeeplab.database.rollback.service.impl.TransactionRollbackDemoComponents"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Which exceptions make a Spring @Transactional method roll back by default?",
+      "answer": "Spring's default rollback rule rolls back on RuntimeException and Error, the unchecked types. Checked exceptions that extend Exception but not RuntimeException commit by default, even though they leave the method. Use rollbackFor to make a checked exception roll back, or noRollbackFor to make a runtime exception commit.",
+      "followUps": [
+        "What happens to rows written before a checked exception is thrown?",
+        "How do you make a checked exception roll back the transaction?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What is the difference between catching an exception inside an @Transactional method and catching it outside?",
+      "answer": "If the method catches the exception itself and returns normally, the transaction interceptor never sees an exception and commits; partial writes survive unless the method calls setRollbackOnly(). If the exception leaves the method, the interceptor applies the rollback rule. For an inner REQUIRED call, letting a runtime exception escape marks the shared transaction rollback-only; an outer method that catches it still ends in UnexpectedRollbackException at commit.",
+      "followUps": [
+        "How do you roll back after catching an exception inside the method?",
+        "Why does a caught inner runtime exception still throw UnexpectedRollbackException at the outer commit?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How do you make transaction rollback behavior visible and testable in a Spring codebase?",
+      "answer": "Call transactional methods through real Spring proxies in separate beans, configure rollbackFor and noRollbackFor deliberately, and verify the real outcome in the database instead of trusting annotations. Register a TransactionSynchronization and read afterCompletion(int status) to observe STATUS_COMMITTED or STATUS_ROLLED_BACK, count the rows committed under a dedicated run id, and always clean up in a finally block. Test every checked exception path, every caught-exception path and every participating REQUIRED call, because all three are common sources of committed partial writes or UnexpectedRollbackException.",
+      "followUps": [
+        "How would you detect an @Transactional method that commits on a checked exception in CI?",
+        "When would you choose setRollbackOnly() instead of throwing an exception?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict commit or rollback",
+      "description": "For each of the eight experiments, does the transaction commit or roll back, which exception reaches the caller and how many rows survive?",
+      "hint": "Check whether an exception leaves the proxied method and whether it is a RuntimeException or Error, or matches rollbackFor or noRollbackFor.",
+      "solution": "runtime-exception: rollback, IllegalStateException, 0 rows. checked-exception: commit, LabCheckedException, 1 row checked-exception. rollback-for: rollback, LabCheckedException, 0 rows. no-rollback-for: commit, IllegalArgumentException, 1 row no-rollback-for. caught-inside: commit, none, 1 row caught-inside. unexpected-rollback: rollback, UnexpectedRollbackException, 0 rows. error: rollback, AssertionError, 0 rows. set-rollback-only: rollback, none, 0 rows."
+    },
+    {
+      "title": "Explain the UnexpectedRollbackException",
+      "description": "The outer method of the unexpected-rollback experiment catches the inner IllegalStateException and returns normally, yet the caller still receives UnexpectedRollbackException. Why?",
+      "hint": "The inner REQUIRED call participates in the outer transaction and cannot roll back only its own work; it marks the shared transaction rollback-only instead.",
+      "solution": "The inner transaction interceptor joins the outer transaction, marks it global rollback-only with doSetRollbackOnly and rethrows. Catching the exception in the outer method does not clear the rollback-only flag. When the outer proxy tries to commit, it sees the flag, rolls the transaction back and throws UnexpectedRollbackException so the lost commit is not silent."
+    }
+  ],
+  "estimatedDuration": "25 min",
+  "completionCriteria": [
+    "Explain Spring's default rollback rule and why a checked exception commits.",
+    "Use rollbackFor and noRollbackFor to change the rollback outcome for specific exception types.",
+    "Explain why an exception caught inside the method still commits and how setRollbackOnly changes that.",
+    "Describe why an inner REQUIRED failure causes UnexpectedRollbackException at the outer commit."
+  ],
+  "resettable": false
+}

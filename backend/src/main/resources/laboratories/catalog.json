@@ -460,6 +460,17 @@
           "laboratoryIds": [
             "transaction-isolation"
           ]
+        },
+        {
+          "id": "tx-rollback",
+          "title": "Transaction Rollback",
+          "icon": "undo",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Transaction rollback rules: checked exceptions, rollbackFor and noRollbackFor, caught exceptions, rollback-only and UnexpectedRollbackException through real Spring proxies on PostgreSQL",
+          "laboratoryIds": [
+            "transaction-rollback"
+          ]
         }
       ]
     }

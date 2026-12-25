@@ -88,5 +88,7 @@
   "/groups/9/modules/3/title": "Transaction Yayılımı",
   "/groups/9/modules/3/description": "Transaction yayılımı: gerçek proxy'ler üzerinden Spring @Transactional yayılım türlerinin yedisi, PostgreSQL üzerinde rollback sonuçları, JDBC savepoint'leri ve kontrol edilen olgular",
   "/groups/9/modules/4/title": "Transaction İzolasyonu",
-  "/groups/9/modules/4/description": "Transaction izolasyonu: PostgreSQL MVCC üzerinde kirli okuma, tekrarlanamayan okuma, hayalet okuma, kaybolan güncelleme ve yazma sapması; READ COMMITTED, REPEATABLE READ ve SERIALIZABLE ile kontrol edilen olgular"
+  "/groups/9/modules/4/description": "Transaction izolasyonu: PostgreSQL MVCC üzerinde kirli okuma, tekrarlanamayan okuma, hayalet okuma, kaybolan güncelleme ve yazma sapması; READ COMMITTED, REPEATABLE READ ve SERIALIZABLE ile kontrol edilen olgular",
+  "/groups/9/modules/5/title": "Transaction Rollback",
+  "/groups/9/modules/5/description": "Transaction rollback kuralları: checked exception'lar, rollbackFor ve noRollbackFor, yakalanan exception'lar, rollback-only ve UnexpectedRollbackException; gerçek Spring proxy'leri üzerinden PostgreSQL üzerinde"
 }
