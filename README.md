@@ -67,13 +67,19 @@ flowchart LR
 <!-- section:catalog -->
 ## Laboratory catalog
 
-| Area | Availability |
+| Area | Runnable labs |
 | --- | --- |
-| Product CRUD | 🟢 Live. 14 runnable scenarios in English and Turkish. |
-| Spring MVC, DTO mapping, security and locking | 🟡 Covered within Product CRUD. |
-| Java, transactions, distributed systems and production incidents | ⚪ Planned. |
+| Spring MVC and CRUD | 🟢 Product CRUD, including DTO mapping, security and version conflicts |
+| Java Core | 🟢 Pass-by-value, String pool and Integer cache, BigDecimal money, equals and hashCode |
+| Collections | 🟢 HashMap internals, ArrayList capacity |
+| Modern Java | 🟢 Stream pipeline, Java 21–25 features |
+| JVM and concurrency | 🟢 Isolated JVM OOM and GC, race condition timeline, virtual vs platform threads |
+| Spring Core | 🟢 Bean dependency graph, self-invocation trap, MapStruct generated code, custom validation |
+| JPA and Hibernate | 🟢 Entity lifecycle, N+1 queries, dynamic query builder |
+| Transactions and locking | 🟢 Propagation, isolation, rollback rules, optimistic locking |
+| Security engineering, background jobs, caching, distributed systems and production incidents | ⚪ Planned |
 
-**Request lifecycle curriculum** · `█░░░░░░░░░░` · Phase 1 has a runnable lab. See the [catalog](docs/LABORATORY_CATALOG.md) and [roadmap](https://github.com/unknown1fsh/java-deep-lab/issues/32) for phase and issue status.
+**23 labs with 116 runnable scenarios**, all in English and Turkish. The Database and Transactions phase is in progress. See the [catalog](docs/LABORATORY_CATALOG.md) for every scenario and the [roadmap](https://github.com/unknown1fsh/java-deep-lab/issues/32) for phase and issue status.
 
 <!-- section:setup -->
 ## Quick start
@@ -106,7 +112,7 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Details → [Local setup](d
 
 **Where do I find the demo credentials?** The local education profile seeds `admin`, `manager`, `customer`, and `auditor`. The synthetic password is `DeepLab!2026`.
 
-**Can I run this profile on a public server?** Use `education` for local learning. The public demo is tracked in [#37](https://github.com/unknown1fsh/java-deep-lab/issues/37).
+**Can I run this profile on a public server?** Use `education` for local learning. The live demo at [javadeeplab.dev](https://javadeeplab.dev) uses the hardened `public-demo` profile.
 
 <!-- section:contribute -->
 ## Contribute
