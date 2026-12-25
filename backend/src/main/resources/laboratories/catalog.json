@@ -548,6 +548,17 @@
           "laboratoryIds": [
             "ddl-auto"
           ]
+        },
+        {
+          "id": "db-fk-index",
+          "title": "Foreign Key Index",
+          "icon": "table",
+          "phase": 4,
+          "status": "PARTIAL",
+          "description": "Foreign key indexes: PostgreSQL does not index the child side of a foreign key, so deleting a parent makes the RI trigger scan the whole child table, measured exactly with pg_stat_xact_user_tables",
+          "laboratoryIds": [
+            "fk-index"
+          ]
         }
       ]
     }

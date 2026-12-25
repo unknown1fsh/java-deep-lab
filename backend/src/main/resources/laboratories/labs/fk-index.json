@@ -1,0 +1,250 @@
+{
+  "id": "fk-index",
+  "title": "Foreign Key Index Lab",
+  "category": "Database",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "PostgreSQL does not index the child side of a foreign key. Deleting a childless parent makes the RI check trigger scan the whole child table, measured exactly with pg_stat_xact_user_tables. Four experiments compare no index, an index on parent_id created inside a rolled-back transaction, a 20-row batch delete and a catalog query that finds missing foreign key indexes.",
+  "prerequisites": [
+    "Foreign keys and the difference between the parent table and the child table that holds the referencing column",
+    "PostgreSQL B-tree indexes and how a Seq Scan differs from an Index Scan",
+    "Reading PostgreSQL catalog tables pg_constraint, pg_index and pg_indexes",
+    "JDBC transactions, rollback and transaction-local statistics views"
+  ],
+  "learningObjectives": [
+    "Explain why PostgreSQL creates triggers but no index on the child side of a foreign key and what the RI check trigger runs on DELETE of a parent.",
+    "Measure the child table seq_scan and idx_scan deltas of a DELETE with pg_stat_xact_user_tables inside the same transaction.",
+    "Show that an index on lab_fk_child(parent_id) changes the foreign key check from one Seq Scan to one Index Scan and that a 20-parent batch delete runs the check 20 times.",
+    "Use a pg_constraint and pg_index catalog query to find foreign key constraints whose leading columns have no matching index."
+  ],
+  "theoryContent": [
+    {
+      "title": "Why PostgreSQL does not index the child side of a foreign key",
+      "body": "A FOREIGN KEY constraint needs an index on the parent side: PostgreSQL requires the referenced columns to be the primary key or covered by a unique constraint, and both are backed by a B-tree index. The child side is different. PostgreSQL creates internal RI triggers (in this lab the AFTER DELETE trigger lab_fk_child_parent_fk checks every deleted parent row) but it never creates an index on the referencing column or columns automatically. On DELETE of a parent row the RI check executes a query like SELECT 1 FROM ONLY lab_fk_child x WHERE $1 = parent_id FOR KEY SHARE OF x to prove that no child row references it. With no index on parent_id the planner has only one way to run that query: a Seq Scan of the entire lab_fk_child table. This happens even when the deleted parent is one of the 500 childless parents 501..1000, because the check must look at every row to be sure."
+    },
+    {
+      "title": "Measuring the RI trigger with pg_stat_xact_user_tables",
+      "body": "pg_stat_user_tables shows cumulative statistics for the whole server, which is noisy when other sessions touch the same table. pg_stat_xact_user_tables shows the counters of the current transaction only, so the lab reads the seq_scan and COALESCE(idx_scan, 0) values of the lab_fk_child row before the DELETE and again after it on the same connection and reports the difference. Before the first access the lab_fk_child row may be absent or its counters null, which the lab treats as 0. Every experiment runs on one JDBC connection with autoCommit false, SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s', and the finally block always rolls the transaction back and restores autoCommit, so the deleted parents are restored and any index created inside the transaction disappears with the rollback."
+    },
+    {
+      "title": "Adding the index on parent_id",
+      "body": "Creating an index on lab_fk_child(parent_id) gives the planner a direct path to the child rows of one parent. The next DELETE of childless parent 501 runs the same RI check query, but now it is an Index Scan that finds zero rows without reading the table: the child seq_scan delta is 0 and the idx_scan delta is 1. The batch-delete experiment shows the per-row nature of the trigger: deleting 20 parents with one DELETE statement fires the AFTER DELETE trigger 20 times, so without an index the child table is scanned 20 times (seq_scan delta 20, idx_scan delta 0), while an index on parent_id turns those into 20 index scans (seq_scan delta 0, idx_scan delta 20). In production that index is also useful for joins and lookups from parent to child, but it adds write cost, so create it for the foreign keys that are actually used or frequently deleted."
+    },
+    {
+      "title": "Finding missing foreign key indexes from the catalog",
+      "body": "The find-missing experiment runs a read-only catalog query. It reads pg_constraint rows with contype = 'f' whose referencing table name starts with lab_fk_, expands each constraint's conkey array into its ordered column list and checks pg_index for a valid index on the same table whose leading key columns match the FK columns in the same order. A primary key on id does not match a foreign key on parent_id, so lab_fk_child with constraint lab_fk_child_parent_fk and column parent_id is returned as exactly one row. The same query pattern works on any schema: replace the table name filter with your own tables. PostgreSQL can use a composite index to support the FK check only when the FK columns are its leading columns, and it can use the same index for reads that filter on those columns."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "no-index",
+      "title": "no-index: deleting a parent with no children still makes PostgreSQL scan the whole child table once",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "The table lab_fk_child has 50 000 rows and only a primary key index on id, with no index on parent_id. Parents 1..500 have 100 children each and parents 501..1000 have no children. The service opens one JDBC connection with autoCommit false, sets SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s', reads the lab_fk_child seq_scan and idx_scan counters from pg_stat_xact_user_tables, runs DELETE FROM lab_fk_parent WHERE id = 501 with a bound parameter and reads the counters again. The RI check trigger scans the whole child table once even though parent 501 has no children: seq_scan delta 1, idx_scan delta 0, deleted rows 1. The finally block rolls the transaction back so the parent remains, and the service checks 1000 parents, 50000 children and 0 lab_fk_idx_% indexes. The Calculations tab checks child seq_scan delta 1, child idx_scan delta 0, deleted rows 1, the row counts and rows unchanged after request true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "DELETE parent 501 with no index on parent_id: PostgreSQL scans the whole child table once",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/fk-index/no-index",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Deleting parent 501 affected 1 row, and the child table counters of the transaction went from seq_scan 0 to 1 and idx_scan 0 to 0. The whole 50 000-row lab_fk_child table was read once even though no child row references parent 501.",
+        "why": "PostgreSQL has no index on the child side of the foreign key, so the RI check trigger has to scan lab_fk_child sequentially to prove that no child references parent 501. Whether the parent has children does not change the plan of that check.",
+        "underTheHood": "The runner takes one connection from the application DataSource, sets autoCommit false and SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s'. It reads SELECT seq_scan, COALESCE(idx_scan, 0) FROM pg_stat_xact_user_tables WHERE relname = 'lab_fk_child', executes the parameterized DELETE FROM lab_fk_parent WHERE id = ? with 501, reads the counters again and reports their deltas in an OBSERVED note with the captured SQL. The finally block rolls the transaction back and restores autoCommit; the service then reads count(*) from both tables and the lab_fk_idx_% count from pg_indexes.",
+        "alternative": "Create an index on lab_fk_child(parent_id) as the with-index scenario shows. In models with on delete cascade the child rows also need an index on the referencing column so that the cascade lookup does not scan the child table.",
+        "productionRisk": "Every DELETE or UPDATE of a parent key runs the RI check once per deleted or updated parent row, and without a child index each check scans the whole child table. On large child tables that turns a one-row delete into a full table read and can hold locks much longer than expected.",
+        "interviewAngle": "A parent row has no children, yet deleting it scans the entire child table. Which PostgreSQL mechanism causes this and how would you verify it?"
+      }
+    },
+    {
+      "id": "with-index",
+      "title": "with-index: an index on parent_id turns the foreign key check into one index scan",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "On one connection with autoCommit false and the statement and lock timeouts set locally, the service creates the index lab_fk_idx_<8 hex chars> on lab_fk_child(parent_id) inside the transaction, reads the lab_fk_child counters, runs DELETE FROM lab_fk_parent WHERE id = 501 and reads the counters again. The RI check now uses the index: seq_scan delta 0, idx_scan delta 1, deleted rows 1. The finally block rolls the transaction back, so the index never survives, and the service checks 1000 parents, 50000 children, no lab_fk_idx_% index in pg_indexes and rows unchanged after request true. The Calculations tab checks child seq_scan delta 0, child idx_scan delta 1, deleted rows 1, the row counts and rows unchanged after request true.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "CREATE INDEX on parent_id then DELETE parent 501: the foreign key check uses one index scan",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/fk-index/with-index",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "After CREATE INDEX on lab_fk_child(parent_id) the same DELETE of parent 501 affected 1 row, the child table idx_scan counter rose from 0 to 1 and seq_scan stayed at 0. The RI check used the new index instead of scanning the table.",
+        "why": "The index on parent_id lets PostgreSQL look up the child rows of parent 501 directly. It finds none without reading the heap, so the check costs one index scan instead of a sequential pass over 50 000 rows.",
+        "underTheHood": "The runner creates the index with a per-request unique name lab_fk_idx_<8 hex chars> from the request UUID, so concurrent requests never collide. It reads the pg_stat_xact_user_tables row for lab_fk_child before and after the parameterized DELETE, records an OBSERVED note for the CREATE INDEX step and one for the DELETE step with the counters and captured SQL, and the finally block rolls everything back. The service then verifies through pg_indexes that 0 lab_fk_idx_% indexes remain and that both tables still hold their original row counts.",
+        "alternative": "For a single-column foreign key the index on (parent_id) is enough. For a composite foreign key create a composite index whose leading columns are the FK columns in the same order, optionally followed by other columns used by child queries.",
+        "productionRisk": "Without the child index the cost of deleting or updating parents grows with the child table size, and cascading deletes can block for a long time. Adding the index fixes the checks but adds storage and write cost for every child insert, update and delete, so it belongs on foreign keys that are queried or deleted often.",
+        "interviewAngle": "Why does adding an index on the child side of a foreign key speed up deleting a parent row that has no children?"
+      }
+    },
+    {
+      "id": "batch-delete",
+      "title": "batch-delete: 20 childless parents trigger 20 child scans without an index and 20 index scans with one",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Two separate rolled-back transactions on fresh connections with autoCommit false and the statement and lock timeouts set locally. The first transaction reads the lab_fk_child counters, runs DELETE FROM lab_fk_parent WHERE id BETWEEN 501 AND 520, which deletes 20 childless parents, reads the counters again and rolls back: the per-row RI trigger scanned the child table 20 times, seq_scan delta 20, idx_scan delta 0, deleted rows 20. The second transaction creates lab_fk_idx_<8 hex chars> on lab_fk_child(parent_id), runs the same 20-row delete and rolls back: seq_scan delta 0, idx_scan delta 20, deleted rows 20. The service checks 1000 parents, 50000 children, 0 lab_fk_idx_% indexes and rows unchanged after request true. The Calculations tab checks all six deltas and row counts plus the deleted rows and state rows.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "DELETE 20 childless parents in a rolled-back transaction without an index, then with an index on parent_id, and compare the child scan counters",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/fk-index/batch-delete",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Without an index the 20-row delete raised the child seq_scan counter by 20 and left idx_scan at 0. With an index on parent_id the same delete raised idx_scan by 20 and left seq_scan at 0. Both transactions deleted 20 parent rows before being rolled back.",
+        "why": "The AFTER DELETE foreign key trigger runs once per deleted parent row. Every execution runs the RI check query, so 20 deleted parents mean 20 child lookups; each lookup is a Seq Scan without an index and an Index Scan with one.",
+        "underTheHood": "The runner opens one connection for the first transaction, measures the counters around the parameterized DELETE FROM lab_fk_parent WHERE id BETWEEN ? AND ? with 501 and 520, rolls back and restores autoCommit. It then opens a second connection for the second transaction, creates the per-request index inside it, measures the same delete in the same way, records an OBSERVED note for the delete without the index, one for CREATE INDEX and one for the delete with the index, and rolls back again. The service verifies both row counts and that no lab_fk_idx_% index remains.",
+        "alternative": "When deleting many parents in bulk, an index on the FK column keeps the per-row checks cheap. For huge purges, deleting in bounded batches and having the child index lets each check seek instead of scan.",
+        "productionRisk": "A bulk delete of N parent rows becomes N full child scans without an index, which can turn a quick maintenance statement into a long-running one that holds locks and hurts replication lag. Measure with pg_stat_xact_user_tables or EXPLAIN on the RI query before deleting many parents.",
+        "interviewAngle": "Deleting 20 parents in one statement triggers 20 child scans. Explain why and how the number of scans changes with an index."
+      }
+    },
+    {
+      "id": "find-missing",
+      "title": "find-missing: a catalog query finds the foreign key on lab_fk_child whose parent_id has no index",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "On one connection with autoCommit false and the statement and lock timeouts set locally, the service runs one read-only catalog query over pg_constraint and pg_index. It selects foreign key constraints (contype = 'f') on tables named like lab_fk_% whose leading FK columns in conkey are not matched, in the same order, by the leading key columns of any valid index on the same table. The query returns exactly one row: table lab_fk_child, constraint lab_fk_child_parent_fk, column parent_id. The transaction is rolled back and the service checks 1000 parents, 50000 children, 0 lab_fk_idx_% indexes and rows unchanged after request true. The Calculations tab checks missing FK index rows 1, table lab_fk_child, constraint lab_fk_child_parent_fk, leading FK column parent_id and the state rows.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Catalog query over pg_constraint and pg_index: lab_fk_child_parent_fk on parent_id has no matching leading index",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/database/fk-index/find-missing",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The catalog query returned exactly one row: table lab_fk_child, constraint lab_fk_child_parent_fk and column parent_id. The primary key on lab_fk_child(id) does not cover the foreign key column parent_id, so the foreign key is reported as missing an index.",
+        "why": "PostgreSQL never creates an index on the referencing columns of a foreign key. The catalog query compares the ordered conkey columns of each foreign key with the leading indkey columns of every valid index on the referencing table and reports those without a match.",
+        "underTheHood": "The runner sets the same transaction safety nets, starts a SQL capture meter, prepares and executes the catalog query on the connection, collects table, constraint and ordered column names from the result set, records an OBSERVED note with the row count, the rows and the captured SQL, and rolls the transaction back in the finally block. The service checks that both tables are unchanged and that no lab index exists.",
+        "alternative": "Run the same query without the lab_fk_% table filter on your own schema to audit all missing foreign key indexes. Remember that a composite index can satisfy the check only when its leading columns match the FK columns in order.",
+        "productionRisk": "Missing child indexes stay invisible until a parent delete or key update runs a full child scan, often in production during a data fix. A periodic catalog audit finds them ahead of time so the index can be added during a planned change.",
+        "interviewAngle": "How would you write a query against PostgreSQL catalog tables to list foreign keys whose referencing columns have no supporting index?"
+      }
+    }
+  ],
+  "expectedBehavior": "Every experiment gets a fresh UUID request id and a unique index name lab_fk_idx_ plus 8 lowercase hex chars of that id. Tables come from Flyway V15: lab_fk_parent holds 1000 rows (ids 1..1000) and lab_fk_child holds 50000 rows with parent_id = ((i - 1) % 500) + 1 and constraint lab_fk_child_parent_fk, so only parents 1..500 have children, parents 501..1000 are childless and no index exists on parent_id; ANALYZE ran on both tables. Each experiment runs on JDBC connections from the application DataSource with autoCommit false, SET LOCAL statement_timeout = '5s' and SET LOCAL lock_timeout = '2s'; every transaction is always rolled back in a finally block and autoCommit is restored. Counters are read with SELECT seq_scan, COALESCE(idx_scan, 0) FROM pg_stat_xact_user_tables WHERE relname = 'lab_fk_child' before and after the DELETE, and a missing row or null counter counts as 0. no-index: DELETE FROM lab_fk_parent WHERE id = ? with 501 gives child seq_scan delta 1, idx_scan delta 0 and deleted rows 1. with-index: CREATE INDEX lab_fk_idx_xxx ON lab_fk_child(parent_id) inside the same transaction, then the same delete gives seq_scan delta 0, idx_scan delta 1 and deleted rows 1. batch-delete: two separate rolled-back transactions each run DELETE FROM lab_fk_parent WHERE id BETWEEN ? AND ? with 501 and 520; without an index seq_scan delta 20, idx_scan delta 0 and deleted rows 20, and with the index created in the second transaction seq_scan delta 0, idx_scan delta 20 and deleted rows 20. find-missing: a read-only catalog query over pg_constraint (contype = 'f') and pg_index returns exactly one row with table lab_fk_child, constraint lab_fk_child_parent_fk and leading FK column parent_id. After the rollback the service reads SELECT count(*) FROM lab_fk_parent (1000), SELECT count(*) FROM lab_fk_child (50000) and SELECT count(*) FROM pg_indexes WHERE tablename = 'lab_fk_child' AND indexname LIKE 'lab_fk_idx_%' (0) through JdbcTemplate, and checks rows unchanged after request true and lab indexes left after rollback 0 in every experiment. The SQL each step ran is captured from the trace SQL events through fkIndexSqlCapture. Each step is an OBSERVED note of className com.javadeeplab.database.fkindex.service.impl.FkIndexLabServiceImpl with methodName noIndex, withIndex, batchDelete or findMissing and data.fkStep (delete-without-index, create-index, delete-with-index, delete-without-index-batch, delete-with-index-batch or find-missing), the captured sql, the child seq_scan and idx_scan counters before and after with their deltas and deleted rows for deletes, or missingCount and missing rows for the catalog query; a rollback note with data.fkStep rollback, indexName and labIndexesLeft follows, then a final checked note with data.calculations rows {expression, type, value, expected, exact}; the checked note is SUCCESS when all rows are exact and INFO otherwise.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.database.fkindex.model.FkIndexExperiment",
+    "com.javadeeplab.database.fkindex.dto.FkIndexLabResult",
+    "com.javadeeplab.database.fkindex.controller.FkIndexLabController",
+    "com.javadeeplab.database.fkindex.service.FkIndexLabService",
+    "com.javadeeplab.database.fkindex.service.impl.FkIndexLabServiceImpl",
+    "com.javadeeplab.database.fkindex.service.impl.TraceFkIndexSqlCapture",
+    "com.javadeeplab.database.fkindex.service.impl.FkIndexSqlCapture"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Junior",
+      "type": "OPEN_ENDED",
+      "question": "Does PostgreSQL create an index on the child side of a foreign key? What happens when you delete a parent row without one?",
+      "answer": "No. PostgreSQL requires an index on the parent side (the primary key or a unique constraint) but creates no index on the referencing column or columns of the child table. On DELETE of a parent row the RI check trigger runs a query against the child table to prove no child references that parent. Without an index on parent_id that query is a Seq Scan over the whole child table, even when the parent has no children, so the lab observes a child seq_scan delta of 1 and idx_scan delta of 0 for deleting parent 501.",
+      "followUps": [
+        "Why does the parent side need an index?",
+        "What changes in the child counters when an index on parent_id exists?"
+      ]
+    },
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How do you measure the exact child scan cost of a parent delete, and why is pg_stat_xact_user_tables better than pg_stat_user_tables here?",
+      "answer": "Read SELECT seq_scan, COALESCE(idx_scan, 0) FROM pg_stat_xact_user_tables WHERE relname = 'lab_fk_child' before and after the DELETE on the same connection inside one transaction, treat an absent row or null counter as 0 and report the differences. pg_stat_xact_user_tables counts only the current transaction, so other sessions and earlier tests do not pollute the numbers and the deltas are exact; pg_stat_user_tables is cumulative for the server and would make the difference noisy. The lab rolls the transaction back afterwards so the measurement leaves no deleted rows or created index behind.",
+      "followUps": [
+        "Why does the lab create the index inside the rolled-back transaction?",
+        "Which other counters would you read to confirm the index is really used?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How would you audit and fix missing foreign key indexes in a production PostgreSQL database?",
+      "answer": "Query pg_constraint rows with contype = 'f', expand conkey into its ordered columns and check pg_index for a valid index on the same table whose leading indkey columns match the FK columns in the same order; a primary key on a different column does not count. The lab's find-missing query does exactly this and returns lab_fk_child, lab_fk_child_parent_fk and parent_id. Then weigh each finding: create an index on the FK columns when the parent is deleted or its key updated often, when cascading actions exist or when child lookups filter on those columns, using a composite index with the FK columns leading when other predicates need to follow. Confirm with EXPLAIN that the RI check uses the index and accept the extra write and storage cost deliberately.",
+      "followUps": [
+        "Which existing indexes can satisfy a composite foreign key check?",
+        "What are the write and storage costs of adding the child index?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the child scan counters for each experiment",
+      "description": "lab_fk_parent has 1000 rows and lab_fk_child has 50000 rows with no index on parent_id; only parents 1..500 have children. For deleting parent 501 with no index, deleting parent 501 after CREATE INDEX on parent_id, deleting parents 501..520 without and with that index, what are the child seq_scan and idx_scan deltas?",
+      "hint": "The foreign key check runs once per deleted parent row, and its plan is a Seq Scan without the index and an Index Scan with it.",
+      "solution": "no-index: seq_scan delta 1, idx_scan delta 0, 1 row deleted. with-index: seq_scan delta 0, idx_scan delta 1, 1 row deleted. batch-delete without index: seq_scan delta 20, idx_scan delta 0, 20 rows deleted; with index: seq_scan delta 0, idx_scan delta 20, 20 rows deleted."
+    },
+    {
+      "title": "Write the catalog query for foreign keys without a matching leading index",
+      "description": "Explain how to find foreign key constraints on lab_fk_% tables whose leading FK columns have no index with matching leading columns, and say what the query returns for this schema.",
+      "hint": "Join pg_constraint with pg_class, expand conkey with unnest and WITH ORDINALITY, and compare with pg_index.indkey and indnkeyatts for valid indexes.",
+      "solution": "Filter pg_constraint by contype = 'f' and pg_class.relname LIKE 'lab_fk_%'. For each constraint, include it when no pg_index row on the same table with indisvalid and indnkeyatts >= cardinality(conkey) has indkey positions 0..n-1 equal to the conkey attnums in the same order. The query returns exactly one row: lab_fk_child, lab_fk_child_parent_fk and parent_id, because the primary key on id does not match the FK on parent_id."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain why deleting a childless parent still scans the whole lab_fk_child table without an index on parent_id.",
+    "Show that lab_fk_child(parent_id) turns the foreign key check into one index scan and that 20 deleted parents fire the check 20 times.",
+    "Read the pg_stat_xact_user_tables counters before and after a DELETE and compute their deltas.",
+    "Use the catalog query to find the foreign key constraint on lab_fk_child with no matching leading index and confirm no lab index or row change survives the request."
+  ],
+  "resettable": false
+}
