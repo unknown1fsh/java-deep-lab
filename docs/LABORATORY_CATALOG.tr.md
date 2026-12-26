@@ -37,7 +37,7 @@ expected (HTTP status, events that must appear), explanation`.
 |---|---|---|---|---|
 | 1 | Kullanıcı kaydı ve password hashing | Security | 5 | ⬜ |
 | 2 | Başarılı login ve JWT oluşturulması | Security | 1 | ✅ (CRUD lab "login" adımı) |
-| 3 | Refresh token rotation | Security | 5 | ⬜ |
+| 3 | Refresh token rotation | Security | 5 | ✅ (`refresh-token` labı) |
 | 4 | Role-based authorization | Security | 1 | 🟡 (rol → permission, gerçek 403) |
 | 5 | Permission-based authorization | Security | 1 | ✅ (`delete-as-manager` 403) |
 | 6 | Resource ownership kontrolü | Security | 5 | ⬜ |
@@ -558,3 +558,18 @@ NEW-04, PostgreSQL'in bir foreign key kısıtının child tarafında indeks olu�
 | `find-missing` | COMPARE | `pg_constraint` ve `pg_index` üzerinde katalog sorgusu: 1 satır, `lab_fk_child`, `lab_fk_child_parent_fk`, `parent_id` |
 
 Tanım: [fk-index.json](../backend/src/main/resources/laboratories/labs/fk-index.json), Türkçe katman: [fk-index.tr.json](../backend/src/main/resources/laboratories/labs/i18n/fk-index.tr.json).
+
+## Refresh Token Rotasyonu Labı (Security)
+
+SEC-01, Flyway V16 ile oluşturulan yalıtılmış `lab_sec_refresh_token` tablosunu kullanır. Yanıtlar ve izler tokenların maskelenmiş başlangıçlarını gösterir.
+
+| Deney | Gözlemlenen davranış |
+| --- | --- |
+| `rotation` | T1 ve T2 ROTATED olur, T3 ACTIVE kalır. T3, T2 üzerinden T1’e bağlıdır. |
+| `reuse-detection` | T1’in tekrar kullanılması iki aile satırını iptal eder. T2, REVOKED sonucuyla reddedilir. |
+| `expired` | T1, EXPIRED sonucunu verir ve ACTIVE durumundaki tek satır olarak kalır. |
+| `concurrent-rotation` | C, B’nin onayını bekler. B bir satırı günceller. PostgreSQL ACTIVE koşulunu yeniden denetler ve C sıfır satırı günceller. Kazananın alt tokenı etkin kalır. |
+
+İlk üç senaryo işlemi geri alır. Yarış, başlangıç kaydını ve kazanan işlemi onaylar, ardından aileyi onaylanan bir temizlik işlemiyle siler. Her senaryo yeni bir bağlantıda ailesine ait satır kalmadığını doğrular.
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/refresh-token.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/refresh-token.tr.json).

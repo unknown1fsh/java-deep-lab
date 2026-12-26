@@ -433,6 +433,21 @@ NEW-04 shows that PostgreSQL does not index the child side of a foreign key. Fly
 
 See the [definition](../backend/src/main/resources/laboratories/labs/fk-index.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/fk-index.tr.json).
 
+## Refresh Token Rotation Lab (Security)
+
+SEC-01 uses the isolated `lab_sec_refresh_token` table from Flyway V16. Responses and traces show masked token prefixes.
+
+| Experiment | Observed behavior |
+| --- | --- |
+| `rotation` | T1 and T2 become ROTATED, and T3 is ACTIVE. T3 links through T2 to T1. |
+| `reuse-detection` | Replaying T1 revokes both family rows. T2 is rejected as REVOKED. |
+| `expired` | T1 yields EXPIRED and remains the only row, with status ACTIVE. |
+| `concurrent-rotation` | C waits for B to commit. B updates one row, and C updates zero after PostgreSQL rechecks ACTIVE. The winner’s child stays active. |
+
+The first three scenarios roll back. The race commits the seed and winner and then deletes its family in a committed cleanup. Every scenario checks on a fresh connection that zero rows remain for its family.
+
+See the [definition](../backend/src/main/resources/laboratories/labs/refresh-token.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/refresh-token.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
