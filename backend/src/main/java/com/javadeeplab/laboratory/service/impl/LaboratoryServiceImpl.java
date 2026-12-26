@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -38,6 +39,8 @@ public class LaboratoryServiceImpl implements LaboratoryService {
 
     private static final String CATALOG = "classpath:laboratories/catalog.json";
     private static final String LABS = "classpath:laboratories/labs/*.json";
+    /** Labs that exist only when a local-only property switches them on (never on the live demo). */
+    static final String UNSAFE_LAB_ID = "unsafe-lab";
 
     private final LaboratoryCatalog catalog;
     private final LaboratoryCatalog turkishCatalog;
@@ -46,17 +49,30 @@ public class LaboratoryServiceImpl implements LaboratoryService {
     private final Map<String, LaboratoryResetHandler> resetHandlers;
 
     @Autowired
-    public LaboratoryServiceImpl(ObjectMapper objectMapper, List<LaboratoryResetHandler> resetHandlers)
+    public LaboratoryServiceImpl(
+            ObjectMapper objectMapper,
+            List<LaboratoryResetHandler> resetHandlers,
+            @Value("${lab.unsafe-lab.enabled:false}") boolean unsafeLabEnabled)
             throws IOException {
-        this(objectMapper, resetHandlers, new PathMatchingResourcePatternResolver());
+        this(objectMapper, resetHandlers, new PathMatchingResourcePatternResolver(), unsafeLabEnabled);
     }
 
+    /** Loads and validates every lab, gated ones included. */
     LaboratoryServiceImpl(
             ObjectMapper objectMapper, List<LaboratoryResetHandler> resetHandlers, ResourcePatternResolver resolver)
             throws IOException {
+        this(objectMapper, resetHandlers, resolver, true);
+    }
+
+    LaboratoryServiceImpl(
+            ObjectMapper objectMapper,
+            List<LaboratoryResetHandler> resetHandlers,
+            ResourcePatternResolver resolver,
+            boolean unsafeLabEnabled)
+            throws IOException {
         JsonNode catalogContent = LaboratoryTranslations.read(objectMapper, resolver.getResource(CATALOG));
-        this.catalog = objectMapper.treeToValue(catalogContent, LaboratoryCatalog.class);
-        this.turkishCatalog = objectMapper.treeToValue(
+        LaboratoryCatalog fullCatalog = objectMapper.treeToValue(catalogContent, LaboratoryCatalog.class);
+        LaboratoryCatalog fullTurkishCatalog = objectMapper.treeToValue(
                 translate(
                         objectMapper, resolver, catalogContent, "catalog.tr.json", LaboratoryTranslations.CATALOG_TEXT),
                 LaboratoryCatalog.class);
@@ -77,11 +93,46 @@ public class LaboratoryServiceImpl implements LaboratoryService {
                             translate(objectMapper, resolver, content, layer, LaboratoryTranslations.LAB_TEXT),
                             LaboratoryDefinition.class));
         }
+        validateCatalogReferences(fullCatalog, loaded);
+        Set<String> hidden = unsafeLabEnabled ? Set.of() : Set.of(UNSAFE_LAB_ID);
+        this.catalog = withoutLaboratories(fullCatalog, hidden);
+        this.turkishCatalog = withoutLaboratories(fullTurkishCatalog, hidden);
+        loaded.keySet().removeAll(hidden);
+        translated.keySet().removeAll(hidden);
         this.laboratories = Map.copyOf(loaded);
         this.turkishLaboratories = Map.copyOf(translated);
         this.resetHandlers = resetHandlers.stream()
                 .collect(Collectors.toUnmodifiableMap(LaboratoryResetHandler::laboratoryId, Function.identity()));
-        validateCatalogReferences();
+    }
+
+    /** Drops hidden labs, and any module that only pointed at hidden labs, from the catalog. */
+    static LaboratoryCatalog withoutLaboratories(LaboratoryCatalog catalog, Set<String> hidden) {
+        if (hidden.isEmpty()) {
+            return catalog;
+        }
+        List<LaboratoryCatalog.ModuleGroup> groups = catalog.groups().stream()
+                .map(group -> new LaboratoryCatalog.ModuleGroup(
+                        group.id(),
+                        group.title(),
+                        group.modules().stream()
+                                .filter(module -> module.laboratoryIds() == null
+                                        || module.laboratoryIds().isEmpty()
+                                        || !hidden.containsAll(module.laboratoryIds()))
+                                .map(module -> module.laboratoryIds() == null
+                                        ? module
+                                        : new LaboratoryCatalog.Module(
+                                                module.id(),
+                                                module.title(),
+                                                module.icon(),
+                                                module.phase(),
+                                                module.status(),
+                                                module.description(),
+                                                module.laboratoryIds().stream()
+                                                        .filter(id -> !hidden.contains(id))
+                                                        .toList()))
+                                .toList()))
+                .toList();
+        return new LaboratoryCatalog(catalog.version(), groups);
     }
 
     private static JsonNode translate(
@@ -150,7 +201,8 @@ public class LaboratoryServiceImpl implements LaboratoryService {
         }
     }
 
-    private void validateCatalogReferences() {
+    private static void validateCatalogReferences(
+            LaboratoryCatalog catalog, Map<String, LaboratoryDefinition> laboratories) {
         catalog.groups()
                 .forEach(group -> group.modules().forEach(module -> {
                     if (module.laboratoryIds() == null) {

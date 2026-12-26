@@ -1,0 +1,209 @@
+{
+  "id": "unsafe-lab",
+  "title": "OWASP Unsafe Lab",
+  "category": "Security",
+  "difficulty": "Advanced",
+  "status": "AVAILABLE",
+  "description": "Run four OWASP flaws next to their fix on fake rows: string-built SQL, an id-only lookup, entity binding and an unchecked file path. Local unsafe-lab profile only; the live demo has no such endpoint.",
+  "prerequisites": [
+    "JDBC and SQL basics",
+    "Jackson data binding",
+    "Java NIO paths"
+  ],
+  "learningObjectives": [
+    "Explain why concatenated SQL turns input into code and how a bound parameter keeps it data.",
+    "Show that a record id is not an authorization check.",
+    "Bind requests into allow-list DTOs instead of entities.",
+    "Normalize a path and check that it stays inside its base folder."
+  ],
+  "theoryContent": [
+    {
+      "title": "Data must stay data",
+      "body": "SQL injection and path traversal share one cause: input is interpreted as structure. A bound parameter and a normalized, contained path keep input as plain data."
+    },
+    {
+      "title": "Authorization belongs to the query",
+      "body": "IDOR and mass assignment trust the client to name only what it may touch. The owner check and the DTO allow-list move that decision back to the server."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "sqli",
+      "title": "sqli: string-built SQL leaks every row, a PreparedStatement leaks none",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Search one username with the fixed input nobody' OR '1'='1, built into the SQL text and then bound as a parameter.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Search one username with the fixed input nobody' OR '1'='1, built into the SQL text and then bound as a parameter.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/unsafe/sqli",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The concatenated query returns all three seeded rows. The PreparedStatement returns none.",
+        "why": "The quote in the input closes the string literal, so OR '1'='1' becomes part of the WHERE clause.",
+        "underTheHood": "Both queries run in a read-only transaction that is rolled back. The bound value reaches PostgreSQL as a parameter, never as SQL text.",
+        "alternative": "Compare the SQL text in the calculations with the PreparedStatement version in the source panel.",
+        "productionRisk": "One concatenated query can expose or change a whole table.",
+        "interviewAngle": "Why does escaping quotes by hand not replace parameter binding?"
+      }
+    },
+    {
+      "id": "idor",
+      "title": "idor: an order id alone is not authorization",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Alice asks for Bob's order by its id, once with an id-only lookup and once with an owner check.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Alice asks for Bob's order by its id, once with an id-only lookup and once with an owner check.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/unsafe/idor",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The id-only lookup returns Bob's order to Alice. The owner check returns no row, which the API reports as 404.",
+        "why": "Ids are easy to guess or enumerate, so knowing one proves nothing about ownership.",
+        "underTheHood": "The safe query adds AND owner = ? with the authenticated user, so the database filters what the user may see.",
+        "alternative": "Compare the two row counts in the calculations.",
+        "productionRisk": "Every guessable id becomes a data leak.",
+        "interviewAngle": "Why return 404 instead of 403 for another user's record?"
+      }
+    },
+    {
+      "id": "mass-assignment",
+      "title": "mass-assignment: binding a request into an entity grants ADMIN",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Bind the sign-up body {\"username\":\"mallory\",\"role\":\"ADMIN\"} into an entity-like class and into an allow-list record.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Bind the sign-up body {\"username\":\"mallory\",\"role\":\"ADMIN\"} into an entity-like class and into an allow-list record.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/unsafe/mass-assignment",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The entity binding sets role to ADMIN. The record keeps only the username, so the account gets the default USER role.",
+        "why": "Jackson sets every matching field it finds. The client chose the role.",
+        "underTheHood": "Jackson 3 ignores unknown properties by default, so the record silently drops role while the entity accepts it.",
+        "alternative": "Compare the role calculations for the two bindings.",
+        "productionRisk": "Any writable field, such as role, owner or price, can be set by the client.",
+        "interviewAngle": "When would you rather reject unknown properties than ignore them?"
+      }
+    },
+    {
+      "id": "path-traversal",
+      "title": "path-traversal: ../ escapes the base folder unless the path is normalized",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Request ../secret.txt inside a fresh temporary folder, once with a plain resolve and once with normalize and a startsWith check.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Request ../secret.txt inside a fresh temporary folder, once with a plain resolve and once with normalize and a startsWith check.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/unsafe/path-traversal",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The plain resolve reads the secret file outside the public folder. The safe version rejects the request.",
+        "why": "../ moves up one folder, and resolve keeps it as written.",
+        "underTheHood": "normalize removes the .. segment, and startsWith(base) checks that the result is still inside the public folder. The folder is deleted after the request, and the file content is never returned.",
+        "alternative": "Compare the bytes read and the containment check in the calculations.",
+        "productionRisk": "Attackers can read configuration files, keys or other users' uploads.",
+        "interviewAngle": "Why should the check run after normalize and not before?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment runs the unsafe and the safe version with a fixed attack input chosen by the lab. Queries run read-only and are rolled back; the temporary folder is deleted. A matrix and checked calculations compare both versions.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.unsafe.controller.UnsafeLabController",
+    "com.javadeeplab.security.unsafe.model.UnsafeExperiment",
+    "com.javadeeplab.security.unsafe.dto.UnsafeLabResult",
+    "com.javadeeplab.security.unsafe.service.UnsafeLabService",
+    "com.javadeeplab.security.unsafe.service.impl.UnsafeLabServiceImpl",
+    "com.javadeeplab.security.unsafe.service.impl.UnsafeExperimentRunner",
+    "com.javadeeplab.security.unsafe.service.impl.UnsafeLabStore",
+    "com.javadeeplab.security.unsafe.config.UnsafeLabProfileGuard"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does a PreparedStatement stop SQL injection?",
+      "answer": "The SQL text is fixed before the value arrives. The database receives the value as a parameter and never parses it as SQL.",
+      "followUps": [
+        "Which parts of a query, such as a column name in ORDER BY, cannot be bound as parameters?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Fix the order lookup",
+      "description": "Rewrite the id-only order query so another user's order is never returned.",
+      "hint": "The authenticated user belongs in the WHERE clause.",
+      "solution": "SELECT item FROM lab_sec_unsafe_order WHERE id = ? AND owner = ?, with the owner taken from the authenticated principal."
+    }
+  ],
+  "estimatedDuration": "20 min",
+  "completionCriteria": [
+    "Explain each unsafe and safe pair using the matrix and checked calculations."
+  ],
+  "resettable": false
+}

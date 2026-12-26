@@ -277,6 +277,17 @@
           "laboratoryIds": [
             "rate-limit"
           ]
+        },
+        {
+          "id": "sec-unsafe-lab",
+          "title": "OWASP Unsafe Lab",
+          "icon": "shield",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Run SQL injection, IDOR, mass assignment and path traversal next to their fix, local unsafe-lab profile only",
+          "laboratoryIds": [
+            "unsafe-lab"
+          ]
         }
       ]
     },
