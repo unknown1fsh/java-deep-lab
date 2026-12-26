@@ -1,0 +1,9 @@
+# SEC-07: local and isolated use only. KeycloakLabProfileGuard rejects public-demo and prod.
+lab:
+  keycloak:
+    enabled: true
+    issuer-uri: http://localhost:8180/realms/java-deep-lab
+    spa-client-id: jdl-spa
+    service-client-id: jdl-lab-service
+    # This fallback is a fake development credential for the imported realm.
+    client-secret: ${KEYCLOAK_LAB_CLIENT_SECRET:fake-dev-keycloak-lab-secret}

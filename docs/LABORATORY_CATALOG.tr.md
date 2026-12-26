@@ -643,3 +643,19 @@ Saldırı girdisi lab'in seçtiği sabit bir değerdir. Sorgular sahte `lab_sec_
 | `path-traversal` | `base.resolve("../secret.txt")` public klasörünün dışındaki bir dosyayı okur. Normalize edip `startsWith(base)` denetlemek bunu reddeder. |
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/unsafe-lab.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/unsafe-lab.tr.json).
+
+## OAuth2 ve OpenID Connect (Security)
+
+SEC-07 yerel bir Keycloak realm’iyle çalışır. [Yerel kurulum adımlarını](../docker/keycloak/README.md)
+izleyin ve backend’i `--spring.profiles.active=education,keycloak` ile başlatın. Canlı demoda lab
+katalogda görünmez ve uç nokta 404 döner. Lab `public-demo` veya `prod` ile etkinleştirilirse
+uygulama başlamaz.
+
+| Deney | Gözlem |
+|---|---|
+| `discovery` | Sağlayıcı üstverisini, JWKS adresini, yetki akışlarını ve PKCE yöntemlerini yayımlar. |
+| `client-credentials` | Lab, RS256 hizmet jetonunu sağlayıcının JWKS anahtarlarıyla doğrular ve maskelenmiş jetonu gösterir. |
+| `role-mapping` | Spring, iki sahte yerel kullanıcı için yönetici ve görüntüleyici rollerini değerlendirir. |
+| `pkce` | Çevrimdışı S256 denetimi RFC 7636 sonucunu yeniden üretir ve yeni verifier değerinin biçimini doğrular. |
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/oidc.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/oidc.tr.json).

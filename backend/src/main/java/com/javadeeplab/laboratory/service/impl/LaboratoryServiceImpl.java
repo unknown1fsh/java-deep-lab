@@ -39,8 +39,6 @@ public class LaboratoryServiceImpl implements LaboratoryService {
 
     private static final String CATALOG = "classpath:laboratories/catalog.json";
     private static final String LABS = "classpath:laboratories/labs/*.json";
-    /** Labs that exist only when a local-only property switches them on (never on the live demo). */
-    static final String UNSAFE_LAB_ID = "unsafe-lab";
 
     private final LaboratoryCatalog catalog;
     private final LaboratoryCatalog turkishCatalog;
@@ -52,23 +50,28 @@ public class LaboratoryServiceImpl implements LaboratoryService {
     public LaboratoryServiceImpl(
             ObjectMapper objectMapper,
             List<LaboratoryResetHandler> resetHandlers,
-            @Value("${lab.unsafe-lab.enabled:false}") boolean unsafeLabEnabled)
+            @Value("${lab.unsafe-lab.enabled:false}") boolean unsafeLabEnabled,
+            @Value("${lab.keycloak.enabled:false}") boolean keycloakEnabled)
             throws IOException {
-        this(objectMapper, resetHandlers, new PathMatchingResourcePatternResolver(), unsafeLabEnabled);
+        this(
+                objectMapper,
+                resetHandlers,
+                new PathMatchingResourcePatternResolver(),
+                Map.of("unsafe-lab", unsafeLabEnabled, "oidc", keycloakEnabled));
     }
 
     /** Loads and validates every lab, gated ones included. */
     LaboratoryServiceImpl(
             ObjectMapper objectMapper, List<LaboratoryResetHandler> resetHandlers, ResourcePatternResolver resolver)
             throws IOException {
-        this(objectMapper, resetHandlers, resolver, true);
+        this(objectMapper, resetHandlers, resolver, Map.of());
     }
 
-    LaboratoryServiceImpl(
+    private LaboratoryServiceImpl(
             ObjectMapper objectMapper,
             List<LaboratoryResetHandler> resetHandlers,
             ResourcePatternResolver resolver,
-            boolean unsafeLabEnabled)
+            Map<String, Boolean> labGates)
             throws IOException {
         JsonNode catalogContent = LaboratoryTranslations.read(objectMapper, resolver.getResource(CATALOG));
         LaboratoryCatalog fullCatalog = objectMapper.treeToValue(catalogContent, LaboratoryCatalog.class);
@@ -94,7 +97,10 @@ public class LaboratoryServiceImpl implements LaboratoryService {
                             LaboratoryDefinition.class));
         }
         validateCatalogReferences(fullCatalog, loaded);
-        Set<String> hidden = unsafeLabEnabled ? Set.of() : Set.of(UNSAFE_LAB_ID);
+        Set<String> hidden = labGates.entrySet().stream()
+                .filter(entry -> !entry.getValue())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toUnmodifiableSet());
         this.catalog = withoutLaboratories(fullCatalog, hidden);
         this.turkishCatalog = withoutLaboratories(fullTurkishCatalog, hidden);
         loaded.keySet().removeAll(hidden);
