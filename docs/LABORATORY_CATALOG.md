@@ -503,6 +503,21 @@ SEC-05 runs four experiments with fresh in-memory state and a fixed clock. The t
 
 See the [definition](../backend/src/main/resources/laboratories/labs/rate-limit.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/rate-limit.tr.json).
 
+## OWASP Unsafe Lab (Security)
+
+SEC-06 runs four OWASP flaws next to their fix. It exists only when the `unsafe-lab` profile sets `lab.unsafe-lab.enabled=true`, for example `--spring.profiles.active=education,unsafe-lab` on a local machine. The live demo runs `public-demo`, so the endpoint returns 404 and the lab is not in the catalog. The app refuses to start if `unsafe-lab` is combined with `public-demo` or `prod`.
+
+The attack input is a fixed constant chosen by the lab. Queries run in read-only transactions on fake `lab_sec_unsafe_*` rows and are rolled back. The path traversal folder is temporary and deleted after each request.
+
+| Experiment | Observed behavior |
+| --- | --- |
+| `sqli` | The concatenated query with `nobody' OR '1'='1` returns all three seeded rows. The PreparedStatement returns none. |
+| `idor` | An id-only lookup returns Bob's order to Alice. The owner check returns no row, reported as 404. |
+| `mass-assignment` | Binding `{"username":"mallory","role":"ADMIN"}` into an entity sets role ADMIN. The allow-list record keeps USER. Jackson 3 ignores unknown properties by default. |
+| `path-traversal` | `base.resolve("../secret.txt")` reads a file outside the public folder. Normalizing and checking `startsWith(base)` rejects it. |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/unsafe-lab.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/unsafe-lab.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

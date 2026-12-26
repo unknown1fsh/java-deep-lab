@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- The OWASP Unsafe Lab (SEC-06, #156) runs SQL injection, IDOR, mass assignment and path traversal next to their fix, on fake `lab_sec_unsafe_*` rows (Flyway V18) in read-only, rolled-back transactions. It is enabled only by the local `unsafe-lab` profile: the live demo has no endpoint and no catalog entry, and the app refuses to start if `unsafe-lab` is combined with `public-demo` or `prod`.
 - The Brute-force and Rate Limiting lab (SEC-05, #154) uses a fake clock to demonstrate account lockout, token-bucket refill with HTTP 429 and Retry-After, per-IP limits, and Spring Security's handling of unknown users. Each experiment runs in memory and records a decision matrix and checked calculations.
 
 - The Security Scenario Playground (SEC-04, #152) compares twenty expected and observed JWT, BCrypt, URL matching, firewall, CORS and CSRF decisions using real components in memory. Each experiment records a decision matrix and five checked calculations.

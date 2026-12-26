@@ -628,3 +628,18 @@ SEC-05, bellekte yeni durum ve sabit bir saatle dört deney çalıştırır. İz
 | `user-enumeration` | DAO sağlayıcısı hem yanlış parola hem de bilinmeyen kullanıcı için BadCredentialsException üretir ve PasswordEncoder.matches metodunu bir kez çağırır. |
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/rate-limit.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/rate-limit.tr.json).
+
+## OWASP Güvensiz Lab (Security)
+
+SEC-06, dört OWASP açığını düzeltmeleriyle yan yana çalıştırır. Lab yalnızca `unsafe-lab` profili `lab.unsafe-lab.enabled=true` ayarladığında vardır; örneğin yerel makinede `--spring.profiles.active=education,unsafe-lab`. Canlı demo `public-demo` ile çalıştığı için uç nokta 404 döner ve lab katalogda görünmez. `unsafe-lab`, `public-demo` ya da `prod` ile birlikte açılırsa uygulama başlamaz.
+
+Saldırı girdisi lab'in seçtiği sabit bir değerdir. Sorgular sahte `lab_sec_unsafe_*` satırlarında salt okunur transaction içinde çalışır ve geri alınır. Path traversal klasörü geçicidir ve her istekten sonra silinir.
+
+| Deney | Gözlemlenen davranış |
+| --- | --- |
+| `sqli` | `nobody' OR '1'='1` ile birleştirilmiş sorgu tohumlanmış üç satırın hepsini döndürür. PreparedStatement hiçbirini döndürmez. |
+| `idor` | Yalnızca id ile arama Bob'un siparişini Alice'e döndürür. Sahip denetimi hiçbir satır döndürmez ve 404 olarak bildirilir. |
+| `mass-assignment` | `{"username":"mallory","role":"ADMIN"}` gövdesini varlığa bağlamak rolü ADMIN yapar. İzin listeli record USER rolünü korur. Jackson 3 bilinmeyen özellikleri varsayılan olarak yok sayar. |
+| `path-traversal` | `base.resolve("../secret.txt")` public klasörünün dışındaki bir dosyayı okur. Normalize edip `startsWith(base)` denetlemek bunu reddeder. |
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/unsafe-lab.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/unsafe-lab.tr.json).

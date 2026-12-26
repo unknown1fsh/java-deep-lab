@@ -1,0 +1,5 @@
+# SEC-06: enables the OWASP unsafe lab. Local and isolated use only.
+# UnsafeLabProfileGuard refuses to start if this is combined with public-demo or prod.
+lab:
+  unsafe-lab:
+    enabled: true
