@@ -448,6 +448,20 @@ The first three scenarios roll back. The race commits the seed and winner and th
 
 See the [definition](../backend/src/main/resources/laboratories/labs/refresh-token.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/refresh-token.tr.json).
 
+## Permission Matrix Lab (Security)
+
+SEC-02 is a read-only role/permission matrix built from the real `role`, `permission` and `role_permission` rows and the real `@PreAuthorize` rules. It writes no row and adds no migration; only role and permission codes are read, never users.
+
+| Experiment | Observed behavior |
+| --- | --- |
+| `role-permissions` | 8 roles × 14 permissions, 47 true cells. SUPER_ADMIN has all 14 permissions; GUEST has only PRODUCT_READ. |
+| `endpoint-access` | The 9 real `@PreAuthorize` endpoints × 8 roles. MANAGER may call every endpoint except `DELETE /api/v1/products/{id}`; the reset endpoint is granted by `ROLE_` authority. |
+| `role-vs-authority` | For ADMIN, `hasRole('ADMIN')` and `hasAuthority('ROLE_ADMIN')` are true and `hasAuthority('ADMIN')` is false; for GUEST all four expressions are false. |
+
+Every experiment records two `OBSERVED` notes: the observed matrix in `data.matrix` (`title`, `rowHeader`, `columns`, `rows` of boolean cells) and the checked facts in `data.calculations`. Every value is computed at runtime with Spring Security's `DefaultMethodSecurityExpressionHandler` for the real JWT authorities; no controller method is invoked. Each request verifies that zero rows changed.
+
+See the [definition](../backend/src/main/resources/laboratories/labs/permission-matrix.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/permission-matrix.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

@@ -14,6 +14,7 @@ import {
   MemoryStick,
   MousePointerClick,
   Network,
+  Table2,
   Workflow,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -29,6 +30,7 @@ import { DroppedEventsNotice } from './DroppedEventsNotice'
 import { EventInspector } from './EventInspector'
 import { ExecutionGraph } from './ExecutionGraph'
 import { LifecycleView } from './LifecycleView'
+import { MatrixView } from './MatrixView'
 import { MemoryView } from './MemoryView'
 import { MentorPanel } from './MentorPanel'
 import { PipelineView } from './PipelineView'
@@ -62,7 +64,7 @@ export function LabPage() {
   const { sessionId } = useOutletContext<{ sessionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: lab, isLoading, isError, error } = useLaboratory(labId)
-  // null until the user picks a tab: labs with a bucket, pipeline, threads, bean graph, lifecycle, memory, or calculation view open on it, the rest on the inspector.
+  // null until the user picks a tab: labs with a bucket, pipeline, threads, bean graph, lifecycle, memory, matrix, or calculation view open on it, the rest on the inspector.
   const [tab, setTab] = useState<string | null>(null)
   const { traces, trace, visible, index, current } = useSelectedTrace()
 
@@ -81,6 +83,7 @@ export function LabPage() {
   const hasLifecycle = lab.visualizations?.includes('lifecycle-view') ?? false
   const hasMemory = lab.visualizations?.includes('memory-view') ?? false
   const hasCalc = lab.visualizations?.includes('calculation-view') ?? false
+  const hasMatrix = lab.visualizations?.includes('matrix-view') ?? false
   // A failed panel retries by itself when the user picks another trace or event.
   const resetKeys = [trace?.traceId, current?.id] as const
   const context = { labId, scenarioId: scenario?.id, traceId: trace?.traceId, eventId: current?.id }
@@ -103,6 +106,7 @@ export function LabPage() {
       | 'lifecycle'
       | 'memory'
       | 'calc'
+      | 'matrix'
       | 'inspector'
       | 'sql'
       | 'source'
@@ -164,9 +168,11 @@ export function LabPage() {
                         ? 'lifecycle'
                         : hasMemory
                           ? 'memory'
-                          : hasCalc
-                            ? 'calc'
-                            : 'inspector')
+                          : hasMatrix
+                            ? 'matrix'
+                            : hasCalc
+                              ? 'calc'
+                              : 'inspector')
             }
             onChange={setTab}
             items={[
@@ -258,6 +264,19 @@ export function LabPage() {
                         </>
                       ),
                       content: guard(p('calc'), <CalculationView events={visible} index={index} />),
+                    },
+                  ]
+                : []),
+              ...(hasMatrix
+                ? [
+                    {
+                      id: 'matrix',
+                      label: (
+                        <>
+                          <Table2 /> {t('lab.tabs.matrix')}
+                        </>
+                      ),
+                      content: guard(p('matrix'), <MatrixView events={visible} index={index} />),
                     },
                   ]
                 : []),

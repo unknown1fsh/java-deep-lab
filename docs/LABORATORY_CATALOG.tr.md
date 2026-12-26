@@ -573,3 +573,17 @@ SEC-01, Flyway V16 ile oluşturulan yalıtılmış `lab_sec_refresh_token` tablo
 İlk üç senaryo işlemi geri alır. Yarış, başlangıç kaydını ve kazanan işlemi onaylar, ardından aileyi onaylanan bir temizlik işlemiyle siler. Her senaryo yeni bir bağlantıda ailesine ait satır kalmadığını doğrular.
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/refresh-token.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/refresh-token.tr.json).
+
+## İzin Matrisi Labı (Security)
+
+SEC-02, gerçek `role`, `permission` ve `role_permission` satırlarından ve gerçek `@PreAuthorize` kurallarından oluşturulan salt okunur bir rol/yetki matrisidir. Hiçbir satır yazmaz ve yeni migration eklemez; yalnızca rol ve yetki kodlarını okur, kullanıcıları asla okumaz.
+
+| Deney | Gözlemlenen davranış |
+| --- | --- |
+| `role-permissions` | 8 rol × 14 yetki, 47 true hücre. SUPER_ADMIN 14 yetkinin tamamına sahiptir; GUEST yalnızca PRODUCT_READ yetkisine sahiptir. |
+| `endpoint-access` | 9 gerçek `@PreAuthorize` uç noktası × 8 rol. MANAGER, `DELETE /api/v1/products/{id}` dışındaki tüm uç noktaları çağırabilir; reset uç noktası `ROLE_` yetkisiyle verilir. |
+| `role-vs-authority` | ADMIN için `hasRole('ADMIN')` ve `hasAuthority('ROLE_ADMIN')` true, `hasAuthority('ADMIN')` false olur; GUEST için dört ifade de false olur. |
+
+Her deney iki GÖZLEMLENEN not kaydeder: gözlemlenen matris `data.matrix` içinde (`title`, `rowHeader`, `columns` ve boolean hücreli `rows`), denetlenen olgular ise `data.calculations` içinde. Tüm değerler Spring Security'nin `DefaultMethodSecurityExpressionHandler` sınıfıyla gerçek JWT yetkileri için çalışma zamanında hesaplanır; hiçbir controller metodu çağrılmaz. Her istek sıfır satırın değiştiğini doğrular.
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/permission-matrix.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/permission-matrix.tr.json).

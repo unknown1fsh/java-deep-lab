@@ -18,7 +18,8 @@
       "pipeline": "Pipeline",
       "threads": "Thread'ler",
       "beans": "Bean'ler",
-      "lifecycle": "Yaşam döngüsü"
+      "lifecycle": "Yaşam döngüsü",
+      "matrix": "Matris"
     },
     "panels": {
       "scenarios": "Senaryolar",
@@ -39,7 +40,8 @@
       "pipeline": "Pipeline görünümü",
       "threads": "Thread görünümü",
       "beans": "Bean grafiği",
-      "lifecycle": "Varlık yaşam döngüsü"
+      "lifecycle": "Varlık yaşam döngüsü",
+      "matrix": "Yetki matrisi"
     }
   },
   "dropped": {
@@ -414,5 +416,13 @@
     "id": "ID",
     "nullId": "null",
     "legend": "Vurgulanan düğüm varlığın güncel JPA durumunu gösterir. Adımlar EntityManager işlemleri çalıştıkça yürütme sırasıyla birikir."
+  },
+  "matrix": {
+    "label": "Yetki matrisi",
+    "emptyTitle": "Henüz yetki matrisi yok",
+    "emptyBody": "Bir senaryo çalıştır: her yetkilendirme kontrolü rol-yetki veya rol-endpoint matrisini kaydeder.",
+    "allowed": "İzinli",
+    "denied": "Reddedildi",
+    "legend": "Her hücre, ilgili satırdaki rolün o sütundaki yetkiye veya endpoint erişimine sahip olup olmadığını gösterir."
   }
 }

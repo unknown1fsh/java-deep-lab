@@ -233,6 +233,17 @@
           "laboratoryIds": [
             "refresh-token"
           ]
+        },
+        {
+          "id": "sec-permission-matrix",
+          "title": "Permission Matrix",
+          "icon": "key-round",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Read the real roles, permissions and @PreAuthorize rules as a matrix without writing any data",
+          "laboratoryIds": [
+            "permission-matrix"
+          ]
         }
       ]
     },
