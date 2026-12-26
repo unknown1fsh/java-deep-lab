@@ -18,7 +18,8 @@
       "pipeline": "Pipeline",
       "threads": "Threads",
       "beans": "Beans",
-      "lifecycle": "Lifecycle"
+      "lifecycle": "Lifecycle",
+      "matrix": "Matrix"
     },
     "panels": {
       "scenarios": "Scenarios",
@@ -39,7 +40,8 @@
       "pipeline": "Pipeline",
       "threads": "Threads",
       "beans": "Bean graph",
-      "lifecycle": "Entity lifecycle"
+      "lifecycle": "Entity lifecycle",
+      "matrix": "Permission matrix"
     }
   },
   "dropped": {
@@ -414,5 +416,13 @@
     "id": "ID",
     "nullId": "null",
     "legend": "The highlighted node shows the entity's current JPA state. Steps accumulate in execution order as EntityManager operations run."
+  },
+  "matrix": {
+    "label": "Permission matrix",
+    "emptyTitle": "No permission matrix yet",
+    "emptyBody": "Run a scenario: each authorization check records the role-to-permission or role-to-endpoint matrix.",
+    "allowed": "Allowed",
+    "denied": "Denied",
+    "legend": "Each cell shows whether the role in that row has the permission or endpoint access in that column."
   }
 }

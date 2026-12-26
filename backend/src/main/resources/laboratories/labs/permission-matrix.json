@@ -1,0 +1,188 @@
+{
+  "id": "permission-matrix",
+  "title": "Permission Matrix Lab",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Read the real roles, permissions and @PreAuthorize rules as a matrix without writing a row. role-permissions maps every role code to every permission code, endpoint-access evaluates the real SpEL rules of every protected controller endpoint for each role, and role-vs-authority shows why hasRole('ADMIN') equals hasAuthority('ROLE_ADMIN').",
+  "prerequisites": [
+    "Role-based and permission-based authorization",
+    "Spring Security method security and SpEL expressions"
+  ],
+  "learningObjectives": [
+    "Read the effective permissions of every seeded role from role_permission.",
+    "Explain how @PreAuthorize decides access for each role.",
+    "Distinguish hasRole from hasAuthority and the ROLE_ prefix."
+  ],
+  "theoryContent": [
+    {
+      "title": "Roles, permissions and role_permission",
+      "body": "Flyway V2 seeds eight roles, fourteen permissions and the links between them in role_permission. A role becomes an authority named ROLE_ plus its code and each permission becomes a plain authority, so a JWT carries both kinds of authority."
+    },
+    {
+      "title": "Method security as data",
+      "body": "Every @PreAuthorize expression is SpEL evaluated against the Authentication by Spring Security's DefaultMethodSecurityExpressionHandler. Because the handler only needs an Authentication and a MethodInvocation, the lab can ask it whether a role is granted access without invoking the controller method."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "role-permissions",
+      "title": "role-permissions: read the role × permission matrix from the real tables",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Read every role code, permission code and role_permission link. A cell is true when the role is linked to the permission.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Read every role code, permission code and role_permission link. A cell is true when the role is linked to the permission.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/permission-matrix/role-permissions",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The matrix has 8 role rows and 14 permission columns with 47 true cells. SUPER_ADMIN has all 14 permissions and GUEST has only PRODUCT_READ.",
+        "why": "role_permission is a many-to-many join table: a cell is true exactly when a row links that role to that permission.",
+        "underTheHood": "The lab reads the role, permission and role_permission rows in a read-only transaction that is always rolled back.",
+        "alternative": "Compare with endpoint-access to see how these permissions become access decisions.",
+        "productionRisk": "Granting a broad role such as SUPER_ADMIN silently unlocks every protected endpoint.",
+        "interviewAngle": "Where would you add a new permission and which roles should receive it?"
+      }
+    },
+    {
+      "id": "endpoint-access",
+      "title": "endpoint-access: the real @PreAuthorize rules decide which role reaches which endpoint",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Collect every controller endpoint that carries @PreAuthorize and evaluate its real SpEL expression for each role's JWT authorities.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Collect every controller endpoint that carries @PreAuthorize and evaluate its real SpEL expression for each role's JWT authorities.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/permission-matrix/endpoint-access",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "All 9 @PreAuthorize endpoints are evaluated. DELETE /api/v1/products/{id} is granted to ADMIN and SUPER_ADMIN but not to MANAGER, and the reset endpoint is granted to ADMIN, MANAGER and SUPER_ADMIN by role.",
+        "why": "The Authentication carries ROLE_ plus the role code and every permission code, exactly as the JWT converter builds it, and the real SpEL expression checks those authorities.",
+        "underTheHood": "The lab scans RequestMappingHandlerMapping for methods with @PreAuthorize and evaluates each expression with DefaultMethodSecurityExpressionHandler; no controller method is called.",
+        "alternative": "Call the real endpoint with a manager token to observe the same 403 response.",
+        "productionRisk": "A missing @PreAuthorize on a new endpoint leaves it protected only by the URL rule that requires authentication.",
+        "interviewAngle": "How do you test method security rules without sending HTTP requests?"
+      }
+    },
+    {
+      "id": "role-vs-authority",
+      "title": "role-vs-authority: hasRole('ADMIN') means hasAuthority('ROLE_ADMIN')",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Evaluate hasRole('ADMIN'), hasAuthority('ROLE_ADMIN'), hasAuthority('ADMIN') and hasAuthority('PRODUCT_DELETE') for ADMIN and the lowest-privilege role.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Evaluate hasRole('ADMIN'), hasAuthority('ROLE_ADMIN'), hasAuthority('ADMIN') and hasAuthority('PRODUCT_DELETE') for ADMIN and the lowest-privilege role.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/permission-matrix/role-vs-authority",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "For ADMIN, hasRole('ADMIN') and hasAuthority('ROLE_ADMIN') are both true and hasAuthority('ADMIN') is false. For GUEST the role checks and PRODUCT_DELETE are all false.",
+        "why": "hasRole adds the default ROLE_ prefix before comparing authorities, while hasAuthority compares the exact string. The JWT converter prefixes role codes with ROLE_ and leaves permission codes unchanged.",
+        "underTheHood": "One DefaultMethodSecurityExpressionHandler evaluates all four expressions for the Authentications of both roles.",
+        "alternative": "Replace hasRole('ADMIN') with hasAuthority('ROLE_ADMIN') in a real rule and compare the results.",
+        "productionRisk": "Writing hasAuthority('ADMIN') for a role check denies every user even though the token contains the ADMIN role.",
+        "interviewAngle": "What authority value does hasRole('ADMIN') look for?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment reads real state and records two OBSERVED notes: data.matrix with title, rowHeader, columns and rows of booleans, then data.calculations with the checked facts. role-permissions reads the 8 seeded roles, 14 permissions and 47 role_permission links. endpoint-access evaluates the 9 real @PreAuthorize endpoints for all 8 roles using the JWT converter authorities. role-vs-authority evaluates four fixed expressions for ADMIN and the lowest-privilege role GUEST. Every scenario verifies that zero rows changed.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.permissionmatrix.controller.PermissionMatrixLabController",
+    "com.javadeeplab.security.permissionmatrix.model.PermissionMatrixExperiment",
+    "com.javadeeplab.security.permissionmatrix.dto.PermissionMatrixLabResult",
+    "com.javadeeplab.security.permissionmatrix.service.PermissionMatrixLabService",
+    "com.javadeeplab.security.permissionmatrix.service.impl.PermissionMatrixLabServiceImpl",
+    "com.javadeeplab.security.permissionmatrix.service.impl.PermissionMatrixExperimentRunner",
+    "com.javadeeplab.security.permissionmatrix.service.impl.PermissionMatrixReader",
+    "com.javadeeplab.security.permissionmatrix.service.impl.PreAuthorizeEndpointScanner",
+    "com.javadeeplab.security.permissionmatrix.service.impl.PreAuthorizeEvaluator"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why does hasRole('ADMIN') match hasAuthority('ROLE_ADMIN') but not hasAuthority('ADMIN')?",
+      "answer": "hasRole adds the default ROLE_ prefix before comparing authorities, so it looks for ROLE_ADMIN. hasAuthority compares the exact string given to it, and the JWT converter never issues an authority named ADMIN.",
+      "followUps": [
+        "What changes if the default role prefix is changed?"
+      ]
+    },
+    {
+      "level": "Senior",
+      "type": "OPEN_ENDED",
+      "question": "How can you verify every @PreAuthorize rule against the real roles without making HTTP calls?",
+      "answer": "Read the handler mappings, resolve each @PreAuthorize expression and evaluate it with the real method security expression handler for an Authentication built with the same authorities the JWT converter grants for each role.",
+      "followUps": [
+        "What would make an expression fail to evaluate this way?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the manager row",
+      "description": "Before opening endpoint-access, predict which endpoints MANAGER may call.",
+      "hint": "MANAGER has PRODUCT_READ, PRODUCT_CREATE, PRODUCT_UPDATE and ROLE_MANAGER, but no PRODUCT_DELETE.",
+      "solution": "MANAGER is granted every endpoint except DELETE /api/v1/products/{id}, including POST /api/v1/laboratories/{id}/reset through its ROLE_MANAGER authority."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain why each cell of role-permissions is true or false from role_permission.",
+    "Explain how endpoint-access evaluates the real @PreAuthorize rules and verify zero rows changed.",
+    "State why hasRole('ADMIN') and hasAuthority('ADMIN') differ."
+  ],
+  "resettable": false
+}
