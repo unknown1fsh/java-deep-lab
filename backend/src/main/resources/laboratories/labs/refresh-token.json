@@ -1,0 +1,211 @@
+{
+  "id": "refresh-token",
+  "title": "Refresh Token Rotation Lab",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Follow opaque refresh tokens through rotation, replay detection, expiry and a PostgreSQL row-lock race. Each experiment uses an isolated token family and shows masked tokens, captured SQL and checked outcomes.",
+  "prerequisites": [
+    "JDBC transactions and PostgreSQL READ COMMITTED",
+    "Opaque bearer tokens and SHA-256 digests"
+  ],
+  "learningObjectives": [
+    "Track token lineage and which token remains active.",
+    "Distinguish replay, expiry and a competing update."
+  ],
+  "theoryContent": [
+    {
+      "title": "Token families and rotation",
+      "body": "The lab generates 32 random bytes per token, encodes them as base64url and stores the SHA-256 digest. An active, unexpired token can be rotated into a child in the same family. Replaying a rotated token revokes that family."
+    },
+    {
+      "title": "Conditional updates at READ COMMITTED",
+      "body": "A conditional UPDATE changes an ACTIVE row to ROTATED. PostgreSQL waits for a competing writer and rechecks the predicate after it commits. The two requests can both read ACTIVE, but only one wins the update."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "rotation",
+      "title": "rotation: two rotations leave one active token",
+      "kind": "FIX",
+      "teachingStep": "FIX",
+      "description": "Issue T1 and rotate it into T2, then rotate T2 into T3. Verify the parent links and T1 digest.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Issue T1 and rotate it into T2, then rotate T2 into T3. Verify the parent links and T1 digest.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/refresh-token/rotation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "T1 and T2 are ROTATED. T3 is ACTIVE.",
+        "why": "The conditional update consumes each parent in the same transaction that inserts its child.",
+        "underTheHood": "Inspect the SQL and checked calculation rows before comparing the cleanup count.",
+        "alternative": "Run another scenario to compare its outcome and row counts.",
+        "productionRisk": "Full bearer tokens in logs can be used as credentials.",
+        "interviewAngle": "Which state and transaction observations explain this outcome?"
+      }
+    },
+    {
+      "id": "reuse-detection",
+      "title": "reuse-detection: replaying an already rotated refresh token revokes the whole token family",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Rotate T1 into T2, then replay T1 and try to rotate T2.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Rotate T1 into T2, then replay T1 and try to rotate T2.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/refresh-token/reuse-detection",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The replay updates two rows to REVOKED. T2 yields REVOKED.",
+        "why": "The replay reads ROTATED and revokes every remaining non-revoked row in the family.",
+        "underTheHood": "Inspect the SQL and checked calculation rows before comparing the cleanup count.",
+        "alternative": "Run another scenario to compare its outcome and row counts.",
+        "productionRisk": "Full bearer tokens in logs can be used as credentials.",
+        "interviewAngle": "Which state and transaction observations explain this outcome?"
+      }
+    },
+    {
+      "id": "expired",
+      "title": "expired: an expired active token cannot rotate",
+      "kind": "BREAK",
+      "teachingStep": "BREAK",
+      "description": "Issue T1 with an expiry one minute in the past and attempt rotation.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Issue T1 with an expiry one minute in the past and attempt rotation.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/refresh-token/expired",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The rotation returns EXPIRED. T1 is still ACTIVE and remains the only row.",
+        "why": "The expiry check runs before the conditional status update.",
+        "underTheHood": "Inspect the SQL and checked calculation rows before comparing the cleanup count.",
+        "alternative": "Run another scenario to compare its outcome and row counts.",
+        "productionRisk": "Full bearer tokens in logs can be used as credentials.",
+        "interviewAngle": "Which state and transaction observations explain this outcome?"
+      }
+    },
+    {
+      "id": "concurrent-rotation",
+      "title": "concurrent-rotation: one conditional update wins",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Start two rotations against the same committed token and verify the second UPDATE waits for the first to commit.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Start two rotations against the same committed token and verify the second UPDATE waits for the first to commit.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/refresh-token/concurrent-rotation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "B updates one row. C waits and updates zero rows after B commits.",
+        "why": "READ COMMITTED rechecks the ACTIVE predicate. A zero-row update following an ACTIVE read is treated as a lost race so the winner's child stays active.",
+        "underTheHood": "A third JDBC connection observes pg_blocking_pids before B commits.",
+        "alternative": "Run another scenario to compare its outcome and row counts.",
+        "productionRisk": "Full bearer tokens in logs can be used as credentials.",
+        "interviewAngle": "Which state and transaction observations explain this outcome?"
+      }
+    }
+  ],
+  "expectedBehavior": "The first three scenarios roll back their transaction. The race commits the seed and winner, then deletes the request family in a separate transaction. A fresh connection verifies zero rows remain for the family. The response and trace show token prefixes followed by an ellipsis.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.refreshtoken.controller.RefreshTokenLabController",
+    "com.javadeeplab.security.refreshtoken.model.RefreshTokenExperiment",
+    "com.javadeeplab.security.refreshtoken.dto.RefreshTokenLabResult",
+    "com.javadeeplab.security.refreshtoken.service.RefreshTokenLabService",
+    "com.javadeeplab.security.refreshtoken.service.impl.RefreshTokenLabServiceImpl",
+    "com.javadeeplab.security.refreshtoken.service.impl.RefreshTokenExperimentRunner",
+    "com.javadeeplab.security.refreshtoken.service.impl.RefreshTokenStore",
+    "com.javadeeplab.security.refreshtoken.service.impl.TraceRefreshTokenSqlCapture",
+    "com.javadeeplab.security.refreshtoken.service.impl.RefreshTokenSqlCapture"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How do you distinguish replay from a lost rotation race?",
+      "answer": "A replay reads a row that is already ROTATED. A contender reads ACTIVE but its conditional UPDATE changes zero rows after the winner commits.",
+      "followUps": [
+        "What does PostgreSQL recheck after waiting?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Trace the family after replay",
+      "description": "Predict the result of using T2 after T1 is replayed.",
+      "hint": "The replay UPDATE is keyed by family_id.",
+      "solution": "Both rows become REVOKED. T2 yields REVOKED and creates no child."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Verify the parent chain and hash checks in a successful rotation.",
+    "Explain the observed difference between replay and a competing update and verify zero rows remain."
+  ],
+  "resettable": false
+}

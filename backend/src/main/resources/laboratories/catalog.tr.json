@@ -40,6 +40,8 @@
   "/groups/4/title": "Security",
   "/groups/4/modules/0/title": "Security",
   "/groups/4/modules/0/description": "JWT login, permission tabanlı 401/403 CRUD lab'ında; Security Master Lab planlandı",
+  "/groups/4/modules/1/title": "Refresh Token Rotasyonu",
+  "/groups/4/modules/1/description": "Token rotasyonunu, tekrar kullanımda aile iptalini, süre aşımını ve yarışan PostgreSQL güncellemelerini gözlemleyin",
   "/groups/5/title": "Background & Caching",
   "/groups/5/modules/0/title": "Scheduling",
   "/groups/5/modules/0/description": "Scheduler Control Center",

@@ -96,7 +96,10 @@ public class SecurityConfig {
                                     "/api/v1/labs/spring-core/**",
                                     // Database labs (JPA-*): run against PostgreSQL in a rolled-back transaction,
                                     // nothing stored, no user data.
-                                    "/api/v1/labs/database/**")
+                                    "/api/v1/labs/database/**",
+                                    // Security labs (SEC-*): self-contained lab_sec_* tables, no real credentials, no
+                                    // user data.
+                                    "/api/v1/labs/security/**")
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
                             .permitAll()

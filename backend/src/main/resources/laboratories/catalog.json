@@ -222,6 +222,17 @@
           "laboratoryIds": [
             "product-crud"
           ]
+        },
+        {
+          "id": "sec-refresh-token",
+          "title": "Refresh Token Rotation",
+          "icon": "key-round",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Observe token rotation, family revocation on reuse, expiry and competing PostgreSQL updates",
+          "laboratoryIds": [
+            "refresh-token"
+          ]
         }
       ]
     },
