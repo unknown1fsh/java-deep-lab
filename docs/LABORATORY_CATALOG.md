@@ -462,6 +462,21 @@ Every experiment records two `OBSERVED` notes: the observed matrix in `data.matr
 
 See the [definition](../backend/src/main/resources/laboratories/labs/permission-matrix.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/permission-matrix.tr.json).
 
+## User Administration Lab (Security)
+
+SEC-03 seeds ADMIN, MANAGER and VIEWER in lab-only tables with Flyway V17. Each request seeds its own users under a fresh run ID and records a before matrix, an audit decision for each operation, an after matrix and a checked note.
+
+| Experiment | Observed behavior |
+| --- | --- |
+| `assign-role` | Alice grants MANAGER to Dave. One request is allowed and one audit row is recorded. |
+| `privilege-escalation` | Bob is denied ADMIN grants to himself and Carol, then grants VIEWER to Dave. Three audit rows are recorded. |
+| `last-admin-guard` | Alice revokes Erin's ADMIN and Erin receives LAST_ADMIN when revoking Alice's ADMIN. Two audit rows are recorded and Alice remains ADMIN. |
+| `self-lockout` | Alice receives SELF_LOCKOUT when revoking her own ADMIN. One audit row is recorded and Alice remains ADMIN. |
+
+For the race, two READ COMMITTED transactions lock the run's ADMIN memberships in username order with `SELECT FOR UPDATE`. The observer confirms the second transaction is blocked before the first commits. The second then sees the surviving membership and denies its removal. After rollback or committed cleanup, a freshly borrowed connection verifies zero user and audit rows for the run.
+
+See the [definition](../backend/src/main/resources/laboratories/labs/user-admin.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/user-admin.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
