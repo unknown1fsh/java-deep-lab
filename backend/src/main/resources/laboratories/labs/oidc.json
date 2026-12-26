@@ -1,0 +1,190 @@
+{
+  "id": "oidc",
+  "title": "OAuth2 and OpenID Connect",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Use local Keycloak to discover an issuer, verify a service token and map realm roles. Compute the PKCE S256 challenge offline.",
+  "prerequisites": [
+    "HTTP and basic JWT concepts"
+  ],
+  "learningObjectives": [
+    "Read discovery metadata and verify an RS256 access token against the issuer’s JWKS.",
+    "Evaluate Spring role checks and compute a PKCE challenge."
+  ],
+  "theoryContent": [
+    {
+      "title": "Discovery and public keys",
+      "body": "The issuer publishes metadata and a JWKS. A resource server uses the published public key to verify the signature and checks that the token came from its configured issuer."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "discovery",
+      "title": "discovery: the issuer publishes its endpoints and keys",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Fetch the OIDC discovery document and check the issuer, the JWKS address, and support for client credentials and S256.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Fetch the OIDC discovery document and check the issuer, the JWKS address, and support for client credentials and S256.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/oidc/discovery",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The discovery document advertises the issuer, endpoints and supported flows.",
+        "why": "Clients can get realm configuration from a standard URL.",
+        "underTheHood": "RestClient fetches the realm’s .well-known/openid-configuration document."
+      }
+    },
+    {
+      "id": "client-credentials",
+      "title": "client-credentials: a service token verified through the issuer's JWKS",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Request an access token for the confidential client. Verify the signature and issuer and inspect the client ID, algorithm and masked token.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Request an access token for the confidential client. Verify the signature and issuer and inspect the client ID, algorithm and masked token.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/oidc/client-credentials",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The lab validates the signed service token and shows six characters of it.",
+        "why": "The client authenticates as a service account.",
+        "underTheHood": "NimbusJwtDecoder uses the published JWKS and checks the issuer claim."
+      }
+    },
+    {
+      "id": "role-mapping",
+      "title": "role-mapping: Keycloak realm roles become Spring authorities",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare the admin and viewer role checks for Alice and Bob. The local realm uses the password grant to obtain tokens for these two fake users.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare the admin and viewer role checks for Alice and Bob. The local realm uses the password grant to obtain tokens for these two fake users.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/oidc/role-mapping",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Alice passes the admin check. Bob passes the viewer check.",
+        "why": "Each account holds one of the two realm roles.",
+        "underTheHood": "JwtAuthenticationConverter maps realm_access.roles to ROLE_ authorities. Spring evaluates hasRole against those authorities."
+      }
+    },
+    {
+      "id": "pkce",
+      "title": "pkce: S256 turns the verifier into the challenge",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Reproduce the RFC 7636 Appendix B challenge and check that a fresh verifier satisfies the length and character rules.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Reproduce the RFC 7636 Appendix B challenge and check that a fresh verifier satisfies the length and character rules.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/oidc/pkce",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The published verifier produces the published S256 challenge.",
+        "why": "PKCE ties the code exchange to a verifier held by the client.",
+        "underTheHood": "S256 hashes the ASCII verifier with SHA-256 and encodes the result as unpadded Base64url."
+      }
+    }
+  ],
+  "expectedBehavior": "A matrix shows the observed checks and the final note compares them with their expected values. The three network experiments require the local Keycloak realm.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND",
+    "503 KEYCLOAK_LAB_UNAVAILABLE"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.oidc.controller.OidcLabController",
+    "com.javadeeplab.security.oidc.model.OidcExperiment",
+    "com.javadeeplab.security.oidc.dto.OidcLabResult",
+    "com.javadeeplab.security.oidc.service.OidcLabService",
+    "com.javadeeplab.security.oidc.service.impl.OidcLabServiceImpl",
+    "com.javadeeplab.security.oidc.service.impl.OidcExperimentRunner",
+    "com.javadeeplab.security.oidc.service.impl.KeycloakLabClient",
+    "com.javadeeplab.security.oidc.service.impl.KeycloakRealmRoleConverter",
+    "com.javadeeplab.security.oidc.config.KeycloakLabProfileGuard"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why check the issuer claim after verifying a JWT signature?",
+      "answer": "The signature proves possession of the signing key. The issuer check binds the token to the realm configured for this resource server.",
+      "followUps": [
+        "How does the decoder select a public key from the JWKS?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the Spring role checks",
+      "description": "Predict both hasRole results for Alice and Bob before running role-mapping.",
+      "hint": "Spring applies the ROLE_ prefix, and the converter changes a hyphen to an underscore.",
+      "solution": "Alice has ROLE_LAB_ADMIN and Bob has ROLE_LAB_VIEWER. Exactly one check passes per user."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain the discovery, token, role and PKCE results from the checked calculations."
+  ],
+  "resettable": false
+}

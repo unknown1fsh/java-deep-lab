@@ -518,6 +518,22 @@ The attack input is a fixed constant chosen by the lab. Queries run in read-only
 
 See the [definition](../backend/src/main/resources/laboratories/labs/unsafe-lab.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/unsafe-lab.tr.json).
 
+## OAuth2 and OpenID Connect (Security)
+
+SEC-07 runs against a local Keycloak realm. Follow the [local setup instructions](../docker/keycloak/README.md)
+and start the backend with `--spring.profiles.active=education,keycloak`. The live demo omits the lab
+from its catalog and returns 404 for the endpoint. Startup rejects enabling the lab with `public-demo`
+or `prod`.
+
+| Experiment | Observation |
+|---|---|
+| `discovery` | The issuer publishes its metadata, JWKS address, grant types, and PKCE methods. |
+| `client-credentials` | The lab verifies an RS256 service token against the issuer’s JWKS and displays a masked token. |
+| `role-mapping` | Spring evaluates admin and viewer role checks for two fake local users. |
+| `pkce` | The offline S256 check reproduces the RFC 7636 result and validates a new verifier’s format. |
+
+See the [lab definition](../backend/src/main/resources/laboratories/labs/oidc.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/oidc.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

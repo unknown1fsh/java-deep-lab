@@ -22,6 +22,7 @@ public enum ErrorCode {
     LABORATORY_NOT_RESETTABLE(HttpStatus.BAD_REQUEST, "Laboratory cannot be reset"),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
     REQUEST_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Request too large"),
+    KEYCLOAK_LAB_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Local Keycloak unavailable"),
     PROTECTION_MODE(HttpStatus.SERVICE_UNAVAILABLE, "Temporarily protected"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 

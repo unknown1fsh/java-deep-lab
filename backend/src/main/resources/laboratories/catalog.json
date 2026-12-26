@@ -288,6 +288,17 @@
           "laboratoryIds": [
             "unsafe-lab"
           ]
+        },
+        {
+          "id": "sec-oidc",
+          "title": "OAuth2 and OpenID Connect",
+          "icon": "shield",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Discover issuer metadata, verify service tokens, map realm roles and calculate PKCE with the local Keycloak profile",
+          "laboratoryIds": [
+            "oidc"
+          ]
         }
       ]
     },

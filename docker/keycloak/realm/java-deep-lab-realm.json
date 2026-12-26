@@ -1,0 +1,92 @@
+{
+  "realm": "java-deep-lab",
+  "enabled": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "lab-admin"
+      },
+      {
+        "name": "lab-viewer"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "jdl-spa",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "jdl-lab-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_LAB_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "firstName": "Alice",
+      "lastName": "Lab",
+      "email": "alice@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "lab-admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-dev-alice-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Lab",
+      "email": "bob@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "lab-viewer"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-dev-bob-password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
