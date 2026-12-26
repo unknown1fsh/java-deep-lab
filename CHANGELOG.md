@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Scheduler Control Center (SCH-01) inspects registered jobs and demonstrates cron across daylight saving, periodic triggers, worker starvation, repeating-task failures, and PostgreSQL single-runner locking.
 - The JWKS and signing key rotation lab (SEC-08) observes public RSA fields, rotation overlap, Nimbus cache and rate-limit behavior, and RS256 decoder decisions.
 - The local OAuth2 and OpenID Connect lab (SEC-07, #158) covers discovery, service token verification through JWKS, Spring realm role mapping, and PKCE S256. The Keycloak profile exposes the lab on local machines and is blocked on the live demo and production.
 - The OWASP Unsafe Lab (SEC-06, #156) runs SQL injection, IDOR, mass assignment and path traversal next to their fix, on fake `lab_sec_unsafe_*` rows (Flyway V18) in read-only, rolled-back transactions. It is enabled only by the local `unsafe-lab` profile: the live demo has no endpoint and no catalog entry, and the app refuses to start if `unsafe-lab` is combined with `public-demo` or `prod`.

@@ -101,7 +101,7 @@ public class SecurityConfig {
                                     // user data.
                                     "/api/v1/labs/security/**")
                             .permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**")
+                            .requestMatchers(HttpMethod.GET, "/api/v1/laboratories/**", "/api/v1/labs/scheduling/*")
                             .permitAll()
                             .requestMatchers(
                                     "/v3/api-docs/**",

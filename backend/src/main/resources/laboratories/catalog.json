@@ -322,9 +322,11 @@
           "title": "Scheduling",
           "icon": "clock",
           "phase": 6,
-          "status": "PLANNED",
-          "description": "Scheduler Control Center",
-          "laboratoryIds": []
+          "status": "AVAILABLE",
+          "description": "Inspect scheduled jobs, calculate cron times across daylight saving, and test pool capacity, failures, and single-runner locking.",
+          "laboratoryIds": [
+            "scheduler-control-center"
+          ]
         },
         {
           "id": "async",
