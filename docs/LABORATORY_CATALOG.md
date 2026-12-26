@@ -547,6 +547,21 @@ SEC-08 generates fresh 2048-bit RSA keys in memory. The live catalog runs four e
 
 Keep the overlap at least as long as the maximum token lifetime plus the maximum JWKS cache time. See the [lab definition](../backend/src/main/resources/laboratories/labs/jwks-rotation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/jwks-rotation.tr.json).
 
+## Scheduler Control Center (Background & Caching)
+
+SCH-01 is available through `GET /api/v1/labs/scheduling/{experiment}`. Each scenario reports live observations in a matrix and checks them in the calculations tab.
+
+| Experiment | What to observe |
+|---|---|
+| `registry` | Read the registered methods and trigger types from Spring’s live registry. |
+| `cron` | Follow a weekday schedule across a weekend. Compare Berlin’s missing spring 02:30 and two autumn 02:30 matches with daily runs in UTC. |
+| `rate-vs-delay` | Compare the next times for fixed rate and fixed delay when each run takes three seconds and the period is two seconds. |
+| `thread-pool` | Hold job A and check whether B queues or starts with one and two scheduler workers. |
+| `failure` | Spring repeats the job after an exception. The JDK future completes exceptionally and subsequent runs are suppressed. |
+| `single-runner` | Two PostgreSQL transactions try the same advisory lock. B can acquire it after A commits. |
+
+Spring Boot’s default scheduler pool size is one. When long-running jobs starve others, start by increasing scheduler capacity. Adding `@Async` to every job changes when the scheduler considers the work complete. See the [lab definition](../backend/src/main/resources/laboratories/labs/scheduler-control-center.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/scheduler-control-center.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

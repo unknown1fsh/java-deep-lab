@@ -1,0 +1,271 @@
+{
+  "id": "scheduler-control-center",
+  "title": "Scheduler Control Center",
+  "category": "Background & Caching",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Inspect scheduled jobs in the running application. Measure cron across daylight saving, compare fixed rate with fixed delay, and watch real schedulers handle blocked workers and exceptions. Use a PostgreSQL advisory lock to coordinate two application instances.",
+  "prerequisites": [
+    "Spring beans and @Scheduled",
+    "Threads and transaction boundaries"
+  ],
+  "learningObjectives": [
+    "Inspect the registered tasks and distinguish their trigger types.",
+    "Predict cron and periodic run times from their inputs.",
+    "Diagnose worker starvation and repeating-task failures.",
+    "Coordinate two instances with a transaction-scoped lock."
+  ],
+  "theoryContent": [
+    {
+      "title": "Trigger clocks",
+      "body": "Cron matches calendar fields in a time zone. Fixed rate advances from the previous scheduled time. Fixed delay advances from the previous completion time."
+    },
+    {
+      "title": "Scheduler capacity",
+      "body": "Spring Boot's default scheduler pool size is 1. If a long job starves other scheduled jobs, start by increasing the scheduler pool size. Adding @Async everywhere moves the work to a different executor and changes when the scheduler sees a job as finished."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "registry",
+      "title": "List the application's scheduled jobs",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Read the live registry and identify the trigger type of each scheduled method.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Read the live registry and identify the trigger type of each scheduled method.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/scheduling/registry",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The matrix marks the registered trigger kind for each method.",
+        "why": "Spring registers annotated methods when their beans are initialized.",
+        "underTheHood": "ScheduledTaskHolder exposes the registered tasks. This experiment only reads the registry.",
+        "alternative": "Compare the registry with the public demo profile, which enables a reset job.",
+        "productionRisk": "Profiles can change which jobs are active in production.",
+        "interviewAngle": "How would you verify that a cleanup job is registered?"
+      }
+    },
+    {
+      "id": "cron",
+      "title": "Calculate cron times across daylight saving",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Step through weekday runs and compare daily 02:30 runs in Berlin and UTC.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Step through weekday runs and compare daily 02:30 runs in Berlin and UTC.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/scheduling/cron",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Berlin skips the missing 02:30 in spring and returns both offsets for 02:30 in autumn. UTC keeps one daily 02:30.",
+        "why": "A local clock time can be absent or map to two instants on a transition day.",
+        "underTheHood": "Spring CronExpression computes the next match from each fixed ZonedDateTime, including its offset.",
+        "alternative": "Compare the two Berlin results on the autumn Sunday with the UTC result for that date.",
+        "productionRisk": "A business job tied to local time needs an explicit policy for missing or repeated hours.",
+        "interviewAngle": "How many times can a daily 02:30 cron match on an autumn clock change?"
+      }
+    },
+    {
+      "id": "rate-vs-delay",
+      "title": "Compare fixed rate and fixed delay",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Simulate three-second runs with a two-second period and compare the next scheduled times.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Simulate three-second runs with a two-second period and compare the next scheduled times.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/scheduling/rate-vs-delay",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "After three runs, fixed rate proposes seconds 2, 4 and 6, while fixed delay proposes 5, 10 and 15.",
+        "why": "Rate is anchored to the previous scheduled start. Delay is anchored to completion.",
+        "underTheHood": "The lab advances a SimpleTriggerContext and asks PeriodicTrigger for each next execution.",
+        "alternative": "Compare the next scheduled time with when the single simulated worker is available.",
+        "productionRisk": "A job that runs longer than its period may be due again as soon as it finishes.",
+        "interviewAngle": "Which trigger leaves a rest interval after each completion?"
+      }
+    },
+    {
+      "id": "thread-pool",
+      "title": "Block a one-thread scheduler",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Hold job A and observe whether job B starts in scheduler pools of size one and two.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Hold job A and observe whether job B starts in scheduler pools of size one and two.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/scheduling/thread-pool",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "With one worker, B stays queued while A is held. With two, B starts while A is still held.",
+        "why": "A running job occupies its scheduler worker until it returns.",
+        "underTheHood": "CountDownLatch holds A. The lab checks the real queue or waits for B to signal that it started.",
+        "alternative": "Compare the same workload on the two-worker scheduler.",
+        "productionRisk": "One slow task can delay every other job in a one-worker pool.",
+        "interviewAngle": "Why does increasing scheduler capacity let B start?"
+      }
+    },
+    {
+      "id": "failure",
+      "title": "Throw inside a repeating job",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Throw once and compare Spring’s repeating task with the JDK scheduled executor.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Throw once and compare Spring’s repeating task with the JDK scheduled executor.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/scheduling/failure",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Spring runs the task again. The JDK future completes exceptionally and subsequent runs are suppressed.",
+        "why": "Spring handles the exception for a repeating task and lets it continue. The JDK executor stops the series when the exception escapes.",
+        "underTheHood": "A latch observes Spring’s second run. Future.get observes the JDK exception. The Spring scheduler quietly handles the deliberate failure.",
+        "alternative": "Inspect the JDK future when a periodic job unexpectedly stops.",
+        "productionRisk": "Monitor failed runs even if the schedule recovers on its own.",
+        "interviewAngle": "What does Future.get reveal after a repeating task throws?"
+      }
+    },
+    {
+      "id": "single-runner",
+      "title": "Let one instance run the job",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Try the same PostgreSQL advisory lock from two independent transactions.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Try the same PostgreSQL advisory lock from two independent transactions.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/scheduling/single-runner",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "A acquires the lock. B is told immediately to skip and can acquire it once A commits.",
+        "why": "A transaction-scoped advisory lock is exclusive and PostgreSQL releases it when the transaction ends.",
+        "underTheHood": "Both connections call pg_try_advisory_xact_lock with the same request-specific key. Closing the experiment rolls back open transactions.",
+        "alternative": "Compare B’s first attempt with its retry after A commits.",
+        "productionRisk": "Keep the transaction open for the work it protects and use the same lock key on every instance for the same production job.",
+        "interviewAngle": "What happens to a transaction-scoped lock if its transaction rolls back?"
+      }
+    }
+  ],
+  "expectedBehavior": "The matrix reports live observations. Calculations check trigger types, computed times and scheduler or lock decisions against the expected results.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.background.scheduling.controller.SchedulingLabController",
+    "com.javadeeplab.background.scheduling.model.SchedulingExperiment",
+    "com.javadeeplab.background.scheduling.dto.SchedulingLabResult",
+    "com.javadeeplab.background.scheduling.service.SchedulingLabService",
+    "com.javadeeplab.background.scheduling.service.impl.SchedulingLabServiceImpl",
+    "com.javadeeplab.background.scheduling.service.impl.SchedulingExperimentRunner"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why can one slow scheduled job delay unrelated jobs?",
+      "answer": "With one worker, the scheduler queues other jobs until that worker is free. Extra workers let independent jobs run concurrently.",
+      "followUps": [
+        "How does offloading to @Async change fixed-delay timing?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the next fixed-delay run",
+      "description": "A run starts at second zero and takes three seconds. Predict its next start with a two-second delay.",
+      "hint": "Use the previous completion time.",
+      "solution": "The next start is at second five."
+    }
+  ],
+  "estimatedDuration": "20 min",
+  "completionCriteria": [
+    "Explain the DST outcomes, the pool and failure observations, and when the lock becomes available again."
+  ],
+  "resettable": false
+}

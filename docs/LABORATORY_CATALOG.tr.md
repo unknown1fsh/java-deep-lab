@@ -86,8 +86,8 @@ expected (HTTP status, events that must appear), explanation`.
 | 49 | Spring domain event | Async | 6 | ⬜ |
 | 50 | Transactional event listener | Async | 6 | ⬜ |
 | 51 | Scheduled report | Scheduling | 6 | ⬜ |
-| 52 | Scheduler overlap | Scheduling | 6 | ⬜ |
-| 53 | Distributed scheduler locking | Scheduling | 6 | ⬜ |
+| 52 | Scheduler overlap | Scheduling | 6 | ✅ |
+| 53 | Distributed scheduler locking | Scheduling | 6 | ✅ |
 | 54 | Spring Batch CSV import | Batch | 6 | ⬜ |
 | 55 | Batch failure ve restart | Batch | 6 | ⬜ |
 | 56 | Redis cache hit | Redis | 6 | ⬜ |
@@ -132,7 +132,7 @@ expected (HTTP status, events that must appear), explanation`.
 | 95 | IDOR prevention | Security (unsafe-lab) | 5 | ⬜ |
 | 96 | Secure file upload | Security | 5 | ⬜ |
 | 97 | BigDecimal financial calculation | Java Core | 3 | ⬜ |
-| 98 | Timezone-safe scheduling | Scheduling | 6 | ⬜ |
+| 98 | Timezone-safe scheduling | Scheduling | 6 | ✅ |
 | 99 | Strategy Pattern payment routing | Design Patterns | 8 | ⬜ |
 | 100 | End-to-end order lifecycle | Distributed | 7 | ⬜ |
 
@@ -672,3 +672,18 @@ SEC-08, bellekte yeni 2048 bit RSA anahtarları üretir. Canlı katalog dört de
 | `algorithm-confusion` | Yalnızca RS256'ya izin veren kod çözücü sağlam RS256 jetonunu kabul eder. HS256 jetonunu, imzasız JWT'yi ve içeriği değiştirilmiş jetonu reddeder. |
 
 Geçiş süresini en az azami jeton ömrü ile azami JWKS önbellek süresinin toplamı kadar planlayın. Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/jwks-rotation.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/jwks-rotation.tr.json).
+
+## Görev Zamanlama Merkezi (Arka Plan ve Önbellekleme)
+
+SCH-01 deneylerine `GET /api/v1/labs/scheduling/{experiment}` üzerinden erişebilirsiniz. Her senaryo gözlemleri matriste, sonuçların beklenen değerlerle karşılaştırmasını hesaplamalar sekmesinde gösterir.
+
+| Deney | Gözlem |
+|---|---|
+| `registry` | Zamanlanmış yöntemlerin adlarını ve tetikleyici türlerini Spring’in canlı kaydından okuyun. |
+| `cron` | Hafta içi görevini hafta sonuna denk gelen bir aralıkta izleyin. Berlin’de ilkbaharda atlanan ve sonbaharda iki kez yaşanan 02:30’u UTC’deki günlük çalışmalarla karşılaştırın. |
+| `rate-vs-delay` | İki saniyelik aralık ve üç saniye süren çalışmalarla sabit periyot ve sabit gecikmenin sonraki zamanlarını karşılaştırın. |
+| `thread-pool` | A görevini bekletip bir ve iki iş parçacıklı havuzlarda B’nin kuyruğa girip girmediğini veya başlayıp başlamadığını inceleyin. |
+| `failure` | Spring istisnadan sonra görevi tekrar çalıştırır. JDK Future nesnesi istisnayla tamamlanır ve sonraki çalışmalar durur. |
+| `single-runner` | İki PostgreSQL işlemi aynı danışma kilidini almaya çalışır. B, A işlemini tamamladıktan sonra kilidi alabilir. |
+
+Spring Boot’un varsayılan zamanlayıcı havuzunda bir iş parçacığı vardır. Uzun süren bir görev diğer görevlerin başlamasını engelliyorsa önce havuz kapasitesini artırın. Her göreve `@Async` eklemek, zamanlayıcının görevi ne zaman tamamlanmış saydığını değiştirir. Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/scheduler-control-center.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/scheduler-control-center.tr.json).
