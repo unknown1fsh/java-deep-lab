@@ -1,0 +1,205 @@
+{
+  "id": "jwks-rotation",
+  "title": "JWKS and Signing Key Rotation",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Publish an RSA public key set, observe RS256 verification across key rotation, measure Nimbus JWKS cache and rate-limit behavior, and check how an RS256-pinned decoder rejects invalid tokens. All four experiments run in memory.",
+  "prerequisites": [
+    "JWT headers and claims",
+    "Public-key signatures"
+  ],
+  "learningObjectives": [
+    "Identify the public parameters of an RSA JWK.",
+    "Plan an overlap for signing key rotation.",
+    "Explain cache hits, refetches, and rate limiting for a JWKS.",
+    "Explain why the decoder pins its signing algorithm."
+  ],
+  "theoryContent": [
+    {
+      "title": "Signing and verification keys",
+      "body": "The issuer signs JWTs with its private RSA key. It publishes the corresponding public key in a JSON Web Key Set. The kid header helps verifiers select a key."
+    },
+    {
+      "title": "Rotation and propagation",
+      "body": "Publish both keys during rotation. Allow at least the maximum token lifetime plus the maximum JWKS cache time for overlap. A cache miss for a new kid can trigger a refresh within the rate limit."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "public-key-set",
+      "title": "Publish only the public keys",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Inspect the published RSA fields and verify a token using the public set.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Inspect the published RSA fields and verify a token using the public set.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/jwks/public-key-set",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The public fields are present and the private fields are absent. Only the matching public key verifies the token.",
+        "why": "RS256 signs with the private key and verifies with the public key. The kid identifies a candidate verification key.",
+        "underTheHood": "Nimbus projects the RSA keys with toPublicJWKSet before passing the set to NimbusJwtDecoder.",
+        "alternative": "Compare the matching set with the set containing an unrelated key.",
+        "productionRisk": "Publishing private RSA parameters exposes the signing key.",
+        "interviewAngle": "Which RSA parameters does a verifier need?"
+      }
+    },
+    {
+      "id": "rotation",
+      "title": "Rotate keys with an overlap",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare K1 and K2 tokens before, during and after a rotation, then simulate an immediate switch.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare K1 and K2 tokens before, during and after a rotation, then simulate an immediate switch.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/jwks/rotation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both tokens verify during the overlap. Once K1 is removed, only K2 verifies. An immediate switch rejects the still-unexpired K1 token.",
+        "why": "Publish K2 alongside K1, switch signing to K2, then keep K1 published until consumers no longer need it.",
+        "underTheHood": "A fresh decoder for each published set isolates key availability from cache effects. The lab advances through key sets without waiting for token expiry.",
+        "alternative": "Compare the K1 decision during the overlap with the result of switching directly from K1 to K2.",
+        "productionRisk": "Plan an overlap of at least the maximum token lifetime plus the maximum JWKS cache time.",
+        "interviewAngle": "Why does a verifier still need the old public key after the signer moves to K2?"
+      }
+    },
+    {
+      "id": "jwks-cache",
+      "title": "Cache the JWKS and refetch on a new kid",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Count JWKS fetches for repeated verification, a newly published kid and a burst of unknown kids.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Count JWKS fetches for repeated verification, a newly published kid and a burst of unknown kids.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/jwks/jwks-cache",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Three known-token decodes use one fetch. The newly published kid triggers one additional fetch. Twelve unknown kids are rejected without more fetches in the same window.",
+        "why": "Nimbus checks the cached JWKS for the requested kid and tries to refresh on a miss. Its rate limiter bounds refreshes in a time window.",
+        "underTheHood": "The decoder uses Nimbus's actual caching and rate-limiting sources with a fixed clock and an in-memory retriever that counts each fetch.",
+        "alternative": "Compare the incremental fetch count for the first new kid with the count for the unknown-kid burst.",
+        "productionRisk": "Unbounded refresh on every missed kid can overload the provider that serves the JWKS.",
+        "interviewAngle": "How can a verifier discover a rotated key while limiting traffic for unknown kids?"
+      }
+    },
+    {
+      "id": "algorithm-confusion",
+      "title": "Reject algorithm confusion",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Use an RS256-pinned decoder to check an intact RS256 JWT and three invalid inputs.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Use an RS256-pinned decoder to check an intact RS256 JWT and three invalid inputs.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/jwks/algorithm-confusion",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The untouched RS256 token is accepted. The HS256 token created with public-key bytes, the unsigned token and the modified payload are rejected.",
+        "why": "The verifier enforces RS256 and checks the signature over the header and payload.",
+        "underTheHood": "The lab sends four in-memory inputs to NimbusJwtDecoder and records decisions and exception class names.",
+        "alternative": "Compare the algorithm rejections with the result of modifying the payload while keeping the RS256 signature.",
+        "productionRisk": "Selecting the signature algorithm from an untrusted JWT header can undermine verification.",
+        "interviewAngle": "Where should a decoder get the list of accepted algorithms?"
+      }
+    }
+  ],
+  "expectedBehavior": "The matrix shows observed field presence, verification decisions or fetch checks. The calculations compare each observation with its expected value.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.jwks.controller.JwksLabController",
+    "com.javadeeplab.security.jwks.model.JwksExperiment",
+    "com.javadeeplab.security.jwks.dto.JwksLabResult",
+    "com.javadeeplab.security.jwks.service.JwksLabService",
+    "com.javadeeplab.security.jwks.service.impl.JwksLabServiceImpl",
+    "com.javadeeplab.security.jwks.service.impl.JwksExperimentRunner"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "What should happen when a verifier sees a new kid?",
+      "answer": "Look in the cached JWKS first and refresh the trusted set on a miss, subject to rate limiting. Reject the token if no eligible verification key is available.",
+      "followUps": [
+        "Why is a fetch limit important for unknown kids?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the immediate switch",
+      "description": "Predict which still-valid tokens verify if the published set changes directly from K1 to K2.",
+      "hint": "Check which public key the decoder can select from the K2-only set.",
+      "solution": "K2 tokens verify. K1 tokens fail verification even if their expiry is still in the future."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain private field exclusion, the overlap rule, the measured fetches and each decoder rejection."
+  ],
+  "resettable": false
+}

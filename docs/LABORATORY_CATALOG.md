@@ -534,6 +534,19 @@ or `prod`.
 
 See the [lab definition](../backend/src/main/resources/laboratories/labs/oidc.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/oidc.tr.json).
 
+## JWKS and Signing Key Rotation (Security)
+
+SEC-08 generates fresh 2048-bit RSA keys in memory. The live catalog runs four experiments through `GET /api/v1/labs/security/jwks/{experiment}`.
+
+| Experiment | Observation |
+|---|---|
+| `public-key-set` | The published set contains the public RSA fields. Only the matching public key verifies the token. |
+| `rotation` | The overlap accepts K1 and K2. A hard switch to K2 rejects a still-unexpired K1 token. |
+| `jwks-cache` | Three known-key decodes use one fetch. The new kid adds one fetch. The rate limiter blocks twelve additional refreshes within the same window. |
+| `algorithm-confusion` | The RS256-pinned decoder accepts the intact RS256 token and rejects HS256, an unsigned JWT, and a tampered payload. |
+
+Keep the overlap at least as long as the maximum token lifetime plus the maximum JWKS cache time. See the [lab definition](../backend/src/main/resources/laboratories/labs/jwks-rotation.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/jwks-rotation.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
