@@ -100,39 +100,44 @@ final class UnsafeExperimentRunner {
     }
 
     private Run pathTraversal() {
-        Path root = null;
+        Path root;
         try {
             root = Files.createTempDirectory("jdl-unsafe-lab-");
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Could not create the path traversal folder", failure);
+        }
+        int bytesRead;
+        boolean unsafeInside;
+        boolean safeAllowed;
+        try {
             Path base = Files.createDirectories(root.resolve("public"));
             Files.writeString(base.resolve("readme.txt"), "public file", UTF_8);
             Files.writeString(root.resolve("secret.txt"), SECRET, UTF_8);
 
             Path unsafePath = base.resolve(TRAVERSAL);
-            int bytesRead = Files.readAllBytes(unsafePath).length;
-            boolean unsafeInside = unsafePath.normalize().startsWith(base);
+            bytesRead = Files.readAllBytes(unsafePath).length;
+            unsafeInside = unsafePath.normalize().startsWith(base);
 
             Path safePath = base.resolve(TRAVERSAL).normalize();
-            boolean safeAllowed = safePath.startsWith(base);
-
-            var run = new Run();
-            run.row(text("sec06.row.unsafe.path-traversal"), !unsafeInside && bytesRead > 0);
-            run.row(text("sec06.row.safe.path-traversal"), safeAllowed);
-            run.calc(text("sec06.calc.path.bytes"), "int", bytesRead, SECRET.getBytes(UTF_8).length);
-            run.calc(text("sec06.calc.path.unsafe-inside"), "boolean", unsafeInside, false);
-            run.calc(text("sec06.calc.path.safe"), "String", safeAllowed ? "READ" : "REJECTED", "REJECTED");
-            run.calc(text("sec06.calc.path.cleaned"), "boolean", true, true);
-            return run;
+            safeAllowed = safePath.startsWith(base);
         } catch (IOException failure) {
             throw new UncheckedIOException("Could not prepare the path traversal folder", failure);
         } finally {
             delete(root);
         }
+        boolean cleaned = !Files.exists(root);
+
+        var run = new Run();
+        run.row(text("sec06.row.unsafe.path-traversal"), !unsafeInside && bytesRead > 0);
+        run.row(text("sec06.row.safe.path-traversal"), safeAllowed);
+        run.calc(text("sec06.calc.path.bytes"), "int", bytesRead, SECRET.getBytes(UTF_8).length);
+        run.calc(text("sec06.calc.path.unsafe-inside"), "boolean", unsafeInside, false);
+        run.calc(text("sec06.calc.path.safe"), "String", safeAllowed ? "READ" : "REJECTED", "REJECTED");
+        run.calc(text("sec06.calc.path.cleaned"), "boolean", cleaned, true);
+        return run;
     }
 
     private static void delete(Path root) {
-        if (root == null) {
-            return;
-        }
         try (Stream<Path> paths = Files.walk(root)) {
             for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);

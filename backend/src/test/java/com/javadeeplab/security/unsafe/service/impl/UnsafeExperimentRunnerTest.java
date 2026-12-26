@@ -26,6 +26,10 @@ class UnsafeExperimentRunnerTest {
         assertThat(values(run.calculations())).containsExactly("11", "false", "REJECTED", "true");
         assertThat(run.rows().get(0).cells()).containsExactly(true, true, true);
         assertThat(run.rows().get(1).cells()).containsExactly(false, false, true);
+        try (var leftovers = java.nio.file.Files.list(java.nio.file.Path.of(System.getProperty("java.io.tmpdir")))) {
+            assertThat(leftovers.filter(path -> path.getFileName().toString().startsWith("jdl-unsafe-lab-")))
+                    .isEmpty();
+        }
     }
 
     @Test
