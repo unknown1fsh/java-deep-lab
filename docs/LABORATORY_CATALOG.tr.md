@@ -615,3 +615,16 @@ SEC-04 bellekte yirmi kontrol çalıştırır. Her deney, beklenen ve gözlemlen
 | `cors-csrf` | CORS işleyicisi kaynağı ve ön kontrol metodunu denetler. Sabit süreli karşılaştırma yanlış CSRF tokenını algılar. |
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/security-playground.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/security-playground.tr.json).
+
+## Kaba Kuvvet ve Hız Sınırlama (Security)
+
+SEC-05, bellekte yeni durum ve sabit bir saatle dört deney çalıştırır. İz, gözlemlenen karar matrisini ve doğrulanan hesaplamaları içeren son notu gösterir.
+
+| Deney | Gözlemlenen davranış |
+| --- | --- |
+| `lockout` | Beş yanlış parola BadCredentialsException üretir. Doğru parola kilit sırasında LockedException üretir, 15 dakika ve bir saniye sonra kabul edilir ve hata sayacı sıfırlanır. |
+| `token-bucket` | Başta beş, iki saniye sonra iki istek geçer. Reddedilen istekler HTTP 429 ve bir saniyelik Retry-After bildirir. |
+| `distributed` | Her kullanıcı adı için bir hata canlandırılır. Kullanıcı sınırı hiçbir denemeyi engellemez, IP sınırı altıncı denemeden itibaren beş denemeyi engeller. |
+| `user-enumeration` | DAO sağlayıcısı hem yanlış parola hem de bilinmeyen kullanıcı için BadCredentialsException üretir ve PasswordEncoder.matches metodunu bir kez çağırır. |
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/rate-limit.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/rate-limit.tr.json).

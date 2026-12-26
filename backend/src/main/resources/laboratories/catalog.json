@@ -266,6 +266,17 @@
           "laboratoryIds": [
             "security-playground"
           ]
+        },
+        {
+          "id": "sec-rate-limit",
+          "title": "Brute-force and Rate Limiting",
+          "icon": "shield",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Compare account lockout, token refill, per-IP limits and unknown-user responses with a fixed clock",
+          "laboratoryIds": [
+            "rate-limit"
+          ]
         }
       ]
     },
