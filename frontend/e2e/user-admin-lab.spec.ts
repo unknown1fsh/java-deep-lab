@@ -15,7 +15,9 @@ test('a MANAGER cannot grant ADMIN, and the audit records the denial', async ({ 
   await page.getByRole('button', { name: /Run scenario/ }).click()
 
   await expect(page.getByRole('list', { name: 'Results' }).getByLabel('Unexpected outcome')).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'Trace events' })).toContainText('PRIVILEGE_ESCALATION')
+  await expect(page.getByRole('list', { name: 'Trace events' })).toContainText(
+    '/api/v1/labs/security/user-admin/privilege-escalation',
+  )
   // The lab opens on the matrix tab, which keeps the last observed user × role matrix.
   const matrix = page.getByRole('table', { name: 'User roles after the experiment' })
   await expect(matrix.getByRole('rowheader', { name: 'bob' })).toBeVisible()
