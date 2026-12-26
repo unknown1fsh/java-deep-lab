@@ -244,6 +244,17 @@
           "laboratoryIds": [
             "permission-matrix"
           ]
+        },
+        {
+          "id": "sec-user-admin",
+          "title": "User Administration",
+          "icon": "users",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Manage ranked roles, audit decisions and preserve the last administrator under concurrent revokes",
+          "laboratoryIds": [
+            "user-admin"
+          ]
         }
       ]
     },

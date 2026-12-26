@@ -1,0 +1,206 @@
+{
+  "id": "user-admin",
+  "title": "User Administration Lab",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Grant and revoke roles for isolated lab users. Read before and after matrices, audit each decision, and observe how PostgreSQL row locks preserve the last administrator when two revokes compete.",
+  "prerequisites": [
+    "Role-based authorization and JDBC transactions"
+  ],
+  "learningObjectives": [
+    "Explain the administration rules in the order they run.",
+    "Use row locks and audit data to explain the competing revokes."
+  ],
+  "theoryContent": [
+    {
+      "title": "Ranked roles and audit records",
+      "body": "The actor's highest role determines what they can grant or revoke. ADMIN can manage ADMIN. Every decision is audited, including denied attempts."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "assign-role",
+      "title": "assign-role: an ADMIN grants MANAGER",
+      "kind": "HAPPY",
+      "teachingStep": "LEARN",
+      "description": "Alice grants MANAGER to Dave. The after matrix shows Dave's new role and the audit shows one ALLOWED decision.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Run the experiment and inspect the matrix and audit decisions.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/user-admin/assign-role",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Alice grants MANAGER to Dave. The after matrix shows Dave's new role and the audit shows one ALLOWED decision.",
+        "why": "ADMIN outranks MANAGER.",
+        "underTheHood": "The request reads the matrix and audit records before rolling back its JDBC transaction.",
+        "alternative": "Compare the before and after matrices with the audit decisions.",
+        "productionRisk": "Concurrent role changes can invalidate a decision based on an earlier role snapshot.",
+        "interviewAngle": "Which rule determines the first denial in this scenario?"
+      }
+    },
+    {
+      "id": "privilege-escalation",
+      "title": "privilege-escalation: a MANAGER cannot grant ADMIN, not even to themselves",
+      "kind": "BREAK",
+      "teachingStep": "COMPARE",
+      "description": "Bob tries to grant ADMIN to himself and Carol, then grants VIEWER to Dave. The audit shows two denials and one allowance.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Run the experiment and inspect the matrix and audit decisions.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/user-admin/privilege-escalation",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Bob tries to grant ADMIN to himself and Carol, then grants VIEWER to Dave. The audit shows two denials and one allowance.",
+        "why": "A MANAGER can grant only roles below MANAGER.",
+        "underTheHood": "The request reads the matrix and audit records before rolling back its JDBC transaction.",
+        "alternative": "Compare the before and after matrices with the audit decisions.",
+        "productionRisk": "Concurrent role changes can invalidate a decision based on an earlier role snapshot.",
+        "interviewAngle": "Which rule determines the first denial in this scenario?"
+      }
+    },
+    {
+      "id": "last-admin-guard",
+      "title": "last-admin-guard: competing revokes leave one ADMIN",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Alice and Erin each try to revoke the other's ADMIN role. Alice succeeds, Erin receives LAST_ADMIN, and Alice remains ADMIN.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Run the experiment and inspect the matrix and audit decisions.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/user-admin/last-admin-guard",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Alice and Erin each try to revoke the other's ADMIN role. Alice succeeds, Erin receives LAST_ADMIN, and Alice remains ADMIN.",
+        "why": "Both requests check the actor's rank. PostgreSQL row locks serialize the last-admin check, so the waiting revoke sees the surviving ADMIN after the first commits.",
+        "underTheHood": "The observer confirms the wait with pg_blocking_pids before Alice's transaction commits. The committed lab rows are then deleted.",
+        "alternative": "Compare the before and after matrices with the audit decisions.",
+        "productionRisk": "Concurrent role changes can invalidate a decision based on an earlier role snapshot.",
+        "interviewAngle": "Which rule determines the first denial in this scenario?"
+      }
+    },
+    {
+      "id": "self-lockout",
+      "title": "self-lockout: an ADMIN keeps their own role",
+      "kind": "BREAK",
+      "teachingStep": "COMPARE",
+      "description": "Alice tries to revoke her own ADMIN role. The audit shows SELF_LOCKOUT and the matrix remains unchanged.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Run the experiment and inspect the matrix and audit decisions.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/user-admin/self-lockout",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "SQL",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Alice tries to revoke her own ADMIN role. The audit shows SELF_LOCKOUT and the matrix remains unchanged.",
+        "why": "The self-revoke rule runs before the last-admin check.",
+        "underTheHood": "The request reads the matrix and audit records before rolling back its JDBC transaction.",
+        "alternative": "Compare the before and after matrices with the audit decisions.",
+        "productionRisk": "Concurrent role changes can invalidate a decision based on an earlier role snapshot.",
+        "interviewAngle": "Which rule determines the first denial in this scenario?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each request records the before and after matrices, every audit decision, and a checked calculation proving zero users and audit rows remain for its run.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "sql-console",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.useradmin.controller.UserAdminLabController",
+    "com.javadeeplab.security.useradmin.model.UserAdminExperiment",
+    "com.javadeeplab.security.useradmin.dto.UserAdminLabResult",
+    "com.javadeeplab.security.useradmin.service.UserAdminLabService",
+    "com.javadeeplab.security.useradmin.service.impl.UserAdminLabServiceImpl",
+    "com.javadeeplab.security.useradmin.service.impl.UserAdminExperimentRunner",
+    "com.javadeeplab.security.useradmin.service.impl.RoleAdminService",
+    "com.javadeeplab.security.useradmin.service.impl.RoleAdminStore"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why do two competing ADMIN revokes leave one ADMIN?",
+      "answer": "SELECT FOR UPDATE serializes checks on the ADMIN memberships. At READ COMMITTED the waiting check skips the deleted membership and protects the remaining ADMIN.",
+      "followUps": [
+        "Why does a single ADMIN revoking their own role receive SELF_LOCKOUT?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the audit trail",
+      "description": "Predict Bob's three decisions before running privilege-escalation.",
+      "hint": "Compare each requested role to MANAGER.",
+      "solution": "Both ADMIN grants are denied. The VIEWER grant to Dave is allowed."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain each audit decision using the ordered rules.",
+    "Verify the final calculation reports zero rows left by the request."
+  ],
+  "resettable": false
+}

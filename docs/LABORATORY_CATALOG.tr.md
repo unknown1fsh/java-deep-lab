@@ -587,3 +587,18 @@ SEC-02, gerçek `role`, `permission` ve `role_permission` satırlarından ve ger
 Her deney iki GÖZLEMLENEN not kaydeder: gözlemlenen matris `data.matrix` içinde (`title`, `rowHeader`, `columns` ve boolean hücreli `rows`), denetlenen olgular ise `data.calculations` içinde. Tüm değerler Spring Security'nin `DefaultMethodSecurityExpressionHandler` sınıfıyla gerçek JWT yetkileri için çalışma zamanında hesaplanır; hiçbir controller metodu çağrılmaz. Her istek sıfır satırın değiştiğini doğrular.
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/permission-matrix.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/permission-matrix.tr.json).
+
+## Kullanıcı Yönetimi Labı (Security)
+
+SEC-03, Flyway V17 ile lab tablolarına ADMIN, MANAGER ve VIEWER rollerini ekler. Her istek yeni bir çalıştırma kimliğiyle kendi kullanıcılarını ekler. Önceki ve sonraki matrisleri, her işlem için bir denetim kararını ve sonuçların doğrulandığı notu kaydeder.
+
+| Deney | Gözlemlenen davranış |
+| --- | --- |
+| `assign-role` | Alice, Dave'e MANAGER rolünü verir. Bir izin kararı kaydedilir. |
+| `privilege-escalation` | Bob'un kendisine ve Carol'a ADMIN verme girişimleri reddedilir. Dave'e VIEWER vermesine izin verilir. Üç denetim kaydı oluşur. |
+| `last-admin-guard` | Alice, Erin'in ADMIN rolünü kaldırır. Erin, Alice'in rolünü kaldırmaya çalışınca LAST_ADMIN alır. İki denetim kaydı oluşur ve Alice ADMIN olarak kalır. |
+| `self-lockout` | Alice kendi ADMIN rolünü kaldırmaya çalışınca SELF_LOCKOUT alır. Bir denetim kaydı oluşur ve Alice ADMIN olarak kalır. |
+
+Yarışta iki READ COMMITTED işlemi, çalıştırmanın ADMIN üyeliklerini `SELECT FOR UPDATE` ile kullanıcı adı sırasına göre kilitler. Gözlemci, ilk işlem tamamlanmadan önce ikincisinin beklediğini doğrular. İkinci işlem kalan üyeliği görür ve kaldırmayı reddeder. Geri alma veya kalıcı temizleme sonrasında yeni alınan bir bağlantı, çalıştırmaya ait kullanıcı ve denetim satırı kalmadığını doğrular.
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/user-admin.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/user-admin.tr.json).
