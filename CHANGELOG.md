@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- The Brute-force and Rate Limiting lab (SEC-05, #154) uses a fake clock to demonstrate account lockout, token-bucket refill with HTTP 429 and Retry-After, per-IP limits, and Spring Security's handling of unknown users. Each experiment runs in memory and records a decision matrix and checked calculations.
+
 - The Security Scenario Playground (SEC-04, #152) compares twenty expected and observed JWT, BCrypt, URL matching, firewall, CORS and CSRF decisions using real components in memory. Each experiment records a decision matrix and five checked calculations.
 
 - The User Administration lab (SEC-03, #150) uses Flyway V17 lab tables to demonstrate ranked role grants, privilege escalation checks, self-lockout prevention and concurrent revokes that preserve the last ADMIN. It records before and after matrices, audit decisions and a check that zero rows remain after rollback or cleanup.

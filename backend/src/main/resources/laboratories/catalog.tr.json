@@ -48,6 +48,8 @@
   "/groups/4/modules/3/description": "Rol seviyelerine göre yetki verip kaldırın, kararları denetleyin ve eşzamanlı işlemlerde son yöneticiyi koruyun",
   "/groups/4/modules/4/title": "Güvenlik Senaryoları Labı",
   "/groups/4/modules/4/description": "JWT, parola, URL, CORS ve CSRF için beklenen ve gözlemlenen yirmi kararı bellekte karşılaştırın",
+  "/groups/4/modules/5/title": "Kaba Kuvvet ve Hız Sınırlama",
+  "/groups/4/modules/5/description": "Sabit bir saatle hesap kilidini, jeton dolumunu, IP sınırlarını ve bilinmeyen kullanıcı yanıtlarını karşılaştırın",
   "/groups/5/title": "Background & Caching",
   "/groups/5/modules/0/title": "Scheduling",
   "/groups/5/modules/0/description": "Scheduler Control Center",

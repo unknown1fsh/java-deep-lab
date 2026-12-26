@@ -490,6 +490,19 @@ SEC-04 runs twenty checks in memory. Each experiment records an expected and obs
 
 See the [definition](../backend/src/main/resources/laboratories/labs/security-playground.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/security-playground.tr.json).
 
+## Brute-force and Rate Limiting (Security)
+
+SEC-05 runs four experiments with fresh in-memory state and a fixed clock. The trace includes an observed decision matrix and a final note with checked calculations.
+
+| Experiment | Observed behavior |
+| --- | --- |
+| `lockout` | Five wrong passwords give BadCredentialsException. The correct password gives LockedException during lockout and authenticates after 15 minutes and one second, clearing the failure count. |
+| `token-bucket` | Five requests pass immediately and two pass after two seconds. Rejections report HTTP 429 and a Retry-After of one second. |
+| `distributed` | Each username gets one simulated failure. The per-user guard blocks zero attempts and the per-IP guard blocks five, starting at attempt six. |
+| `user-enumeration` | The DAO provider raises BadCredentialsException and invokes PasswordEncoder.matches once for both a wrong password and an unknown user. |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/rate-limit.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/rate-limit.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.

@@ -1,0 +1,210 @@
+{
+  "id": "rate-limit",
+  "title": "Brute-force and Rate Limiting",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Use a fixed clock to observe temporary account lockout, token refill, per-IP limits and Spring Security's response to unknown users.",
+  "prerequisites": [
+    "HTTP status codes and headers",
+    "Basic Spring Security authentication"
+  ],
+  "learningObjectives": [
+    "Explain when failed logins lock an account and when the lock expires.",
+    "Calculate token-bucket refill and Retry-After.",
+    "Compare per-user and per-IP limits and observe how unknown usernames are handled."
+  ],
+  "theoryContent": [
+    {
+      "title": "Account lockout and error responses",
+      "body": "Repeated failures can temporarily lock an account. For unknown users, the DAO provider normally hides the lookup failure behind BadCredentialsException and checks against a dummy hash."
+    },
+    {
+      "title": "Request budgets",
+      "body": "A token bucket spends one token per request and refills up to its capacity. A fixed window counts attempts within an interval per key, such as a source IP address."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "lockout",
+      "title": "lockout: five wrong passwords lock the account, the clock unlocks it",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Fail five logins, try the correct password while locked, then advance the clock and try again.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Fail five logins, try the correct password while locked, then advance the clock and try again.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/rate-limit/lockout",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Five attempts raise BadCredentialsException. The next raises LockedException. After expiry the correct password works and the failure counter is zero.",
+        "why": "The fifth failure starts a 15-minute lock. The seventh attempt takes place 15 minutes and one second later.",
+        "underTheHood": "The user lookup returns a locked UserDetails during the lock. DaoAuthenticationProvider checks that flag and raises LockedException.",
+        "alternative": "Compare the two attempts with the correct password in the calculations.",
+        "productionRisk": "Someone who knows a username can trigger a temporary lockout for that account.",
+        "interviewAngle": "When is the failure counter cleared?"
+      }
+    },
+    {
+      "id": "token-bucket",
+      "title": "token-bucket: capacity 5, one token per second, 429 with Retry-After",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Send seven simulated requests at second zero, then three more after two seconds of refill.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Send seven simulated requests at second zero, then three more after two seconds of refill.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/rate-limit/token-bucket",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Five requests pass at first. After two seconds, two more pass. Each rejection reports 429 and Retry-After of one second.",
+        "why": "Each request spends one token and an empty bucket needs one second to earn the next full token.",
+        "underTheHood": "The bucket adds credit from elapsed time, caps it at capacity and rounds the wait up to whole seconds.",
+        "alternative": "Compare the rejected requests before and after refill.",
+        "productionRisk": "Independent buckets on multiple servers multiply the effective request budget.",
+        "interviewAngle": "How does bucket capacity affect bursts?"
+      }
+    },
+    {
+      "id": "distributed",
+      "title": "distributed: one IP, ten accounts, only a per-IP limit notices",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare username and IP limits for ten simulated wrong passwords from one IP, each for a different username.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare username and IP limits for ten simulated wrong passwords from one IP, each for a different username.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/rate-limit/distributed",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The per-user guard blocks zero attempts. The per-IP window blocks five, starting at attempt six.",
+        "why": "Each username gets one failure, while the source IP uses its five attempts in the same minute.",
+        "underTheHood": "Both policies receive the same simulated attempts and use separate keys for their counters.",
+        "alternative": "Compare the first IP rejection with the username decision for that attempt.",
+        "productionRisk": "A shared public IP address can cause legitimate users to share the same limit.",
+        "interviewAngle": "Why might a service combine per-user and per-IP limits?"
+      }
+    },
+    {
+      "id": "user-enumeration",
+      "title": "user-enumeration: unknown and known users fail the same way",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare exception classes and password-matching call counts for a wrong password and an unknown username.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare exception classes and password-matching call counts for a wrong password and an unknown username.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/rate-limit/user-enumeration",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Both attempts raise BadCredentialsException and each invokes PasswordEncoder.matches once.",
+        "why": "The DAO provider hides UsernameNotFoundException by default and performs a dummy password check for an unknown user.",
+        "underTheHood": "The decorator counts encoder calls. The known user is checked against the stored hash and the unknown user against the provider's dummy hash.",
+        "alternative": "Compare the two exception rows and the two matches counts.",
+        "productionRisk": "Response text, status codes and other processing can still disclose whether an account exists.",
+        "interviewAngle": "Why does the provider perform a password check for an unknown user?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment starts with fresh state and a fixed clock. A matrix records the expected and observed decisions, and the final note compares each decision and summary count.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.ratelimit.controller.RateLimitLabController",
+    "com.javadeeplab.security.ratelimit.model.RateLimitExperiment",
+    "com.javadeeplab.security.ratelimit.dto.RateLimitLabResult",
+    "com.javadeeplab.security.ratelimit.service.RateLimitLabService",
+    "com.javadeeplab.security.ratelimit.service.impl.RateLimitLabServiceImpl",
+    "com.javadeeplab.security.ratelimit.service.impl.RateLimitExperimentRunner",
+    "com.javadeeplab.security.ratelimit.service.impl.LabTime",
+    "com.javadeeplab.security.ratelimit.service.impl.LoginAttemptGuard",
+    "com.javadeeplab.security.ratelimit.service.impl.LabUserDetailsService",
+    "com.javadeeplab.security.ratelimit.service.impl.TokenBucket",
+    "com.javadeeplab.security.ratelimit.service.impl.PerIpFixedWindow",
+    "com.javadeeplab.security.ratelimit.service.impl.CountingPasswordEncoder"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "Why can per-username limits miss repeated attempts from one source?",
+      "answer": "Each username has its own counter. A per-IP limit counts the attempts together.",
+      "followUps": [
+        "What trade-off does a per-IP limit introduce for users sharing an address?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the token refill",
+      "description": "Predict how many requests the empty bucket accepts after two seconds.",
+      "hint": "The bucket refills by one token per second.",
+      "solution": "Two requests are allowed and the third receives 429 with Retry-After of one second."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Explain the four experiments using the decision matrices and checked calculations."
+  ],
+  "resettable": false
+}
