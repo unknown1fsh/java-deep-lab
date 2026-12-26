@@ -602,3 +602,16 @@ SEC-03, Flyway V17 ile lab tablolarına ADMIN, MANAGER ve VIEWER rollerini ekler
 Yarışta iki READ COMMITTED işlemi, çalıştırmanın ADMIN üyeliklerini `SELECT FOR UPDATE` ile kullanıcı adı sırasına göre kilitler. Gözlemci, ilk işlem tamamlanmadan önce ikincisinin beklediğini doğrular. İkinci işlem kalan üyeliği görür ve kaldırmayı reddeder. Geri alma veya kalıcı temizleme sonrasında yeni alınan bir bağlantı, çalıştırmaya ait kullanıcı ve denetim satırı kalmadığını doğrular.
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/user-admin.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/user-admin.tr.json).
+
+## Güvenlik Senaryoları Labı (Security)
+
+SEC-04 bellekte yirmi kontrol çalıştırır. Her deney, beklenen ve gözlemlenen kararları bir matriste gösterir ve beş hesaplamayı son doğrulama notuna ekler.
+
+| Deney | Gözlemlenen davranış |
+| --- | --- |
+| `jwt` | NimbusJwtDecoder geçerli HS256 tokenını kabul eder. Süresi dolmuş, yanlış anahtarla imzalanmış, imzasız ve yanlış yayıncılı tokenları reddeder. |
+| `password` | Yetki devreden kodlayıcı öneke göre kodlayıcı seçer ve {noop} değerini yükseltmeyi önerir. BCrypt 73 baytlık girdiyi kodlarken reddeder; bu girdi ilk 72 baytının hash'iyle eşleşir. |
+| `url-matching` | Eşleştirici sondaki eğik çizgiyi, harf büyüklüğünü ve HTTP metodunu ayırt eder. Güvenlik duvarı kodlanmış yolu reddeder. |
+| `cors-csrf` | CORS işleyicisi kaynağı ve ön kontrol metodunu denetler. Sabit süreli karşılaştırma yanlış CSRF tokenını algılar. |
+
+Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/security-playground.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/security-playground.tr.json).

@@ -477,6 +477,19 @@ For the race, two READ COMMITTED transactions lock the run's ADMIN memberships i
 
 See the [definition](../backend/src/main/resources/laboratories/labs/user-admin.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/user-admin.tr.json).
 
+## Security Scenario Playground (Security)
+
+SEC-04 runs twenty checks in memory. Each experiment records an expected and observed decision matrix and a final note with the five checked calculations.
+
+| Experiment | Observed behavior |
+| --- | --- |
+| `jwt` | NimbusJwtDecoder accepts the valid HS256 token and rejects the expired, incorrectly signed, unsigned and wrong-issuer tokens. |
+| `password` | The delegating encoder selects a password encoder by prefix and recommends upgrading {noop}. BCrypt rejects 73 bytes on encode and matches those bytes against the hash of the first 72. |
+| `url-matching` | The matcher distinguishes a trailing slash, letter case and HTTP method. The firewall rejects the encoded path. |
+| `cors-csrf` | The CORS processor checks origins and preflight methods. A constant-time comparison detects a wrong CSRF token. |
+
+See the [definition](../backend/src/main/resources/laboratories/labs/security-playground.json) and [Turkish overlay](../backend/src/main/resources/laboratories/labs/i18n/security-playground.tr.json).
+
 ## Planned curriculum
 
 The roadmap covers Java fundamentals, Spring, persistence and transactions, security, scheduling and caching, distributed systems, engineering practices, production incidents, interviews, and learning paths. The [Turkish catalog](LABORATORY_CATALOG.tr.md) retains the full numbered scenario inventory. Follow the [roadmap issue](https://github.com/unknown1fsh/java-deep-lab/issues/32) for implementation status.
