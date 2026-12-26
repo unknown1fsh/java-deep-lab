@@ -659,3 +659,16 @@ uygulama başlamaz.
 | `pkce` | Çevrimdışı S256 denetimi RFC 7636 sonucunu yeniden üretir ve yeni verifier değerinin biçimini doğrular. |
 
 Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/oidc.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/oidc.tr.json).
+
+## JWKS ve İmzalama Anahtarı Rotasyonu (Security)
+
+SEC-08, bellekte yeni 2048 bit RSA anahtarları üretir. Canlı katalog dört deneyi `GET /api/v1/labs/security/jwks/{experiment}` üzerinden çalıştırır.
+
+| Deney | Gözlem |
+|---|---|
+| `public-key-set` | Yayımlanan küme RSA'nın açık anahtar alanlarını içerir. Jetonu yalnızca eşleşen açık anahtar doğrular. |
+| `rotation` | Geçiş süresince K1 ve K2 jetonları doğrulanır. Doğrudan K2'ye geçiş, süresi dolmamış bir K1 jetonunu reddeder. |
+| `jwks-cache` | Bilinen anahtarla üç doğrulama için küme bir kez getirilir. Yeni kid bir ek getirmeyi tetikler. Hız sınırı, aynı zaman aralığındaki on iki ek yenilemeyi engeller. |
+| `algorithm-confusion` | Yalnızca RS256'ya izin veren kod çözücü sağlam RS256 jetonunu kabul eder. HS256 jetonunu, imzasız JWT'yi ve içeriği değiştirilmiş jetonu reddeder. |
+
+Geçiş süresini en az azami jeton ömrü ile azami JWKS önbellek süresinin toplamı kadar planlayın. Bkz. [lab tanımı](../backend/src/main/resources/laboratories/labs/jwks-rotation.json) ve [Türkçe katman](../backend/src/main/resources/laboratories/labs/i18n/jwks-rotation.tr.json).

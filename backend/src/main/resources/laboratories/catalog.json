@@ -299,6 +299,17 @@
           "laboratoryIds": [
             "oidc"
           ]
+        },
+        {
+          "id": "sec-jwks",
+          "title": "JWKS and Signing Key Rotation",
+          "icon": "shield",
+          "phase": 5,
+          "status": "AVAILABLE",
+          "description": "Inspect public RSA keys, rotate signing keys, measure JWKS fetches and verify RS256 decoder decisions",
+          "laboratoryIds": [
+            "jwks-rotation"
+          ]
         }
       ]
     },

@@ -54,6 +54,8 @@
   "/groups/4/modules/6/description": "SQL injection, IDOR, mass assignment ve path traversal açıklarını düzeltmeleriyle yan yana çalıştırın; yalnızca yerel unsafe-lab profilinde",
   "/groups/4/modules/7/title": "OAuth2 ve OpenID Connect",
   "/groups/4/modules/7/description": "Yerel Keycloak profiliyle sağlayıcı üstverisini keşfedin, hizmet jetonlarını doğrulayın, realm rollerini eşleyin ve PKCE hesaplayın",
+  "/groups/4/modules/8/title": "JWKS ve İmzalama Anahtarı Rotasyonu",
+  "/groups/4/modules/8/description": "Açık RSA anahtarlarını inceleyin, imzalama anahtarlarını döndürün, JWKS getirmelerini ölçün ve RS256 kararlarını doğrulayın",
   "/groups/5/title": "Background & Caching",
   "/groups/5/modules/0/title": "Scheduling",
   "/groups/5/modules/0/description": "Scheduler Control Center",
