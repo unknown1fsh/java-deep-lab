@@ -255,6 +255,17 @@
           "laboratoryIds": [
             "user-admin"
           ]
+        },
+        {
+          "id": "sec-security-playground",
+          "title": "Security Scenario Playground",
+          "icon": "shield",
+          "phase": 5,
+          "status": "PARTIAL",
+          "description": "Compare twenty expected and observed JWT, password, URL, CORS and CSRF decisions in memory",
+          "laboratoryIds": [
+            "security-playground"
+          ]
         }
       ]
     },

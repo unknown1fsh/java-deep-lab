@@ -1,0 +1,205 @@
+{
+  "id": "security-playground",
+  "title": "Security Scenario Playground",
+  "category": "Security",
+  "difficulty": "Intermediate",
+  "status": "AVAILABLE",
+  "description": "Run twenty checks with real Spring Security and Spring web components. Compare expected and observed decisions for JWT validation, password encoding, URL matching, CORS and CSRF in memory.",
+  "prerequisites": [
+    "HTTP requests and responses",
+    "Basic Spring Security concepts"
+  ],
+  "learningObjectives": [
+    "Explain why a JWT decoder accepts or rejects a token.",
+    "Distinguish BCrypt encoding and matching at the byte limit.",
+    "Explain the roles of URL matchers, the firewall, CORS and CSRF checks."
+  ],
+  "theoryContent": [
+    {
+      "title": "Authentication inputs",
+      "body": "A JWT decoder checks the signature and registered claims. A delegating password encoder reads the stored hash prefix to select a password encoder."
+    },
+    {
+      "title": "Servlet security decisions",
+      "body": "The firewall inspects paths before the request matcher selects a rule. CORS validates cross-origin requests. A CSRF token check verifies a separate value supplied by the client."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "jwt",
+      "title": "jwt: five tokens, one real NimbusJwtDecoder decides",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Decode a valid, expired, differently signed, unsigned and wrong-issuer JWT.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Decode a valid, expired, differently signed, unsigned and wrong-issuer JWT.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/playground/jwt",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "Only the valid token was accepted. The calculation rows identify the exception classes for the four rejections.",
+        "why": "The decoder checks HS256 signatures, expiry and the configured issuer.",
+        "underTheHood": "Nimbus signs the inputs using fresh keys. NimbusJwtDecoder evaluates the inputs and the trace records only decisions and exception class names.",
+        "alternative": "Compare the expired token and the token with the wrong issuer in the calculation view.",
+        "productionRisk": "Checking a signature alone can accept an expired token or one issued for another trust domain.",
+        "interviewAngle": "Which checks can reject a JWT with a valid signature?"
+      }
+    },
+    {
+      "id": "password",
+      "title": "password: BCrypt and the delegating encoder, measured",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Check matching, legacy hash upgrades and BCrypt behavior at 73 bytes.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Check matching, legacy hash upgrades and BCrypt behavior at 73 bytes.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/playground/password",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The right password and the {noop} example match. The {noop} value needs upgrading. BCrypt throws when encoding 73 bytes and matches a 73-byte input against the hash of its first 72 bytes.",
+        "why": "The hash prefix selects the encoder. BCrypt matching uses the first 72 bytes in this example.",
+        "underTheHood": "The delegating encoder checks both hash formats and the BCrypt encoder exercises the byte boundary directly.",
+        "alternative": "Compare the fresh bcrypt and {noop} results from upgradeEncoding.",
+        "productionRisk": "Counting characters can miss the byte limit when a password uses multibyte characters.",
+        "interviewAngle": "When does a delegating encoder report that a stored hash needs upgrading?"
+      }
+    },
+    {
+      "id": "url-matching",
+      "title": "url-matching: request matchers and the firewall on tricky paths",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Test nested paths, trailing slashes, case, an encoded path and HTTP method constraints.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Test nested paths, trailing slashes, case, an encoded path and HTTP method constraints.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/playground/url-matching",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The nested path matches. A trailing slash, different case, the encoded path and the wrong method fail their checks. The firewall rejects the encoded path.",
+        "why": "Default path patterns are case-sensitive and distinguish a trailing slash. A method-specific matcher also requires the selected HTTP method.",
+        "underTheHood": "The lab calls PathPatternRequestMatcher directly for comparison. In a security filter chain StrictHttpFirewall handles the request before matching.",
+        "alternative": "Compare the matcher result with the firewall result in the encoded-path row.",
+        "productionRisk": "A URL rule that assumes trailing slashes are interchangeable can leave some requests to a different rule.",
+        "interviewAngle": "Where does the firewall act relative to request matching?"
+      }
+    },
+    {
+      "id": "cors-csrf",
+      "title": "cors-csrf: the real CORS processor and a CSRF token check",
+      "kind": "COMPARE",
+      "teachingStep": "COMPARE",
+      "description": "Compare simple and preflight CORS requests and check a mismatched CSRF token.",
+      "parameters": [],
+      "steps": [
+        {
+          "label": "Compare simple and preflight CORS requests and check a mismatched CSRF token.",
+          "actor": "anonymous",
+          "method": "GET",
+          "path": "/api/v1/labs/security/playground/cors-csrf",
+          "body": null,
+          "expectStatus": 200
+        }
+      ],
+      "expectedEventTypes": [
+        "HTTP_REQUEST",
+        "HANDLER",
+        "NOTE",
+        "SERIALIZATION",
+        "HTTP_RESPONSE"
+      ],
+      "mentor": {
+        "whatHappened": "The allowed origin and POST preflight succeed. The other origin and DELETE preflight receive 403. The wrong CSRF token is detected.",
+        "why": "CORS validates the origin and requested method. The CSRF check compares the submitted token with the expected token.",
+        "underTheHood": "DefaultCorsProcessor writes the CORS status and headers. MessageDigest.isEqual compares the submitted bytes with those of a DefaultCsrfToken.",
+        "alternative": "Compare the status and Access-Control-Allow-Origin values in the calculations.",
+        "productionRisk": "An allowed origin does not prove a client supplied the correct CSRF token.",
+        "interviewAngle": "What does a browser ask the server in a CORS preflight?"
+      }
+    }
+  ],
+  "expectedBehavior": "Each experiment compares five decisions in an observed matrix and records five detailed calculations in a final checked note. Decisions come from real components running on fixed inputs in memory.",
+  "expectedErrors": [
+    "404 RESOURCE_NOT_FOUND"
+  ],
+  "visualizations": [
+    "matrix-view",
+    "calculation-view",
+    "timeline",
+    "source-panel",
+    "mentor"
+  ],
+  "sourceReferences": [
+    "com.javadeeplab.security.playground.controller.SecurityPlaygroundLabController",
+    "com.javadeeplab.security.playground.model.SecurityPlaygroundExperiment",
+    "com.javadeeplab.security.playground.dto.SecurityPlaygroundLabResult",
+    "com.javadeeplab.security.playground.service.SecurityPlaygroundLabService",
+    "com.javadeeplab.security.playground.service.impl.SecurityPlaygroundLabServiceImpl",
+    "com.javadeeplab.security.playground.service.impl.SecurityPlaygroundExperimentRunner",
+    "com.javadeeplab.security.playground.service.impl.PlaygroundServletExchange"
+  ],
+  "interviewQuestions": [
+    {
+      "level": "Mid",
+      "type": "OPEN_ENDED",
+      "question": "How can a correctly signed JWT still fail decoding?",
+      "answer": "The decoder also validates claims such as issuer and expiration.",
+      "followUps": [
+        "What is clock skew used for?"
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "title": "Predict the preflight outcome",
+      "description": "Compare POST and DELETE preflight requests from the allowed origin.",
+      "hint": "Check the list of allowed methods.",
+      "solution": "The processor accepts POST and returns 403 for DELETE."
+    }
+  ],
+  "estimatedDuration": "15 min",
+  "completionCriteria": [
+    "Review all twenty checks and explain each rejection."
+  ],
+  "resettable": false
+}

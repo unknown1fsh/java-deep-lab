@@ -46,6 +46,8 @@
   "/groups/4/modules/2/description": "Gerçek rolleri, yetkileri ve @PreAuthorize kurallarını hiçbir veri yazmadan matris olarak okuyun",
   "/groups/4/modules/3/title": "Kullanıcı Yönetimi",
   "/groups/4/modules/3/description": "Rol seviyelerine göre yetki verip kaldırın, kararları denetleyin ve eşzamanlı işlemlerde son yöneticiyi koruyun",
+  "/groups/4/modules/4/title": "Güvenlik Senaryoları Labı",
+  "/groups/4/modules/4/description": "JWT, parola, URL, CORS ve CSRF için beklenen ve gözlemlenen yirmi kararı bellekte karşılaştırın",
   "/groups/5/title": "Background & Caching",
   "/groups/5/modules/0/title": "Scheduling",
   "/groups/5/modules/0/description": "Scheduler Control Center",

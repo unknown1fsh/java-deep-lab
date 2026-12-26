@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- The Security Scenario Playground (SEC-04, #152) compares twenty expected and observed JWT, BCrypt, URL matching, firewall, CORS and CSRF decisions using real components in memory. Each experiment records a decision matrix and five checked calculations.
+
 - The User Administration lab (SEC-03, #150) uses Flyway V17 lab tables to demonstrate ranked role grants, privilege escalation checks, self-lockout prevention and concurrent revokes that preserve the last ADMIN. It records before and after matrices, audit decisions and a check that zero rows remain after rollback or cleanup.
 - The Permission Matrix lab (SEC-02): a read-only role/permission matrix computed from the real `role`, `permission` and `role_permission` tables and the real `@PreAuthorize` controller rules, with no new migration and no writes. `role-permissions` returns 8 roles × 14 permissions (47 true cells); `endpoint-access` evaluates the 9 real `@PreAuthorize` endpoints for all 8 roles with the JWT converter's authorities through Spring Security's `DefaultMethodSecurityExpressionHandler` without invoking a handler; `role-vs-authority` shows `hasRole('ADMIN')` equals `hasAuthority('ROLE_ADMIN')` while `hasAuthority('ADMIN')` is always false. Each experiment records an `OBSERVED` note with `data.matrix` and a checked note with `data.calculations`, including zero rows changed.
 - The Refresh Token Rotation lab (SEC-01) adds Flyway V16 with an isolated token table and four PostgreSQL experiments covering rotation, reuse detection, expiry and concurrent rotation. Localized traces show masked tokens, captured SQL, checked outcomes and zero remaining rows per request (#146).
